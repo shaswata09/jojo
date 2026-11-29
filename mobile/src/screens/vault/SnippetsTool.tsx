@@ -22,9 +22,8 @@ import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
 import { Sheet } from '@/components/ui/Sheet'
 import { Panel } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { displayName } from '@jojo/service/data/seed'
-import { SNIPPET_TAGS } from '@jojo/service/data/vault'
-import type { Snippet, SnippetTag } from '@jojo/service/data/vault'
+import { SNIPPET_TAGS, displayName } from '@jojo/service/core/model'
+import type { Snippet, SnippetTag } from '@jojo/service/core/model'
 import { useLabels } from '@/lib/labels-context'
 import { vaultEmptyState } from '@/lib/vault-empty'
 import { matchesQuery } from '@/lib/search'
@@ -40,6 +39,7 @@ import { FocusTarget } from '@/components/ui/FocusTarget'
 import { useArrivingFocus } from '@/components/ui/focus-scope'
 import { ShowMoreRows } from '@/components/ui/ShowMoreRows'
 import { indexOfId, useRowCap } from '@/lib/use-row-cap'
+import { announceRefusal } from '@/lib/write-result'
 
 /**
  * The answers you retype on every form.
@@ -112,7 +112,7 @@ export function SnippetsTool() {
   /** Sets the whole list — `FILED_UNDER` is many, so unticking the last unfiles it. */
   const onFileUnder = (record: Snippet, applicationIds: string[]) => {
     const before = record.applicationIds
-    updateSnippet(record.id, { applicationIds })
+    if (announceRefusal(updateSnippet(record.id, { applicationIds }), toast)) return
     const chosen = applicationIds.map((id) => byId.get(id)).filter((a) => a !== undefined)
     toast({
       title: capitalize(domain.filedUnder(chosen.map(displayName))),
@@ -126,7 +126,7 @@ export function SnippetsTool() {
 
   const onMove = (snippet: Snippet, next: SnippetTag) => {
     const before = snippet.tag
-    updateSnippet(snippet.id, { tag: next })
+    if (announceRefusal(updateSnippet(snippet.id, { tag: next }), toast)) return
     toast({
       title: t('snippets.toast.filedUnder', { tag: domain.snippetTag(next) }),
       description: snippet.title,
@@ -309,7 +309,9 @@ export function SnippetsTool() {
           onClose={() => setEditing(null)}
           onSave={(draft) => {
             if (editing !== 'new') {
-              updateSnippet(editing.id, draft)
+              // Refused: the editor stays open with what was typed, rather
+              // than closing over "saved".
+              if (announceRefusal(updateSnippet(editing.id, draft), toast)) return
               toast({ title: t('snippets.toast.saved'), description: draft.title })
             } else {
               addSnippet(draft)

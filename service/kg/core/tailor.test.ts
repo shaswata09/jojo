@@ -12,7 +12,9 @@
 import { describe, expect, it } from 'vitest'
 import { assess } from './assess'
 import type { Evidence, Requirement } from './assess'
-import { guidanceFrom, VERDICT_LABEL } from './tailor'
+import { NO_REPLY, STOPPED } from './job-reasons'
+import type { PostingReading } from './model'
+import { guidanceFor, guidanceFrom, VERDICT_LABEL } from './tailor'
 
 const need = (text: string, essential = true): Requirement => ({ text, essential })
 const want = (text: string): Requirement => ({ text, essential: false })
@@ -255,5 +257,61 @@ describe('what to prepare for', () => {
       ),
     )
     expect(g.prepare.map((p) => p.essential)).toEqual([true, false])
+  })
+})
+
+/*
+ * The four lines `tailorWith` and `draftChecklistWith` each carried, lifted
+ * into one function. What is held here is the decision that came with the
+ * lift: a model about to WRITE for a posting is handed guidance only when
+ * there was something to measure, and otherwise `null` — never the
+ * "not measured" `Guidance` the fit panel shows a person.
+ */
+describe('what a stored reading gives a job that writes for the posting (guidanceFor)', () => {
+  const reading = (over: Partial<PostingReading> = {}): PostingReading => ({
+    requirements: [need('distributed systems'), want('Kubernetes at scale')],
+    model: 'gemma3',
+    readAt: '2026-10-12T15:00:00.000Z',
+    ...over,
+  })
+  const background = [record('b1', 'publication', 'Consensus in distributed systems')]
+
+  it('hands back the requirements and the same guidance the arithmetic gives', () => {
+    const held = reading()
+    const out = guidanceFor(held, background)
+    expect(out.requirements).toBe(held.requirements)
+    expect(out.guidance).toEqual(guidanceFrom(assess(held.requirements, background)))
+    expect(out.guidance?.verdict).not.toBe('not-measured')
+  })
+
+  it('yields no guidance, rather than a "not measured" one, when nothing is recorded about the person', () => {
+    const held = reading()
+    const out = guidanceFor(held, [])
+    expect(out.guidance).toBeNull()
+    // The requirements were read off the posting and do not depend on the person.
+    expect(out.requirements).toBe(held.requirements)
+    // The case the panel renders instead, which is why it does not call this.
+    expect(guidanceFrom(assess(held.requirements, [])).verdict).toBe('not-measured')
+  })
+
+  it('yields no guidance for a reading that found nothing to ask for', () => {
+    expect(guidanceFor(reading({ requirements: [] }), background)).toEqual({
+      requirements: [],
+      guidance: null,
+    })
+  })
+
+  it('treats a cleared reading, and no reading, as contributing nothing', () => {
+    const cleared = reading({ clearedAt: '2026-10-13T09:00:00.000Z' })
+    expect(guidanceFor(cleared, background)).toEqual({ requirements: [], guidance: null })
+    expect(guidanceFor(undefined, background)).toEqual({ requirements: [], guidance: null })
+  })
+})
+
+describe('the two sentences every one-shot model job shares', () => {
+  it('says the same thing wherever a job ends without a reply, or is stopped', () => {
+    // Shown to the person as written, so a rewording is a change to three cards.
+    expect(NO_REPLY).toBe('The model answered with nothing at all.')
+    expect(STOPPED).toBe('Stopped.')
   })
 })

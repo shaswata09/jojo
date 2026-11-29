@@ -3,16 +3,17 @@ import type { ReactElement } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { STAGES, STAGE_DOT } from '@/data/seed'
-import type { Stage } from '@/data/seed'
+import { STAGES, STAGE_DOT } from '@/lib/stage-visuals'
+import type { Stage } from '@jojo/service/core/model'
 import { cn } from '@/lib/utils'
 import { useDomain } from '@/i18n/domain'
 
 /**
  * `STAGE_LABEL` and `STAGE_DOT` used to be declared here and imported from
  * here by seven files, while four other files built their own copy of one or
- * both. They live in `@/data/seed` now, next to `STAGE_VALUES`-derived `STAGES`
- * and typed rather than cast — import them from there.
+ * both. `STAGE_LABEL` is the model's now (`@jojo/service/core/model`, next to
+ * `STAGE_VALUES`), and `STAGE_DOT` and the dotted `STAGES` are web's, in
+ * `@/lib/stage-visuals` — typed rather than cast; import them from there.
  *
  * There used to be a third, `STAGE_TONE`, mapping the six stages onto Chip's
  * four generic tones — which meant Submitted and Screen were both teal, Draft

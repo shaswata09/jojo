@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import type { Application } from '@jojo/service/data/seed'
+import type { Application } from '@jojo/service/core/model'
 import { sortApplications } from './application-sort'
 
 /** Only the fields the three orderings read; the rest of an Application is noise here. */

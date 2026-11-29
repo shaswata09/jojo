@@ -11,7 +11,7 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { displayName } from '@/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import { useDomain } from '@/i18n/domain'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { cn } from '@/lib/utils'

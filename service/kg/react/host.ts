@@ -127,7 +127,6 @@ export interface Host {
 /** One shared no-op unsubscribe, so a headless host allocates nothing per mount. */
 const unsubscribe = () => {}
 
-
 /**
  * The day as an external store: the host's turn signal, and the clock.
  *

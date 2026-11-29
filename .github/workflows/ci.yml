@@ -1,9 +1,11 @@
 # The gate, in CI, plus the deploy that is only allowed to run behind it.
 #
 # `gate.sh` is the local version of the first job and the two are deliberately
-# the same nine checks in the same order: three workspaces, each typechecked,
-# linted and tested. Anything that is green here is green on a laptop, and the
-# reverse — which is the only property that makes a pipeline worth reading.
+# the same nine checks — three workspaces, each typechecked, linted and tested
+# — plus the web bundle. The one difference in order is that bundle, which runs
+# last here and straight after the web checks there. Anything that is green
+# here is green on a laptop, and the reverse — which is the only property that
+# makes a pipeline worth reading.
 #
 # WHY THE CHECKS ARE SEPARATE STEPS rather than one `./gate.sh`. gate.sh prints
 # a tidy table and exits 1 at the end, so a failure inside it is one red X with
@@ -53,8 +55,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # Matches `engines.node` in the root package.json.
-          node-version: 22
+          # Read from `.nvmrc` at the repo root, in every job: the file
+          # `nvm` reads on a laptop, so the gate here and the gate there run
+          # the same major. It was the literal `22` in five places beside a
+          # `web/.nvmrc` that said 24. `engines.node` in the package.json
+          # files is the floor that major has to clear.
+          node-version-file: .nvmrc
           cache: npm
 
       # `ci`, not `install`: it installs exactly the lockfile and fails if the
@@ -104,9 +110,18 @@ jobs:
       - name: mobile — test
         run: npm -w jojo-mobile run test
 
-      # The bundler half. `gate.sh` deliberately skips this because a build
-      # wipes `dist/` on a working tree; CI has no working tree to protect, and
-      # a bundle that fails to build is a release that cannot ship.
+      # Formatting, as `gate.sh` checks it: one root script over the three
+      # workspaces and the root `scripts/` folder. It was configured and
+      # documented for months with nothing running it, and 388 files had
+      # drifted by the time it was switched on (2026-11-29).
+      - name: format — prettier
+        run: npm run format:check
+
+      # The bundler half. `gate.sh` runs the same `build:bundle` script into a
+      # scratch directory (`JOJO_DIST`), because a build wipes `dist/` and on a
+      # working tree somebody may be serving it; CI has no working tree to
+      # protect, so it runs the whole `build`. A bundle that fails to build is
+      # a release that cannot ship.
       - name: web — build
         run: npm -w web run build
 
@@ -132,7 +147,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       # Gradle compiles the JS bundle into the APK by way of the React Native
@@ -488,7 +503,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install
@@ -658,7 +673,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install
@@ -771,7 +786,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install

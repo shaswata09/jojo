@@ -4,7 +4,6 @@ import { useDomain } from '@/i18n/domain'
 import { i18next } from '@/i18n/i18n'
 import { useDuplicateCheck } from '@/lib/duplicate-agent'
 import type { DuplicateFound } from '@/lib/duplicate-agent'
-import { TODAY } from '@/lib/today'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { DateField } from '@/components/common/DateField'
 import { StagedKeywordPicker } from '@/components/common/Labels'
@@ -14,22 +13,18 @@ import { MenuSheet } from '@/components/ui/Menu'
 import { Segment } from '@/components/ui/Segment'
 import { Sheet } from '@/components/ui/Sheet'
 import { Txt } from '@/components/ui/Text'
-import { SOURCES, STAGES, STAGE_LABEL, displayName } from '@jojo/service/data/seed'
+import { SOURCES, STAGES, STAGE_LABEL, displayName } from '@jojo/service/core/model'
 import { useRoleVocabulary } from '@jojo/service/react/use-roles'
-import type { Application, RoleTag, Source, Stage } from '@jojo/service/data/seed'
-// Imported, not redeclared. This sheet used to carry its own `deadlineUrgency`
-// with the 7/21-day thresholds spelled a second time. The tool layer's copy is
-// the one the store writes through, so a drift here would have shown the user
-// one colour on the sheet's item and another on everything the tools mint —
-// and the web dialog already imports this one.
-import { deadlineUrgency } from '@jojo/service/tools/support'
-import { DEADLINE_DETAIL, applicationDeadlineOf } from '@/lib/deadline'
+import type { Application, RoleTag, Source, Stage } from '@jojo/service/core/model'
+import { useUndoable } from '@jojo/service/react/undo'
+import { applicationDeadlineOf } from '@/lib/deadline'
 import { refKey } from '@/lib/ids'
 import { useLabels } from '@/lib/labels-context'
 import { fromOverlay } from '@/navigation/ref'
 import { useSheets } from '@/lib/sheets-context'
 import { useApplications, useTimeline, useVault } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
+import { announceRefusal } from '@/lib/write-result'
 import { useColors } from '@/theme/theme-context'
 import { isOpenableUrl } from '@/lib/urls'
 import { findDuplicate } from '@jojo/service/core/duplicates'
@@ -41,7 +36,8 @@ import { space } from '@/theme/tokens'
 import { report } from '@/lib/analytics'
 
 /**
- * `deadline` is not on `Application` — it is a timeline item this sheet mints.
+ * `deadline` is not on `Application` — it is a timeline item, written by the
+ * same tool call that saves the record (see `createNow`).
  * `keywords` is not either: it lives in the label store, and travels here for
  * two reasons — so a discarded draft can be handed back intact by the undo in
  * its toast, and so a sheet opened from a posting can arrive with the keywords
@@ -148,8 +144,9 @@ export function ApplicationSheet({
   const postingId = initial?.postingFileId
   const posting = postingId === undefined ? undefined : vault.files.find((f) => f.id === postingId)
   const readFit = useReadFit()
-  const { labelIdsOf, setRecord } = useLabels()
+  const { labels, labelIdsOf } = useLabels()
   const { toast } = useToast()
+  const undoable = useUndoable()
   const vocabulary = useRoleVocabulary()
   const { open: openSheet } = useSheets()
   const c = useColors()
@@ -269,56 +266,53 @@ export function ApplicationSheet({
     postingId: form.postingId.trim() || undefined,
   })
 
-  function mintDeadline(application: Application, date: string) {
-    // Without this the first application anyone adds is invisible everywhere
-    // that reads dates — the calendar, the week ahead, the priority deck — and
-    // the app looks like it lost the record.
-    timeline.add({
-      title: displayName(application),
-      detail: DEADLINE_DETAIL,
-      date,
-      kind: 'deadline',
-      urgency: deadlineUrgency(TODAY, date),
-      applicationIds: [application.id],
-      allDay: true,
-      // Off, like every seeded application deadline: this item's title IS the
-      // application, so as a reminder the row would print its own name twice.
-      remind: false,
-    })
+  /**
+   * The staged keywords that still exist — what the picker is drawing, and so
+   * what Save sends.
+   *
+   * A keyword can be deleted while it is staged here: by the assistant while
+   * the sheet is open, or between "Draft discarded" and its Undo. The picker
+   * draws only keywords that exist, so the stale id is invisible — and now
+   * that the set rides in the same call as the record, the tool refuses the
+   * WHOLE save over it ("That record is no longer here."), with nothing on
+   * the form to fix. Measured on the service
+   * (`application-save-undo.test.ts`). When the keywords were a separate
+   * `setRecord`, the same id made that write fail unseen and the save lost
+   * every keyword under a "saved" toast, which was no better.
+   */
+  const liveKeywords = () => {
+    const known = new Set(labels.map((l) => l.id))
+    return keywords.filter((id) => known.has(id))
   }
 
-  /** Returns the undo handle when the edit deleted a deadline, otherwise null. */
-  function syncDeadline(next: Application, previous: Application) {
-    // An untouched date field must not reach the calendar at all. Whoever opened
-    // this sheet decides what to prefill, and a save that always wrote would
-    // mint a duplicate deadline every time someone edited a location.
-    //
-    // Compared with the deadline ON THE CALENDAR, not with what the sheet was
-    // opened with: after "Changes discarded" → Undo the sheet reopens with the
-    // typed values as its `initial`, so a moved deadline compared equal to
-    // itself and the save left the old date on the calendar.
-    const existing = applicationDeadlineOf(timeline.forApplication(next.id))
-    if (form.deadline === (existing?.date ?? '')) return null
-
-    if (!form.deadline) {
-      if (!existing) return null
-      return timeline.remove(existing.id)
-    }
-    if (!existing) {
-      mintDeadline(next, form.deadline)
-      return null
-    }
-
-    const dateChanged = existing.date !== form.deadline
-    timeline.update(existing.id, {
-      date: form.deadline,
-      // Renaming the employer should carry to the calendar, but only while the
-      // item still holds the name this sheet gave it. Once someone has retitled
-      // it by hand that title is theirs, not a derived string to overwrite.
-      title: existing.title === displayName(previous) ? displayName(next) : existing.title,
-      urgency: dateChanged ? deadlineUrgency(TODAY, form.deadline) : existing.urgency,
-    })
-    return null
+  /**
+   * What an edit sends for the deadline: `undefined` leaves it alone, `null`
+   * takes it off the calendar, a date sets or moves it.
+   *
+   * Only the DECISION is made here. The write is the tool's — `deadline` rides
+   * in the same `application.update` as the fields (`onSave`; `createNow` does
+   * the same on `application.create`), and the service's `syncDeadline` mints,
+   * moves, re-titles or deletes the item. This sheet used to do all of that itself, as separate timeline
+   * writes after the record's: its own `mintDeadline` and `syncDeadline`, with
+   * the 7/21-day urgency and the retitle-on-rename rule typed out a second
+   * time. A save was then up to four journal entries with nothing making them
+   * one, and the tool — which re-titles on every update — had become a second
+   * writer of the same field. The tool also ticks this deadline off when the
+   * application leaves Draft, which a copy here would not have known to do.
+   *
+   * An untouched date field must not reach the calendar at all. Whoever opened
+   * this sheet decides what to prefill, and a save that always wrote would
+   * mint a duplicate deadline every time someone edited a location.
+   *
+   * Compared with the deadline ON THE CALENDAR, not with what the sheet was
+   * opened with: after "Changes discarded" → Undo the sheet reopens with the
+   * typed values as its `initial`, so a moved deadline compared equal to
+   * itself and the save left the old date on the calendar.
+   */
+  const deadlineWrite = (applicationId: string): string | null | undefined => {
+    const existing = applicationDeadlineOf(timeline.forApplication(applicationId))
+    if (form.deadline === (existing?.date ?? '')) return undefined
+    return form.deadline === '' ? null : form.deadline
   }
 
   /**
@@ -357,27 +351,60 @@ export function ApplicationSheet({
     void readFit({ fileId: source.fileId, name: source.name, settings }).catch(() => {})
   }
 
-  /** The write itself, once the check has had its say. */
+  /**
+   * The write itself, once the check has had its say.
+   *
+   * ONE `application.create` carrying the keyword set and the deadline: one
+   * transaction, one journal entry. It used to be the record, then
+   * `setRecord` for the keywords, then a timeline item minted here — three
+   * entries, so a step back after adding an application took the deadline off
+   * the calendar and left the application standing
+   * (`service/kg/react/application-save-undo.test.ts` measures both shapes).
+   *
+   * `undoable` wraps the add together with the posting's filing, because an
+   * Undo that took the application away and left the page filed under it
+   * would be an edge to a record that no longer exists.
+   */
   const createNow = () => {
     const fields = shared()
-    const created = applications.add({
-      ...fields,
-      // The store's own default reads 'Draft created', which is a lie for
-      // anything logged at a later stage — people add an interview they are
-      // already booked for.
-      lastAction: fields.stage === 'draft' ? undefined : `Added at ${STAGE_LABEL[fields.stage]}`,
+    const { value: added, restore } = undoable(() => {
+      let created: Application
+      try {
+        created = applications.add({
+          ...fields,
+          // The store's own default reads 'Draft created', which is a lie for
+          // anything logged at a later stage — people add an interview they are
+          // already booked for.
+          lastAction:
+            fields.stage === 'draft' ? undefined : `Added at ${STAGE_LABEL[fields.stage]}`,
+          ...(form.deadline ? { deadline: form.deadline } : {}),
+          keywords: liveKeywords(),
+        })
+      } catch (error) {
+        // `add` throws on a refusal (its other callers navigate to what it
+        // returns). Uncaught here it was a red box over an open form; said as
+        // a refusal, the sheet stays up and the person can fix what was typed.
+        const message = error instanceof Error ? error.message : String(error)
+        return { ok: false as const, errors: [{ message }] }
+      }
+      // Filed under what it became; added to any filing it already has, since
+      // `applicationIds` is a set.
+      if (posting) {
+        vault.updateFile(posting.id, {
+          applicationIds: [...new Set([...posting.applicationIds, created.id])],
+        })
+      }
+      return { ok: true as const, created }
     })
-    setRecord(refKey('app', created.id), keywords)
+    if (!added.ok) {
+      announceRefusal(added, toast)
+      return
+    }
+    const { created } = added
     // The phone's half of the web's `application_created` (Q175, review 2026-11-16).
     void report('application_created', { source: 'manual' })
-    // Filed under what it became; added to any filing it already has, since
-    // `applicationIds` is a set. Web does this inside its undo; see there.
-    if (posting) {
-      vault.updateFile(posting.id, {
-        applicationIds: [...new Set([...posting.applicationIds, created.id])],
-      })
-    }
-    if (form.deadline) mintDeadline(created, form.deadline)
+    // After the capture closes, not inside it: a model call is not a record
+    // that moved, and what it stores arrives long after the journal was read.
     prewarmFit()
 
     toast({
@@ -390,6 +417,9 @@ export function ApplicationSheet({
       ]
         .filter(Boolean)
         .join(' '),
+      // Hand-wired: this app's toast action says `onPress`, the service port's
+      // `onClick`. `restore` already raises the superseded toast itself.
+      ...(restore ? { action: { label: t('common.undo'), onPress: () => void restore() } } : {}),
     })
     onOpenChange(false)
   }
@@ -443,33 +473,47 @@ export function ApplicationSheet({
       const moved = record.stage !== fields.stage
       const lastAction = moved ? `Moved to ${STAGE_LABEL[fields.stage]}` : 'Details edited'
 
-      applications.update(record.id, { ...fields, lastAction })
-      // One write, not two. There used to be a `removeRecord(record.id)` under
-      // this line, sweeping the bare-id spelling the seeded applications were
-      // keyed by so the record was not counted twice in the filter's totals.
-      // That premise died with D14: a keyword is a node and tagging is a `TAGS`
-      // edge, and `recordKey` unwraps 'app:app:0192…' — so both spellings name
-      // the SAME node and the sweep cleared the keywords the line above had
-      // just set. Driven through the real tool runtime: after `setRecord` the
-      // application carried its keyword, after `removeRecord` it carried none,
-      // so every edit of an application silently dropped all of them. Web fixed
-      // its copy in `use-application-writes.ts`; this side kept the dead line.
-      setRecord(refKey('app', record.id), keywords)
+      const deadline = deadlineWrite(record.id)
+
+      // One call: the fields, the keyword set and the deadline, so one journal
+      // entry. The keywords used to be a `setRecord` beside it, and before
+      // that a `setRecord` followed by a `removeRecord(record.id)` sweeping the
+      // bare-id spelling the seeded applications were keyed by. That premise
+      // died with D14: a keyword is a node and tagging is a `TAGS` edge, and
+      // `recordKey` unwraps 'app:app:0192…' — so both spellings name the SAME
+      // node and the sweep cleared the keywords the line above had just set.
+      // Driven through the real tool runtime: after `setRecord` the application
+      // carried its keyword, after `removeRecord` it carried none, so every
+      // edit of an application silently dropped all of them.
+      const { value: result, restore } = undoable(() =>
+        applications.update(
+          record.id,
+          { ...fields, lastAction },
+          { keywords: liveKeywords(), ...(deadline === undefined ? {} : { deadline }) },
+        ),
+      )
+      // The tool's answer decides the toast. It used to be thrown away, so a
+      // refused edit ("Cannot be blank.") closed the sheet under "saved". The
+      // sheet stays open on a refusal, with everything still typed.
+      if (announceRefusal(result, toast)) return
 
       const next: Application = { ...record, ...fields, lastAction, daysAgo: 0 }
-      const removed = syncDeadline(next, record)
+      const removed = deadline === null
 
       toast({
         title: t('application.toast.saved'),
         description: removed
           ? t('application.toast.deadlineRemoved', { name: displayName(next) })
           : displayName(next),
-        // The record's own fields can be typed back; a timeline item deleted as
-        // a side effect of clearing one field cannot, so the one destructive
-        // part of this save is the part that gets the undo.
-        action: removed
-          ? { label: t('application.toast.restoreDeadline'), onPress: removed.restore }
-          : undefined,
+        // The record's own fields can be typed back; a deadline deleted as a
+        // side effect of clearing one field cannot, so that is the save that
+        // gets an Undo. The save is one journal entry now, so it puts the WHOLE
+        // save back, not the deadline alone — hence "Undo" and no longer
+        // "Restore deadline", which would have been a button doing more than
+        // it said.
+        ...(removed && restore
+          ? { action: { label: t('common.undo'), onPress: () => void restore() } }
+          : {}),
       })
     }
 

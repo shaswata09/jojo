@@ -1,25 +1,45 @@
 /**
  * The demo store's application rows, and nothing else.
  *
- * ## Why these left `data/seed.ts`
+ * Transcribed from the design mockup. Nothing here is mutated in place, and
+ * nothing here is state: the fixture arrays in this folder are read by
+ * `repo/seed.ts`, which COMPILES them into graph nodes — at first run, and again
+ * for the `memory.reset` tool, which calls the same compiler. Every edit the
+ * user makes lands on those nodes. (An older header said the arrays were "the
+ * initial value handed to `StoreProvider`" and that edits lived "in that
+ * reducer" — there has been no reducer since Wave 1, and the provider never saw
+ * the fixtures.)
+ *
+ * There is deliberately no badge field on an application: rows used to carry a
+ * hand-authored `chips` array — `offer`, `prep due`, `24d left` — rendered with
+ * the same component as the user's keywords, so a tag the app invented was
+ * indistinguishable from one the user chose. Everything it carried is derived
+ * elsewhere now.
+ *
+ * ## Why these left `data/seed.ts`, and where that file went
  *
  * That module was two things wearing one name: the domain VOCABULARY — stage
  * lists, period lists, label helpers, re-exports from `kg/core` — and this
- * fixture. 103 files import it, and four of them want the fixture: the seeder
- * and three tests. So a production file that needed `STAGES` pulled in two
- * hundred lines of invented job applications, and `import { STAGES,
+ * fixture. 103 files imported it, and four of them wanted the fixture: the
+ * seeder and three tests. So a production file that needed `STAGES` pulled in
+ * two hundred lines of invented job applications, and `import { STAGES,
  * applications }` was one autocomplete away from shipping demo data into a real
  * screen.
  *
- * Splitting this direction rather than the other is deliberate. Moving the
- * vocabulary out would have been the same end state and 103 import rewrites;
- * moving the fixture out is four, and it is the half that carries the risk.
+ * Splitting this direction first was deliberate. Moving the vocabulary out
+ * would have been the same end state and 103 import rewrites; moving the
+ * fixture out was four, and it was the half that carried the risk.
  *
- * The remaining tidy-up — `data/seed.ts` holds no seed and should be called
- * `data/vocabulary.ts` — is a rename with no behaviour behind it, and is worth
- * doing when nothing else is in flight.
+ * The other half followed on 2026-11-29. `STAGES` and `PERIODS` are declared in
+ * `kg/core/model-application.ts` beside the tuples they describe, both apps
+ * import every domain name from `kg/core` directly, and `data/seed.ts` — which
+ * by then held no seed and nothing but re-exports — is deleted rather than
+ * renamed `data/vocabulary.ts`, as this header used to propose. What is left in
+ * this folder is the demo dataset: `scripts/fixture-imports.mjs` fails a module
+ * here that re-exports anything, and an app file that imports one without being
+ * named there.
  */
-import type { Application } from './seed'
+import type { Application } from '../kg/core/model'
 
 /**
  * `source` is taken from what each row already said where it said anything —

@@ -57,8 +57,10 @@
  * `validate.ts` has to check a string off disk against the union, and a union
  * with no runtime spelling cannot be checked at all — the alternative is a
  * second hand-written list beside each type, which is the drift the `SOURCES`
- * comment already warns about. `src/data/*` keeps its own mutable arrays for
- * the UI's ordering and spreads them from these, so there is still one list.
+ * comment already warns about. The mutable arrays the UI orders by —
+ * `LINK_CATEGORIES`, `FILE_BUCKETS`, `SNIPPET_TAGS` — are spread from these
+ * and declared beside them, so there is still one list. (They were in
+ * `data/vault.ts`, with the fixtures, until 2026-11-29.)
  */
 
 /* ----------------------------- stored props ------------------------------- */
@@ -79,13 +81,7 @@
 
 export type { Hex } from './ink'
 
-export {
-  EDGE_SCHEMA,
-  edgeIsWellTyped,
-  NODE_TYPES,
-  RELS,
-  TAGGABLE,
-} from './model-graph'
+export { EDGE_SCHEMA, edgeIsWellTyped, NODE_TYPES, RELS, TAGGABLE } from './model-graph'
 export type {
   EdgeId,
   EdgeSpec,
@@ -109,10 +105,12 @@ export {
   MAX_CHECKLIST_TEXT,
   OUTCOME_VALUES,
   PERIOD_VALUES,
+  PERIODS,
   ROLES,
   SOURCES,
   STAGE_LABEL,
   STAGE_VALUES,
+  STAGES,
 } from './model-application'
 export type {
   Application,
@@ -131,10 +129,7 @@ export type {
   Stage,
   StageDates,
 } from './model-application'
-export {
-  TIMELINE_KIND_VALUES,
-  URGENCY_VALUES,
-} from './model-timeline'
+export { TIMELINE_KIND_VALUES, URGENCY_VALUES } from './model-timeline'
 export type {
   TimelineDraft,
   TimelineItem,
@@ -144,10 +139,13 @@ export type {
 } from './model-timeline'
 export {
   FILE_BUCKET_VALUES,
+  FILE_BUCKETS,
   FILE_KIND_VALUES,
+  LINK_CATEGORIES,
   LINK_CATEGORY_VALUES,
   PROFILE_DOCUMENTS,
   SNIPPET_TAG_VALUES,
+  SNIPPET_TAGS,
 } from './model-vault'
 export type {
   FileBucket,
@@ -185,27 +183,10 @@ export type {
   Requirement,
   SavedPosting,
 } from './model-scout'
-export {
-  DEFAULT_STICKY_TONE,
-  LABEL_TONE_VALUES,
-  MAX_STICKY_TEXT,
-  TONE_LABEL,
-} from './model-label'
-export type {
-  KeywordProps,
-  Label,
-  LabelTone,
-  StickyNote,
-  StickyNoteProps,
-} from './model-label'
-export {
-  MAX_NOTE_SPANS,
-  NOTE_SIZES,
-} from './model-format'
-export type {
-  NoteSize,
-  NoteSpan,
-} from './model-format'
+export { DEFAULT_STICKY_TONE, LABEL_TONE_VALUES, MAX_STICKY_TEXT, TONE_LABEL } from './model-label'
+export type { KeywordProps, Label, LabelTone, StickyNote, StickyNoteProps } from './model-label'
+export { MAX_NOTE_SPANS, NOTE_SIZES } from './model-format'
+export type { NoteSize, NoteSpan } from './model-format'
 export {
   BACKGROUND_KINDS,
   BACKGROUND_LABEL,
@@ -230,12 +211,7 @@ export {
   MAX_BRIEF_NOTE_TEXT,
   MAX_BRIEFS,
 } from './model-person'
-export type {
-  ContactRole,
-  Person,
-  PersonProps,
-  RefereeBrief,
-} from './model-person'
+export type { ContactRole, Person, PersonProps, RefereeBrief } from './model-person'
 export {
   APPROVAL_LABEL,
   APPROVAL_MODES,
@@ -247,9 +223,4 @@ export {
   TRIM_SAID_TO_MODEL,
   trimLevelOf,
 } from './model-thread'
-export type {
-  ApprovalMode,
-  ThreadEntry,
-  ThreadProps,
-  TrimLevel,
-} from './model-thread'
+export type { ApprovalMode, ThreadEntry, ThreadProps, TrimLevel } from './model-thread'

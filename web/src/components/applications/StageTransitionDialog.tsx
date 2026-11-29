@@ -19,7 +19,7 @@ import {
 } from '@jojo/service/core/stage-policy'
 import type { StageTransitionDraft } from '@jojo/service/core/stage-policy'
 import { encodeFormat } from '@jojo/service/core/note-format'
-import type { NodeId } from '@jojo/service/core/model'
+import type { Application, NodeId, Stage } from '@jojo/service/core/model'
 import { useGraph } from '@jojo/service/react/kg-context'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,8 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { displayName } from '@/data/seed'
-import type { Application, Stage } from '@/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import type { TimelineDraft } from '@jojo/service/react/use-timeline'
 import { TODAY } from '@/lib/today'
 import { contentModal } from '@/components/ui/dialog-width'

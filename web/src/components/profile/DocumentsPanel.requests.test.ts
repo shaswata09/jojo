@@ -32,7 +32,9 @@ describe('Q118 — profile documents preview in the app and accept a drop', () =
   it('opens a tile in the inline viewer with the document’s bytes', () => {
     expect(tile).toContain('onClick={() => onOpen(f.id)}')
     expect(panel).toContain('onOpen={viewer.open}')
-    expect(panel).toMatch(/<FileViewer\s+file=\{viewer\.openDoc\}\s+blob=\{viewer\.openBlob \?\? undefined\}/)
+    expect(panel).toMatch(
+      /<FileViewer\s+file=\{viewer\.openDoc\}\s+blob=\{viewer\.openBlob \?\? undefined\}/,
+    )
     expect(viewer).toContain('void blobs.get(openId).then((file) => {')
   })
 })
@@ -47,6 +49,8 @@ describe('Q121 — a file can be removed from the card', () => {
   it('deletes through the shared file delete, closing the viewer if it was open', () => {
     expect(panel).toContain('onDelete={viewer.onDelete}')
     expect(viewer).toContain('const deleteFile = useFileDelete()')
-    expect(viewer).toMatch(/deleteFile\(file, \(id\) => \{[\s\S]*?if \(openId === id\) setOpenId\(null\)/)
+    expect(viewer).toMatch(
+      /deleteFile\(file, \(id\) => \{[\s\S]*?if \(openId === id\) setOpenId\(null\)/,
+    )
   })
 })

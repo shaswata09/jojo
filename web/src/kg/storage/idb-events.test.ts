@@ -15,11 +15,12 @@ import { commitEvent, replaceEvent } from './idb-events'
 import type { DurableOp } from '@jojo/service/storage/driver'
 
 /** The two fields `commitEvent` reads off a journal row; the rest is not its business. */
-const entry = (id: string, at: string) => ({ id, at }) as unknown as DurableOp extends {
-  value: infer V
-}
-  ? V
-  : never
+const entry = (id: string, at: string) =>
+  ({ id, at }) as unknown as DurableOp extends {
+    value: infer V
+  }
+    ? V
+    : never
 
 /** How the repository appends: the store mints the number. */
 const appended = (id: string, at: string): DurableOp => ({

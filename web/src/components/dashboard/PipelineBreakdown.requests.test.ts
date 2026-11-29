@@ -12,7 +12,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { STAGES } from '@/data/seed'
+import { STAGES } from '@/lib/stage-visuals'
 import indexCss from '@/index.css?raw'
 
 const sources = import.meta.glob('/src/components/dashboard/PipelineBreakdown.tsx', {
@@ -73,6 +73,8 @@ describe('the stage colours (Q035)', () => {
 
 describe('the Pipeline card (Q082)', () => {
   it('draws a pie of applications per stage', () => {
-    expect(source).toMatch(/<Pie[\s\S]*?data=\{stageCounts\.map\(\(s\) => \(\{[\s\S]*?value: s\.count,/)
+    expect(source).toMatch(
+      /<Pie[\s\S]*?data=\{stageCounts\.map\(\(s\) => \(\{[\s\S]*?value: s\.count,/,
+    )
   })
 })

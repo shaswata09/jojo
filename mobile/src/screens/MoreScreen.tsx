@@ -13,10 +13,10 @@ import { StatusDot } from '@/components/ui/Chip'
 import { Columns, Screen } from '@/components/ui/Screen'
 import { Divider, Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { bucketOf } from '@jojo/service/data/timeline'
+import { bucketOf } from '@jojo/service/core/dates'
 import { useScout, useTimeline } from '@/lib/store-context'
 import type { FeatherName } from '@/lib/timeline-visuals'
-import type { RootStackParamList } from '@/navigation/types'
+import type { ParamlessRoute, RootStackParamList } from '@/navigation/types'
 import { s } from '@/theme/styles'
 import { useColors } from '@/theme/theme-context'
 import { radius, space } from '@/theme/tokens'
@@ -27,7 +27,7 @@ import { useDomain } from '@/i18n/domain'
 import { Icon } from '@/components/ui/Icon'
 
 type Entry = {
-  screen: keyof RootStackParamList
+  screen: ParamlessRoute
   /** The row's stable id, which the guided tour marks; not shown. */
   label: string
   /** What the row reads as, in the reader's language. */
@@ -158,7 +158,7 @@ export function MoreScreen() {
             ? t('more.rowWithBadge', { name: entry.name, badge: entry.badge })
             : entry.name
         }
-        onPress={() => navigation.navigate(entry.screen as never)}
+        onPress={() => navigation.navigate(entry.screen)}
         style={({ pressed }) => [
           styles.row,
           pressed && { backgroundColor: c.rowHover, borderRadius: radius.md },

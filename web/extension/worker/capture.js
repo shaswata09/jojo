@@ -19,7 +19,13 @@ import {
 import { badge } from './badge.js'
 import { captureNonce, inline } from './inline.js'
 import { noAutomatedAccess } from './crawl-rules.js'
-import { BOT_WALL_REASON, afterLanding, beforeOpening, forbiddenRefusal, showsBotWall } from './manners.js'
+import {
+  BOT_WALL_REASON,
+  afterLanding,
+  beforeOpening,
+  forbiddenRefusal,
+  showsBotWall,
+} from './manners.js'
 import { QUEUE, read, withQueue } from './queue.js'
 import { SETTLE_MS, sleep, waitForLoad } from './tabs.js'
 import { hostOf, isLocalTarget, looksLikeSignIn } from './targets.js'
@@ -130,7 +136,8 @@ export async function capturePage(url, options) {
     if (typeof page.url !== 'string' || isLocalTarget(page.url)) {
       return {
         ok: false,
-        reason: 'That page moved to an address on this machine or your own network, so it was not kept.',
+        reason:
+          'That page moved to an address on this machine or your own network, so it was not kept.',
       }
     }
     // And, read unattended, of whether it moved onto a site that forbids it.

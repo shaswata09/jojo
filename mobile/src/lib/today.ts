@@ -57,7 +57,7 @@
  * to 28 call sites rather than to this one file.
  */
 
-import { partsOf } from '@jojo/service/data/timeline'
+import { partsOf } from '@jojo/service/core/dates'
 import type { ISODate, Instant } from '@jojo/service/core/model'
 import { dayOf } from '@jojo/service/core/project'
 

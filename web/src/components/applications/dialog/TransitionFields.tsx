@@ -6,7 +6,7 @@ import { Field, FormField, SettingRow } from '@/components/common/Field'
 import { RichNoteField } from '@/components/common/RichTextEditorField'
 import { Segment } from '@/components/common/Segment'
 import { Switch } from '@/components/ui/switch'
-import type { Application, Outcome } from '@/data/seed'
+import type { Application, Outcome } from '@jojo/service/core/model'
 import { TODAY } from '@/lib/today'
 import { useDomain } from '@/i18n/domain'
 

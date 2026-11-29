@@ -12,12 +12,32 @@
  * `kg/core/ref` rather than through `src/lib/ids`, which no longer re-exports
  * it. It is the only test `toLabelId` has, and the two are still separate
  * spellings of one rule that is read in exports and in the URL.
+ *
+ * `toLabelId` itself is written out below now. It was exported from the
+ * service's fixtures package (`data/labels.ts`) and this file was its one
+ * importer anywhere: no production module in the service or in either app
+ * calls it. A fixtures package that exports a rule is how domain names came to
+ * be imported through the demo data, so it left (2026-11-29), and what is kept
+ * here is the old rule as the reference `slugify` is still held to.
  */
 
 import { describe, expect, it } from 'vitest'
-import { toLabelId } from '@/data/labels'
 import { slugify } from '@jojo/service/core/ref'
 import { refKey } from '@/lib/ids'
+
+/**
+ * Seeds an id from a name, at creation only.
+ *
+ * It used to be the whole identity rule — same name, same id, so a label typed
+ * twice was one label. That is no longer true, and reading it as though it were
+ * will mislead you: `addLabel` in src/lib/labels.tsx dedupes on the folded NAME
+ * and mints the id through `uniqueId`, because renaming has to leave the id
+ * alone or every `byRecord` edge pointing at it would break. So an id and its
+ * name can legitimately disagree — several seeded ones already do.
+ */
+function toLabelId(name: string) {
+  return name.trim().toLowerCase().replace(/\s+/g, '-')
+}
 
 describe('refKey', () => {
   it('joins the kind and the id with a colon', () => {

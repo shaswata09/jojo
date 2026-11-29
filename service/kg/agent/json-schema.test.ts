@@ -24,12 +24,12 @@ describe('primitives', () => {
      * indistinguishable from a field name. The key names the field; the
      * description explains it; the label is form copy and stays on the form.
      */
-    expect(
-      of(s.string({ label: 'Respond by', description: 'The date the offer lapses' })),
-    ).toEqual({
-      type: 'string',
-      description: 'The date the offer lapses.',
-    })
+    expect(of(s.string({ label: 'Respond by', description: 'The date the offer lapses' }))).toEqual(
+      {
+        type: 'string',
+        description: 'The date the offer lapses.',
+      },
+    )
   })
 
   it('falls back to the label as PROSE when there is no description', () => {
@@ -84,9 +84,7 @@ describe('objects', () => {
   })
 
   it('nests', () => {
-    const json = of(
-      s.object({ offer: s.object({ salary: s.number(), respondBy: s.isoDate() }) }),
-    )
+    const json = of(s.object({ offer: s.object({ salary: s.number(), respondBy: s.isoDate() }) }))
     expect(json.properties?.['offer']?.properties?.['respondBy']).toMatchObject({ format: 'date' })
   })
 })
@@ -175,7 +173,11 @@ describe('a description must not name a different field', () => {
   const offenders: string[] = []
   const walk = (schema: unknown, tool: string, key: string): void => {
     if (typeof schema !== 'object' || schema === null) return
-    const node = schema as { properties?: Record<string, unknown>; items?: unknown; description?: string }
+    const node = schema as {
+      properties?: Record<string, unknown>
+      items?: unknown
+      description?: string
+    }
     if (typeof node.description === 'string' && key !== '') {
       const name = leadingName(node.description)
       if (name !== null && name.toLowerCase().replace(/\s+/g, '') !== key.toLowerCase()) {

@@ -32,7 +32,9 @@ describe('Q001: fonts are served from the app, not the Google CDN', () => {
     const shipped = Object.entries(files).filter(([path]) => !/\.test\.tsx?$/.test(path))
     expect(shipped.length).toBeGreaterThan(200)
     expect(Object.keys(files)).toContain('/index.html')
-    const offenders = shipped.filter(([, text]) => CDN_HOSTS.some((host) => text.includes(host))).map(([path]) => path)
+    const offenders = shipped
+      .filter(([, text]) => CDN_HOSTS.some((host) => text.includes(host)))
+      .map(([path]) => path)
     expect(offenders).toEqual([])
   })
 

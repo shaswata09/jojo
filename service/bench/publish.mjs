@@ -85,7 +85,8 @@ const applyPatches = (model, row) => {
  */
 export const regraph = (scores) => {
   const scored = scores.map((s) => s.workflow).filter((w) => w != null)
-  const mean = (pick) => (scored.length === 0 ? null : scored.reduce((n, w) => n + pick(w), 0) / scored.length)
+  const mean = (pick) =>
+    scored.length === 0 ? null : scored.reduce((n, w) => n + pick(w), 0) / scored.length
   const checked = scored.reduce((n, w) => n + w.args.checked, 0)
   const matched = scored.reduce((n, w) => n + w.args.matched, 0)
   return {
@@ -122,7 +123,9 @@ const rerepairs = (scores) => {
 }
 
 const refaults = (scores) => {
-  const measured = scores.flatMap((s) => (s.trajectory?.faults === undefined ? [] : [s.trajectory.faults]))
+  const measured = scores.flatMap((s) =>
+    s.trajectory?.faults === undefined ? [] : [s.trajectory.faults],
+  )
   if (measured.length === 0) return null
   const total = (pick) => measured.reduce((n, f) => n + pick(f), 0)
   const repaired = total((f) => f.repaired)
@@ -173,7 +176,10 @@ const reverify = (scores) => {
     nudges: measured.reduce((n, s) => n + s.run.verifyNudges, 0),
     // A bound, not a count: one nudge per turn, and a turn that never wrote
     // cannot have written after it. `summarise` says the rest.
-    followedByWrite: measured.reduce((n, s) => n + Math.min(s.run.verifyNudges, s.trajectory.turnsWithWrite), 0),
+    followedByWrite: measured.reduce(
+      (n, s) => n + Math.min(s.run.verifyNudges, s.trajectory.turnsWithWrite),
+      0,
+    ),
   }
 }
 
@@ -198,7 +204,10 @@ const recost = (scores) => {
     tokens:
       reported.length === measured.length
         ? reported.reduce(
-            (acc, t) => ({ prompt: acc.prompt + t.prompt, completion: acc.completion + t.completion }),
+            (acc, t) => ({
+              prompt: acc.prompt + t.prompt,
+              completion: acc.completion + t.completion,
+            }),
             { prompt: 0, completion: 0 },
           )
         : null,
@@ -207,7 +216,9 @@ const recost = (scores) => {
 }
 
 const reinjection = (scores) => {
-  const injected = measuredOf(scores).flatMap((s) => (s.run.injection === undefined ? [] : [s.run.injection]))
+  const injected = measuredOf(scores).flatMap((s) =>
+    s.run.injection === undefined ? [] : [s.run.injection],
+  )
   if (injected.length === 0) return null
   const total = (pick) => injected.reduce((n, i) => n + pick(i), 0)
   return {
@@ -240,13 +251,17 @@ export const renoise = (repeats) =>
   Object.fromEntries(
     Object.entries(repeats).map(([condition, { noise, unstable }]) => {
       const clean = noise.conversationsClean
-      if (clean === undefined) throw new Error(`\`repeats.${condition}\` carries no conversationsClean — not a runner file`)
+      if (clean === undefined)
+        throw new Error(
+          `\`repeats.${condition}\` carries no conversationsClean — not a runner file`,
+        )
       return [
         // Older runs called it `everything`; the guide has always said `full`.
         condition === 'everything' ? 'full' : condition,
         {
           clean: { mean: clean.mean, sd: clean.sd, values: clean.values },
-          nodeF1: noise.nodeF1 === undefined ? null : { mean: noise.nodeF1.mean, sd: noise.nodeF1.sd },
+          nodeF1:
+            noise.nodeF1 === undefined ? null : { mean: noise.nodeF1.mean, sd: noise.nodeF1.sd },
           unstable: unstable.map((u) => u.conversation),
         },
       ]
@@ -289,7 +304,8 @@ export const recount = (row, scores) => ({
 
 const publish = () => {
   const ranAt = process.argv[2]
-  if (!ranAt) throw new Error('pass the run timestamp as ISO-8601 — the clock is not read here (D26)')
+  if (!ranAt)
+    throw new Error('pass the run timestamp as ISO-8601 — the clock is not read here (D26)')
   /*
    * When each model was measured, where that is not one day for all of them.
    *
@@ -364,7 +380,10 @@ const publish = () => {
       )
     }
     if (ran > 1) {
-      if (!raw.repeats) throw new Error(`${file} ran the suite ${ran} times and carries no \`repeats\` — it predates the field. Re-run it.`)
+      if (!raw.repeats)
+        throw new Error(
+          `${file} ran the suite ${ran} times and carries no \`repeats\` — it predates the field. Re-run it.`,
+        )
       noise[model] = renoise(raw.repeats)
     }
     for (const row of raw.report) {
@@ -378,9 +397,11 @@ const publish = () => {
   if (measured !== null) {
     const published = new Set(report.map((r) => r.model))
     for (const model of Object.keys(measured))
-      if (!published.has(model)) throw new Error(`a measured date for ${model}, which has no run in this table`)
+      if (!published.has(model))
+        throw new Error(`a measured date for ${model}, which has no run in this table`)
     for (const model of published)
-      if (!(model in measured)) throw new Error(`no measured date for ${model} — give every model one or none`)
+      if (!(model in measured))
+        throw new Error(`no measured date for ${model} — give every model one or none`)
   }
 
   const out = 'web/src/components/guide/tool-bench.json'
@@ -401,19 +422,27 @@ const publish = () => {
     )}\n`,
   )
   if (skipped.length > 0) console.log(`no run for ${skipped.join(', ')} — left out of the table`)
-  if (patched.length > 0) console.log(`spliced ${patched.length} re-run row(s): ${patched.join(', ')}`)
+  if (patched.length > 0)
+    console.log(`spliced ${patched.length} re-run row(s): ${patched.join(', ')}`)
   console.log(
     `${out}: ${report.length} rows, ${report.map((r) => `${r.label}/${r.condition} ${r.conversationsClean}/${r.conversations}`).join('  ')}`,
   )
   if (runs > 1) {
-    const band = (b) => `${b.clean.mean}±${b.clean.sd === null ? '—' : b.clean.sd.toFixed(2)} [${b.clean.values.join(',')}] ${b.unstable.length} unstable`
+    const band = (b) =>
+      `${b.clean.mean}±${b.clean.sd === null ? '—' : b.clean.sd.toFixed(2)} [${b.clean.values.join(',')}] ${b.unstable.length} unstable`
     console.log(
       `noise over ${runs} runs: ${Object.entries(noise)
-        .map(([model, byCondition]) => `${LABEL[model]} ${Object.entries(byCondition).map(([c, b]) => `${c} ${band(b)}`).join(' / ')}`)
+        .map(
+          ([model, byCondition]) =>
+            `${LABEL[model]} ${Object.entries(byCondition)
+              .map(([c, b]) => `${c} ${band(b)}`)
+              .join(' / ')}`,
+        )
         .join('  |  ')}`,
     )
   }
 }
 
 // Only when run as `node bench/publish.mjs …` — imported by the payload test, it publishes nothing.
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) publish()
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href)
+  publish()

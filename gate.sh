@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 # Every migration step ends here, and every step must leave it green.
 #
-# The same checks CI's gate job runs, in the same order, so green here means
-# green there. Two differences, both about this being a working tree:
+# The same checks CI's gate job runs, so green here means green there. Three
+# differences, the first and last about this being a working tree:
 #
 #  - The web build goes to a scratch directory, not `dist/`: `npm run build`
-#    wipes `dist/`, and somebody may be serving it. The steps are the build
-#    script's, minus the second `tsc -b` (the "tsc" line above it already ran
-#    it, with --force): pack the extension, the icons, `vite build`, the SPA
-#    fallback, and `make-sw` — which is where `precache-guard` fails a worker
-#    that would not boot offline. It adds a few seconds; a bundle that does not
-#    build is a release that cannot ship, and this used to find that out in CI.
+#    wipes `dist/`, and somebody may be serving it. `JOJO_DIST` names the
+#    directory, and `vite.config.ts`, `spa-fallback.mjs` and `make-sw.mjs` all
+#    read it, so this runs web's own `build:bundle` script — pack the
+#    extension, the icons, `vite build`, the SPA fallback, and `make-sw`, which
+#    is where `precache-guard` fails a worker that would not boot offline —
+#    rather than a list of its steps copied here, which a step added to the
+#    script would have silently left out. CI runs `build`, which is `tsc -b`
+#    and then `build:bundle`; web's "tsc" line here has already run that
+#    compile, with --force. It adds a few seconds; a bundle that does not build is a
+#    release that cannot ship, and this used to find that out in CI.
+#  - The order. Here the web build follows the other web checks; CI runs it
+#    last, after mobile. The checks do not depend on one another, so the order
+#    changes which failure is read first and nothing about what is green.
 #  - Nothing is skipped silently. The service suite was skipped when its
 #    vitest config was not where this looked, so moving or renaming that file
 #    turned the gate green with zero service tests run (R35). It fails now.
@@ -38,19 +45,18 @@ echo "web"
 run "tsc"  npm -w web exec -- tsc -b --force
 run "lint" npm -w web run lint
 run "test" npm -w web run test
-build_web() {
-  npm -w web run pack-extension &&
-    npm -w web run make-pwa-icons &&
-    (cd web && npx vite build --outDir "$out" --emptyOutDir) &&
-    JOJO_DIST="$out" node web/scripts/spa-fallback.mjs &&
-    JOJO_DIST="$out" node web/scripts/make-sw.mjs
-}
-run "build (+ precache guard)"  build_web
+run "build (+ precache guard)"  env JOJO_DIST="$out" npm -w web run build:bundle
 
 echo "mobile"
 run "tsc"  npm -w jojo-mobile exec -- tsc --noEmit
 run "lint" npm -w jojo-mobile run lint
 run "test" npm -w jojo-mobile run test
+
+# Formatting, last: it is the cheapest thing to fix (`npm run format`) and the
+# least interesting failure to read first. One root script, covering the three
+# workspaces and the root `scripts/` folder, so CI and this run the same list.
+echo "format"
+run "prettier" npm run format:check
 
 [ $fail -eq 0 ] && echo "GATE GREEN" || echo "GATE RED"
 exit $fail

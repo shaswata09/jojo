@@ -94,9 +94,13 @@ describe('handshake', () => {
 
 describe('tools/list', () => {
   it('lists every catalogued tool with a schema', async () => {
-    const r = (await handleMcp(host(), { jsonrpc: '2.0', id: 2, method: 'tools/list' }, {
-      allow: () => true,
-    })) as {
+    const r = (await handleMcp(
+      host(),
+      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      {
+        allow: () => true,
+      },
+    )) as {
       result: { tools: { name: string; inputSchema: unknown }[] }
     }
     expect(r.result.tools.length).toBe(mcpManifest().tools.length)
@@ -145,9 +149,13 @@ describe('tools/list', () => {
     'pipeline.run.record',
   ])('neither lists nor runs %s', async (name) => {
     const h = host()
-    const listed = (await handleMcp(h, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, {
-      allow: () => true,
-    })) as { result: { tools: { name: string }[] } }
+    const listed = (await handleMcp(
+      h,
+      { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+      {
+        allow: () => true,
+      },
+    )) as { result: { tools: { name: string }[] } }
     expect(listed.result.tools.map((t) => t.name)).not.toContain(name.replaceAll('.', '_'))
     const r = (await call(h, name, { id: 'thread:x', entries: [] })) as {
       result: { isError: boolean; content: { text: string }[] }
@@ -168,7 +176,11 @@ describe('what an outside client may reach', () => {
    */
   const list = async (h: ToolHost) =>
     (
-      (await handleMcp(h, { jsonrpc: '2.0', id: 2, method: 'tools/list' }, { allow: mcpAllowed })) as {
+      (await handleMcp(
+        h,
+        { jsonrpc: '2.0', id: 2, method: 'tools/list' },
+        { allow: mcpAllowed },
+      )) as {
         result: { tools: { name: string; annotations: { destructiveHint: boolean } }[] }
       }
     ).result.tools

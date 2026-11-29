@@ -46,8 +46,12 @@ describe('Q287 a scout suggestion shows a summary, its link, and an open button'
 describe('Q305 suggestion cards stay inside the Suggestions panel', () => {
   it('lays the cards out in a one-column grid the panel’s width, not an auto-sized one', () => {
     // Both lists since Q343: the active cards, and the Closed box's.
-    expect(code).toMatch(/<ul className="grid grid-cols-1 gap-2\.5">\{shownActive\.map\(cardFor\)\}<\/ul>/)
-    expect(code).toMatch(/<ul className="grid grid-cols-1 gap-2\.5">\{shownClosed\.map\(cardFor\)\}<\/ul>/)
+    expect(code).toMatch(
+      /<ul className="grid grid-cols-1 gap-2\.5">\{shownActive\.map\(cardFor\)\}<\/ul>/,
+    )
+    expect(code).toMatch(
+      /<ul className="grid grid-cols-1 gap-2\.5">\{shownClosed\.map\(cardFor\)\}<\/ul>/,
+    )
     expect(code).not.toMatch(/<ul className="grid(?! grid-cols-1)/)
   })
 
@@ -86,7 +90,9 @@ describe('Q343 the suggestions can be searched and filtered, and closed ones sit
   })
 
   it('has a search box and a filter for every category, over both lists', () => {
-    expect(code).toMatch(/<ProposalFilters filter=\{filter\} facets=\{facets\} onChange=\{setFilter\} \/>/)
+    expect(code).toMatch(
+      /<ProposalFilters filter=\{filter\} facets=\{facets\} onChange=\{setFilter\} \/>/,
+    )
     expect(code).toMatch(/const shownClosed = closed\.filter\(passes\)/)
     expect(filterCode).toMatch(/<Input\s+id=\{searchId\}\s+type="search"/)
     for (const key of ['pipelines', 'types', 'roleTags', 'keywords', 'employers'])

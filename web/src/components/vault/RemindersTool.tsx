@@ -20,9 +20,10 @@ import { VaultSearch, VaultToolbar } from '@/components/vault/VaultToolbar'
 import { COLLAPSE_MS, HOLD_MS, anchorOf } from '@/components/vault/reminders/model'
 import type { RowActions, Transit } from '@/components/vault/reminders/model'
 import { ReminderRow } from '@/components/vault/reminders/ReminderRow'
-import { displayName } from '@/data/seed'
-import { addDays, bucketOf } from '@/data/timeline'
-import type { TimelineBucket, TimelineItem } from '@/data/timeline'
+import { displayName } from '@jojo/service/core/model'
+import { addDays, bucketOf } from '@jojo/service/core/dates'
+import type { TimelineBucket } from '@jojo/service/core/dates'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useDialogs } from '@/lib/dialogs-context'
@@ -31,7 +32,7 @@ import { KIND_LABEL } from '@/lib/timeline-visuals'
 import { useToast } from '@/lib/toast-context'
 import { TODAY } from '@/lib/today'
 import { useArrivalScroll } from '@/lib/use-arrival-highlight'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { announceRefusal } from '@/components/common/write-result'
 import { useMascot } from '@/lib/mascot-context'
@@ -67,7 +68,7 @@ export function RemindersTool({ focus }: { focus?: string }) {
   const { open } = useDialogs()
   const { toast } = useToast()
   const mascot = useMascot()
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduceMotion = useReducedMotion()
   const focusedRow = useArrivalScroll<HTMLLIElement>(focus)
 
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])

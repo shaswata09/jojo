@@ -30,7 +30,10 @@ import type { NodeId } from '../core/model'
 const NOW = '2026-08-25T09:00:00.000Z'
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -48,12 +51,21 @@ function world() {
   const repo = createRepository({
     driver: nullDriver() as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
 
-  const okOr = <T>(out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] }): T => {
+  const okOr = <T>(
+    out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] },
+  ): T => {
     if (!out.ok) throw new Error(out.errors.map((e) => e.message).join('; '))
     return out.output
   }
@@ -174,7 +186,10 @@ describe('a posting saved with a summary', () => {
       runtime.run('scout.posting.save', { url: 'https://jobs.rice.edu/postings/a' }),
     ) as NodeId
     const blank = okOr(
-      runtime.run('scout.posting.save', { url: 'https://jobs.rice.edu/postings/b', summary: '   ' }),
+      runtime.run('scout.posting.save', {
+        url: 'https://jobs.rice.edu/postings/b',
+        summary: '   ',
+      }),
     ) as NodeId
     const m = repo.getSnapshot()
     expect(m.node(bare, 'posting')?.props).not.toHaveProperty('summary')
@@ -207,7 +222,15 @@ describe('promoting a posting whose page was kept', () => {
   ) => {
     const ids = okOr(
       runtime.run('vault.file.add', {
-        files: [{ name: 'Rice — ML engineer.html', kind: 'page', bucket: 'Job postings', size: '84 KB', sourceUrl }],
+        files: [
+          {
+            name: 'Rice — ML engineer.html',
+            kind: 'page',
+            bucket: 'Job postings',
+            size: '84 KB',
+            sourceUrl,
+          },
+        ],
       }),
     )
     const id = ids[0]
@@ -223,7 +246,10 @@ describe('promoting a posting whose page was kept', () => {
     ) as NodeId
     const application = okOr(runtime.run('scout.posting.promote', { id: posting }))
 
-    const filed = repo.getSnapshot().many(page, 'FILED_UNDER', 'out', 'application').map((a) => a.id)
+    const filed = repo
+      .getSnapshot()
+      .many(page, 'FILED_UNDER', 'out', 'application')
+      .map((a) => a.id)
     expect(filed).toEqual([application])
   })
 
@@ -236,7 +262,12 @@ describe('promoting a posting whose page was kept', () => {
       runtime.run('scout.posting.save', { url: 'https://jobs.rice.edu/postings/ml-engineer' }),
     ) as NodeId
     const application = okOr(runtime.run('scout.posting.promote', { id: posting }))
-    expect(repo.getSnapshot().many(page, 'FILED_UNDER', 'out', 'application').map((a) => a.id)).toEqual([application])
+    expect(
+      repo
+        .getSnapshot()
+        .many(page, 'FILED_UNDER', 'out', 'application')
+        .map((a) => a.id),
+    ).toEqual([application])
   })
 
   it('leaves another posting’s page alone, and promotes fine with no page at all', () => {
@@ -264,14 +295,18 @@ describe('a match fit that is not a whole number', () => {
     expect(save.ok).toBe(false)
     expect(repo.getSnapshot().ofType('match')).toHaveLength(0)
 
-    const match = okOr(runtime.run('scout.match.save', { role: 'Rice — ML', detail: '', fit: 85 })) as NodeId
+    const match = okOr(
+      runtime.run('scout.match.save', { role: 'Rice — ML', detail: '', fit: 85 }),
+    ) as NodeId
     expect(runtime.run('scout.match.update', { id: match, fit: 87.5 }).ok).toBe(false)
     expect(repo.getSnapshot().node(match, 'match')?.props.fit).toBe(85)
   })
 
   it('stores only fits the boot-time validator accepts', () => {
     const { runtime, repo, okOr } = world()
-    const match = okOr(runtime.run('scout.match.save', { role: 'Rice — ML', detail: '', fit: 85 })) as NodeId
+    const match = okOr(
+      runtime.run('scout.match.save', { role: 'Rice — ML', detail: '', fit: 85 }),
+    ) as NodeId
     const stored = repo.getSnapshot().node(match, 'match')
     expect(validateNode(stored).ok).toBe(true)
   })

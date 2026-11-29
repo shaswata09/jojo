@@ -46,6 +46,10 @@ export declare function groupOf(file: string): { id: string; band: CodeBand; tie
 export declare function labelOf(id: string): string
 /** `file` names the dialect by its extension (`.tsx` reads JSX); a TSX parse when omitted. */
 export declare function importsOf(source: string, file?: string): string[]
-export declare function resolveImport(spec: string, from: string, known: ReadonlySet<string>): string | null
+export declare function resolveImport(
+  spec: string,
+  from: string,
+  known: ReadonlySet<string>,
+): string | null
 export declare function buildCodeGraph(sources: Readonly<Record<string, string>>): CodeGraph
 export declare function collectSources(root: string): Record<string, string>

@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
-import { displayName } from '@jojo/service/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import { ACTION_PHRASES } from '@jojo/service/core/domain-text'
-import type { Application, Stage } from '@jojo/service/data/seed'
+import type { Application, Stage } from '@jojo/service/core/model'
 import { useSheets } from '@/lib/sheets-context'
 import { useApplications } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
+import { useUndoable } from '@jojo/service/react/undo'
+import { announceRefusal } from '@/lib/write-result'
 import { report } from '@/lib/analytics'
 import { useDomain } from '@/i18n/domain'
 
@@ -23,6 +25,7 @@ export function useRowActions() {
   const { open } = useSheets()
   const { update, remove, duplicate, setStage } = useApplications()
   const { toast } = useToast()
+  const undoable = useUndoable()
   const [pendingDelete, setPendingDelete] = useState<Application | null>(null)
 
   const onEdit = useCallback(
@@ -58,23 +61,31 @@ export function useRowActions() {
   const onMoveStage = useCallback(
     (a: Application, stage: Stage) => {
       if (a.stage === stage) return
-      // Snapshot all three fields the move rewrites. `update` stamps daysAgo 0 on
-      // every edit unless the patch overrides it, so an undo that put back only
-      // the stage would leave the row claiming it was touched today.
-      const before = { stage: a.stage, lastAction: a.lastAction, daysAgo: a.daysAgo }
-      setStage(a.id, stage)
+      // The journal's Undo, not a hand-built patch — as on the web. This used to
+      // snapshot `{ stage, lastAction, daysAgo }` and write it back, but
+      // `application.update` also stamps `stageDates` and `submittedOn` on a
+      // stage change and ticks the application's deadline off, none of which
+      // the row holds: a Draft→Submitted→Undo record came back as a draft that
+      // still carried a submitted date (measured in the service's
+      // `react/stage-move-undo.test.ts`).
+      const from = a.stage
+      const { value: moved, restore } = undoable(() => setStage(a.id, stage))
+      if (announceRefusal(moved, toast)) return
       // A move back to draft is a correction, not progress — as on the web.
       if (stage !== 'draft') void report('application_advanced', { to: stage })
       toast({
         title: t('rowActions.movedTitle', { name: displayName(a), stage: domain.stage(stage) }),
         description: t('rowActions.movedDescription', {
-          from: domain.stage(before.stage),
+          from: domain.stage(from),
           stage: domain.stage(stage),
         }),
-        action: { label: t('shared.undo'), onPress: () => update(a.id, before) },
+        // Hand-wired: this app's toast action says `onPress`, the service
+        // port's `onClick`. No button when nothing was committed, and `restore`
+        // raises the superseded toast itself.
+        ...(restore ? { action: { label: t('shared.undo'), onPress: () => void restore() } } : {}),
       })
     },
-    [setStage, toast, update, t, domain],
+    [setStage, undoable, toast, t, domain],
   )
 
   const onDelete = () => {

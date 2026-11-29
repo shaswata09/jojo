@@ -363,8 +363,22 @@ describe('the person’s own records on the canvas', () => {
         }),
       ],
       [
-        { id: 'claim:1|SUBJECT|background:1', rel: 'SUBJECT', from: 'claim:1', to: 'background:1', props: {}, createdAt: at },
-        { id: 'claim:1|OBJECT|background:2', rel: 'OBJECT', from: 'claim:1', to: 'background:2', props: {}, createdAt: at },
+        {
+          id: 'claim:1|SUBJECT|background:1',
+          rel: 'SUBJECT',
+          from: 'claim:1',
+          to: 'background:1',
+          props: {},
+          createdAt: at,
+        },
+        {
+          id: 'claim:1|OBJECT|background:2',
+          rel: 'OBJECT',
+          from: 'claim:1',
+          to: 'background:2',
+          props: {},
+          createdAt: at,
+        },
       ] as never,
     )
     return buildGraph(m as never)

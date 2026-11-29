@@ -94,8 +94,16 @@ PERFORMANCE OF THIS SOFTWARE.`
 /** The texts a notice may print once and point at, by SPDX id. */
 export const SHARED_TEXTS = { 'Apache-2.0': APACHE_2_TEXT, MIT: MIT_BODY, ISC: ISC_BODY }
 
-/** CRLF, a BOM, trailing spaces and surrounding blank lines are not part of a licence. */
-function clean(text) {
+/**
+ * CRLF, a BOM, trailing spaces and surrounding blank lines are not part of a licence.
+ *
+ * Exported for `mobile/scripts/native-notices.mjs`, which reads the native
+ * libraries' licences and normalises them the same way before storing each
+ * distinct text once. It carried its own copy of this function, character for
+ * character, beside an import from this module; two copies that drifted would
+ * be two ideas of when two licence texts are the same text.
+ */
+export function clean(text) {
   return text
     .replace(/^\uFEFF/, '')
     .replace(/\r\n?/g, '\n')

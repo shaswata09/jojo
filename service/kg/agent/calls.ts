@@ -78,7 +78,12 @@ function pushAssistantTurn(state: TurnState, turn: OkTurn) {
 type AssistantTurn = ReturnType<typeof pushAssistantTurn>
 
 /** One call run, numbered and recorded on the run's steps. */
-async function executeCall(state: TurnState, turn: OkTurn, call: ToolCall, at: number): Promise<AgentStep> {
+async function executeCall(
+  state: TurnState,
+  turn: OkTurn,
+  call: ToolCall,
+  at: number,
+): Promise<AgentStep> {
   const { options, offered, enforced, messages, tools } = state
   state.counter += 1
   const step = await performCall(options, call, {
@@ -111,7 +116,12 @@ function recordArgsThatRan(assistantTurn: AssistantTurn, call: ToolCall, step: A
 }
 
 /** The stuck detector's verdict on this call. */
-function observeCall(state: TurnState, turn: OkTurn, call: ToolCall, step: AgentStep): StuckVerdict {
+function observeCall(
+  state: TurnState,
+  turn: OkTurn,
+  call: ToolCall,
+  step: AgentStep,
+): StuckVerdict {
   /*
    * Is this run going anywhere? Asked once per CALL, not once per round —
    * a turn routinely asks for three tools, and a cycle can live entirely
@@ -199,7 +209,11 @@ function replyToCall(
  * Every call the turn asked for, in order. The run's result when one of them
  * ended it, or `null` to go on to the next round.
  */
-export async function runCalls(state: TurnState, turn: OkTurn, round: number): Promise<AgentRun | null> {
+export async function runCalls(
+  state: TurnState,
+  turn: OkTurn,
+  round: number,
+): Promise<AgentRun | null> {
   const { onEvent, signal } = state.options
   narrate(state, turn)
   const assistantTurn = pushAssistantTurn(state, turn)

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { RouteProp } from '@react-navigation/native'
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { LabelFilter } from '@/components/common/Labels'
 import { Screen } from '@/components/ui/Screen'
 import { SettingRow, Toggle } from '@/components/ui/Field'
@@ -56,13 +57,13 @@ export function VaultScreen() {
   // this screen was already mounted on another tab.
   // Cleared once applied, so the same link followed again (after switching
   // tool by hand) still lands — keyed on the value, a repeat changed nothing.
-  const navigation = useNavigation()
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList, 'Vault'>>()
   const linkTool = route.params?.tool
   useEffect(() => {
     if (!linkTool) return
     // An unknown tool is ignored — still cleared — rather than leaving no tool shown.
     if (isVaultTool(linkTool)) setTool(linkTool)
-    navigation.setParams({ tool: undefined } as never)
+    navigation.setParams({ tool: undefined })
   }, [linkTool, navigation])
 
   /**
@@ -113,7 +114,7 @@ export function VaultScreen() {
       // row and lights it once. Cleared on arrival, like `options` — it used to
       // stay as a tint until some later link happened to replace the params.
       focus={route.params?.focus}
-      onArrived={() => navigation.setParams({ options: undefined, focus: undefined } as never)}
+      onArrived={() => navigation.setParams({ options: undefined, focus: undefined })}
       options={
         <SettingRow
           label={t('screen.showCounts')}

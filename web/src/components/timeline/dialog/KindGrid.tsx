@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { KeyboardEvent } from 'react'
-import type { TimelineKind } from '@/data/timeline'
+import type { TimelineKind } from '@jojo/service/core/model'
 import { KIND_ICON, TIMELINE_KINDS } from '@/lib/timeline-visuals'
 import { cn } from '@/lib/utils'
 import { useDomain } from '@/i18n/domain'

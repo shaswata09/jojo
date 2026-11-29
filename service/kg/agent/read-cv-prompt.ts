@@ -165,8 +165,7 @@ const GUIDANCE: Readonly<Record<ProfileDocument, readonly string[]>> = {
 }
 
 /** The rules, plus what this particular kind of document needs said. */
-const systemFor = (kind: ProfileDocument): string =>
-  [SYSTEM, '', ...GUIDANCE[kind]].join('\n')
+const systemFor = (kind: ProfileDocument): string => [SYSTEM, '', ...GUIDANCE[kind]].join('\n')
 
 /**
  * The two messages for one pass, ready for `agentTurn`.
@@ -175,7 +174,11 @@ const systemFor = (kind: ProfileDocument): string =>
  * loop: this layer has no network and no idea how many round trips are
  * affordable on whatever the person is running.
  */
-export function cvMessages(name: string, pass: CvPass, kind: ProfileDocument = 'cv'): ChatMessage[] {
+export function cvMessages(
+  name: string,
+  pass: CvPass,
+  kind: ProfileDocument = 'cv',
+): ChatMessage[] {
   const long = pass.text.length > CV_BUDGET
   const text = long ? pass.text.slice(0, CV_BUDGET) : pass.text
   return [
@@ -255,7 +258,9 @@ export function missedMessages(
   const listed =
     found.length === 0
       ? '(nothing was found)'
-      : found.map((b) => `- ${b.kind}: ${b.title}${b.where === undefined ? '' : ` — ${b.where}`}`).join('\n')
+      : found
+          .map((b) => `- ${b.kind}: ${b.title}${b.where === undefined ? '' : ` — ${b.where}`}`)
+          .join('\n')
 
   return [
     // The kind's guidance goes to the second pass as well: a checker that does

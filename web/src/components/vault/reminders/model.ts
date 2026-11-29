@@ -1,5 +1,5 @@
 import { snoozeAnchor } from '@/components/common/snooze'
-import type { TimelineItem } from '@/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 
 /**
  * How long the row you just acted on stays put before it collapses.

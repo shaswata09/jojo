@@ -1,4 +1,4 @@
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { dateMarkOn, markOn } from '@jojo/service/core/timeline-view'
 import type { DateMark, Mark } from '@jojo/service/core/timeline-view'
 import { TODAY } from '@/lib/today'

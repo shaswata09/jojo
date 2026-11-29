@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { isAuto, kindOf } from '@jojo/service/react/use-pipelines'
 import { AUTO_CAPABLE } from '@jojo/service/core/proposal'
-import type { Pipeline } from '@/data/scout'
+import type { Pipeline } from '@jojo/service/core/model'
 
 /** Catalog keys for each kind's chip. */
 const KIND_LABEL = { twin: 'pipelines.kinds.twin', scout: 'pipelines.kinds.scout' } as const

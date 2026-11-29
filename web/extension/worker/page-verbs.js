@@ -67,7 +67,10 @@ export async function onScanBoard(message, sendResponse) {
   // See `isLocalTarget`: a tab with the person's cookies is not opened on
   // their own machine or network for a page to read.
   if (isLocalTarget(url)) {
-    sendResponse({ ok: false, reason: 'That address is on this machine or your own network, so it was not opened.' })
+    sendResponse({
+      ok: false,
+      reason: 'That address is on this machine or your own network, so it was not opened.',
+    })
     return
   }
   /*
@@ -106,7 +109,10 @@ export async function onCaptureUrl(message, sendResponse) {
     return
   }
   if (isLocalTarget(url)) {
-    sendResponse({ ok: false, reason: 'That address is on this machine or your own network, so it was not opened.' })
+    sendResponse({
+      ok: false,
+      reason: 'That address is on this machine or your own network, so it was not opened.',
+    })
     return
   }
   sendResponse(await capturePage(url, { unattended: message.unattended === true }))

@@ -105,7 +105,12 @@ export async function robotsFor(url) {
   try {
     if (session) {
       const stored = (await session.get(ROBOTS_CACHE))?.[ROBOTS_CACHE]
-      await session.set({ [ROBOTS_CACHE]: { ...(stored && typeof stored === 'object' ? stored : {}), [address]: rules } })
+      await session.set({
+        [ROBOTS_CACHE]: {
+          ...(stored && typeof stored === 'object' ? stored : {}),
+          [address]: rules,
+        },
+      })
     }
   } catch {
     // Kept in memory regardless.

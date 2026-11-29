@@ -64,7 +64,9 @@ describe('what it accepts', () => {
     // Models return `"2021–2024"` for a field asked to be a single year. The
     // start is the right half: it is when the thing began, which is how CVs
     // order themselves.
-    const out = readCv(reply({ background: [{ kind: 'employment', title: 'x', year: '2021–2024' }] }))
+    const out = readCv(
+      reply({ background: [{ kind: 'employment', title: 'x', year: '2021–2024' }] }),
+    )
     expect(out.ok && out.background[0]?.year).toBe(2021)
   })
 })
@@ -77,7 +79,9 @@ describe('what it refuses, which is the point', () => {
      */
     const out = readCv(
       reply({
-        background: [{ kind: 'skill', title: 'Rust', where: 'N/A', detail: 'unknown', period: '--' }],
+        background: [
+          { kind: 'skill', title: 'Rust', where: 'N/A', detail: 'unknown', period: '--' },
+        ],
       }),
     )
     expect(out.ok).toBe(true)
@@ -153,12 +157,20 @@ describe('the prompt', () => {
   it('says so when a pass is a slice of one long section', () => {
     // Same sentence, reached the other way. A publication list cut into three
     // passes must not have each third read as a complete list.
-    const messages = cvMessages('CV.pdf', { label: 'Publications (part 2)', text: 'x', partial: true })
+    const messages = cvMessages('CV.pdf', {
+      label: 'Publications (part 2)',
+      text: 'x',
+      partial: true,
+    })
     expect(messages[1]?.content).toContain('part of a longer section')
   })
 
   it('says nothing about a fragment when the pass is whole', () => {
-    const messages = cvMessages('CV.pdf', { label: 'Languages', text: 'German — C1', partial: false })
+    const messages = cvMessages('CV.pdf', {
+      label: 'Languages',
+      text: 'German — C1',
+      partial: false,
+    })
     expect(messages[1]?.content).not.toContain('part of a longer section')
   })
 
@@ -270,7 +282,9 @@ describe('the bullets under an entry', () => {
     // element, not the entry it was attached to.
     const out = readCv(
       JSON.stringify({
-        background: [{ kind: 'project', title: 'x', highlights: ['Real', '', 'N/A', 42, 'Also real'] }],
+        background: [
+          { kind: 'project', title: 'x', highlights: ['Real', '', 'N/A', 42, 'Also real'] },
+        ],
       }),
     )
     expect(out.ok && out.background[0]?.highlights).toEqual(['Real', 'Also real'])
@@ -279,7 +293,9 @@ describe('the bullets under an entry', () => {
   it('omits the key rather than storing an empty list', () => {
     // An entry with no bullets and an entry with an empty list of them are the
     // same fact, and only one of the two shapes should reach a reader.
-    const out = readCv(JSON.stringify({ background: [{ kind: 'skill', title: 'Rust', highlights: [] }] }))
+    const out = readCv(
+      JSON.stringify({ background: [{ kind: 'skill', title: 'Rust', highlights: [] }] }),
+    )
     expect(out.ok && out.background[0]?.highlights).toBeUndefined()
   })
 
@@ -336,9 +352,10 @@ describe('splitting the document on its own headings', () => {
      * into forty sections of one line each — which is both useless and forty
      * round trips.
      */
-    const list = ['## Publications', 'IEEE TRANSACTIONS ON SOFTWARE ENGINEERING, 2024. A paper.'].join(
-      '\n',
-    )
+    const list = [
+      '## Publications',
+      'IEEE TRANSACTIONS ON SOFTWARE ENGINEERING, 2024. A paper.',
+    ].join('\n')
     expect(cvSections(list).map((x) => x.heading)).toEqual(['Publications'])
   })
 
@@ -443,7 +460,9 @@ describe('packing the sections into passes', () => {
   it('cuts a long section at a blank line, not mid-entry', () => {
     // A publication whose title lands in one pass and whose venue lands in the
     // next is worse than either half alone.
-    const long = ['## Publications', 'First paper.', '', 'Second paper.', '', 'Third paper.'].join('\n')
+    const long = ['## Publications', 'First paper.', '', 'Second paper.', '', 'Third paper.'].join(
+      '\n',
+    )
     for (const pass of cvPasses(long, 30)) {
       expect(pass.text).not.toMatch(/\bpape$/)
     }
@@ -475,9 +494,12 @@ describe('packing the sections into passes', () => {
      * where a CV keeps its publications — so the uncounted characters were paid
      * for out of the part of the document this file exists to stop losing.
      */
-    const cv = [`## ${'H'.repeat(50)}`, 'x'.repeat(120), `## ${'G'.repeat(50)}`, 'y'.repeat(60)].join(
-      '\n',
-    )
+    const cv = [
+      `## ${'H'.repeat(50)}`,
+      'x'.repeat(120),
+      `## ${'G'.repeat(50)}`,
+      'y'.repeat(60),
+    ].join('\n')
     for (const pass of cvPasses(cv, 200)) expect(pass.text.length).toBeLessThanOrEqual(200)
   })
 
@@ -535,7 +557,10 @@ describe('merging what the passes found', () => {
     // "Distributed Systems" is a course taught and a skill held, and they are
     // different claims about a person.
     const merged = mergeBackground([
-      [{ kind: 'teaching', title: 'Distributed Systems' }, { kind: 'skill', title: 'Distributed Systems' }],
+      [
+        { kind: 'teaching', title: 'Distributed Systems' },
+        { kind: 'skill', title: 'Distributed Systems' },
+      ],
     ])
     expect(merged).toHaveLength(2)
   })
@@ -657,12 +682,18 @@ describe('how the facts relate', () => {
      * `object: 40` for a list of three has lost track of the list, and pointing
      * that relation at entry three would invent a fact rather than lose one.
      */
-    expect(readRelations(JSON.stringify({ relations: [{ subject: 1, predicate: 'x', object: 40 }] }), 3)).toEqual([])
-    expect(readRelations(JSON.stringify({ relations: [{ subject: 0, predicate: 'x', object: 2 }] }), 3)).toEqual([])
+    expect(
+      readRelations(JSON.stringify({ relations: [{ subject: 1, predicate: 'x', object: 40 }] }), 3),
+    ).toEqual([])
+    expect(
+      readRelations(JSON.stringify({ relations: [{ subject: 0, predicate: 'x', object: 2 }] }), 3),
+    ).toEqual([])
   })
 
   it('drops a fact related to itself', () => {
-    expect(readRelations(JSON.stringify({ relations: [{ subject: 1, predicate: 'x', object: 1 }] }), 3)).toEqual([])
+    expect(
+      readRelations(JSON.stringify({ relations: [{ subject: 1, predicate: 'x', object: 1 }] }), 3),
+    ).toEqual([])
   })
 
   it('proposes one pair once, however many ways the model said it', () => {

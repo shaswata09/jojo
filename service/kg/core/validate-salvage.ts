@@ -64,8 +64,7 @@ const SALVAGEABLE_PROPS: Partial<Record<NodeType, readonly string[]>> = {
 /** What the restore summary says about each, in the person's terms. */
 export const SALVAGE_NOTE: Partial<Record<NodeType, string>> = {
   file: 'Came back without its document link or its note formatting.',
-  application:
-    'Came back without its checklist, its stage dates or the formatting on its notes.',
+  application: 'Came back without its checklist, its stage dates or the formatting on its notes.',
   timelineItem: 'Came back without the formatting on its note.',
   keyword: 'Came back in one of the eight named colours rather than its own.',
   snippet: 'Came back without its text formatting.',
@@ -125,7 +124,11 @@ export function readdressed(nodes: readonly StoredNode[], skipped: Diagnostic[])
     all.add(next)
     mine.add(next)
     skipped.push(
-      diagnostic('nodes', node.id, `Shared the address '${slug}' with another ${node.type}; it is now '${next}'.`),
+      diagnostic(
+        'nodes',
+        node.id,
+        `Shared the address '${slug}' with another ${node.type}; it is now '${next}'.`,
+      ),
     )
     return { ...node, props: { ...node.props, slug: next } } as StoredNode
   })

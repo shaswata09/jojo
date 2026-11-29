@@ -13,7 +13,7 @@
  * shifts every authored date by a whole number of days at seed time), so this is
  * the constant that decides where they land.
  *
- * `src/lib` is the web adapter layer and is allowed a platform API; `src/data`
+ * `src/lib` is the web adapter layer and is allowed a platform API; `service/data`
  * and `service/kg` are not, which is why the constant moved here rather than staying
  * where its callers found it. `data/timeline.ts` deleted its own `todayISO()`
  * for that reason and the reason has not changed — the fixtures keep
@@ -68,7 +68,7 @@
  * export fails it, whether it is written on one line or spread over four.
  */
 
-import { partsOf } from '@/data/timeline'
+import { partsOf } from '@jojo/service/core/dates'
 import type { ISODate, Instant } from '@jojo/service/core/model'
 import { dayOf } from '@jojo/service/core/project'
 

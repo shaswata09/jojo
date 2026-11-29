@@ -273,6 +273,9 @@ describe('profile.matchTerm.remove', () => {
     const missing = h.runtime.run('profile.matchTerm.remove', { term: 'graph learning' })
     expect(missing.ok).toBe(false)
     okOr(h.runtime.run('profile.matchTerm.remove', { term: ' graph inference ' }))
-    expect((h.repo.getSnapshot().ofType('profile')[0]?.props as { matchTerms: string[] } | undefined)?.matchTerms).toEqual([])
+    expect(
+      (h.repo.getSnapshot().ofType('profile')[0]?.props as { matchTerms: string[] } | undefined)
+        ?.matchTerms,
+    ).toEqual([])
   })
 })

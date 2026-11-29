@@ -138,7 +138,10 @@ export function serialise(policy, nonce) {
   const DQ = String.raw`"((?:[^"\\\n]|\\[\s\S])*)"`
   const SQ = String.raw`'((?:[^'\\\n]|\\[\s\S])*)'`
   const BARE = String.raw`((?:[^'"()\\\s]|\\[\s\S])*)`
-  const CSS_IMPORT = new RegExp(String.raw`@import\s*(?:url\(\s*(?:${DQ}|${SQ}|${BARE})\s*\)|${DQ}|${SQ})[^;]*;?`, 'gi')
+  const CSS_IMPORT = new RegExp(
+    String.raw`@import\s*(?:url\(\s*(?:${DQ}|${SQ}|${BARE})\s*\)|${DQ}|${SQ})[^;]*;?`,
+    'gi',
+  )
   const CSS_URL = new RegExp(String.raw`url\(\s*(?:${DQ}|${SQ}|${BARE})\s*\)`, 'gi')
   const CSS_IMAGE_SET = new RegExp(
     String.raw`(image-set\()((?:[^()"']|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\([^()]*\))*)\)`,
@@ -165,111 +168,113 @@ export function serialise(policy, nonce) {
    * plain letters.
    */
   function queueCssUrls(css, inAttribute) {
-    return css
-      /*
-       * An `@import` is replaced by the STYLESHEET, not by a link to it.
-       *
-       * The whole statement goes and a bare token takes its place, because that
-       * is what `@import` means — "insert this sheet here" — and because the
-       * alternative was measurably wrong: rewriting it to `url("<token>")` made
-       * the inliner substitute the fetched CSS TEXT inside a `url()`, producing
-       * `@import url("<the entire stylesheet>")` and losing the sheet entirely.
-       *
-       * Both spellings are matched here rather than leaving `@import url(…)` to
-       * the pattern below, which marks its token `css-asset` — a kind the
-       * inliner fetches as a BLOB. An imported sheet base64'd that way loses
-       * every font and image its own `url()`s point at.
-       */
-      .replace(CSS_IMPORT, (whole, u1, u2, u3, s1, s2) => {
+    return (
+      css
         /*
-         * An `@import` in a style ATTRIBUTE is not a stylesheet: the CSS
-         * parser honours `@import` only at the top of a style SHEET, so no
-         * browser ever fetched this one and dropping it loses nothing — hence
-         * no `dropped += 1` either, since nothing was there to keep.
+         * An `@import` is replaced by the STYLESHEET, not by a link to it.
          *
-         * It is dropped rather than tokenised because of where the token would
-         * land. `worker/splice.js` splices a `css` token's value — whatever the
-         * remote server returned — into the document as text, and escapes it
-         * with `cssSafe`, which escapes `<` ALONE on the stated assumption
-         * that a `css` token always sits inside a `<style>` element. This was
-         * the one path that broke that assumption, and the escape is useless
-         * inside a quoted attribute value: measured end to end, a sheet
-         * answering `a{content:"x"}" onload="alert(1)" background="https://…`
-         * closed the `style` attribute and wrote both an event handler and a
-         * live address into the stored capture. Keeping the assumption TRUE is
-         * cheaper and more honest than widening the escape, which would have
-         * had to mangle `"` and `'` in every legitimate stylesheet.
+         * The whole statement goes and a bare token takes its place, because that
+         * is what `@import` means — "insert this sheet here" — and because the
+         * alternative was measurably wrong: rewriting it to `url("<token>")` made
+         * the inliner substitute the fetched CSS TEXT inside a `url()`, producing
+         * `@import url("<the entire stylesheet>")` and losing the sheet entirely.
+         *
+         * Both spellings are matched here rather than leaving `@import url(…)` to
+         * the pattern below, which marks its token `css-asset` — a kind the
+         * inliner fetches as a BLOB. An imported sheet base64'd that way loses
+         * every font and image its own `url()`s point at.
          */
-        if (inAttribute === true) return ''
-        const raw = cssUnescape(u1 ?? u2 ?? u3 ?? s1 ?? s2 ?? '').trim()
-        if (raw.startsWith('data:')) return whole
-        const href = absolute(raw)
-        if (href === null) {
-          dropped += 1
-          return ''
-        }
-        return token(href, 'css')
-      })
-      .replace(CSS_URL, (whole, dq, sq, bare) => {
-        const value = cssUnescape(dq ?? sq ?? bare ?? '').trim()
-        // A token this same chain just produced. Without this the pattern
-        // matched one, failed to resolve it, and replaced it with `none` — so a
-        // stylesheet was silently dropped AND miscounted. Two replaces in one
-        // chain is exactly the shape where a rewrite gets rewritten.
-        if (value.startsWith(TOKEN)) return whole
-        if (value.startsWith('data:')) return whole
-        // A same-document reference — `filter='url(#frameNoise)'` inside inline
-        // SVG. Resolving one invents a URL that never existed, which is then
-        // fetched, counted as dropped, and written back as `url("")` —
-        // corrupting a data URI already decided upon.
-        if (value.startsWith('#') || value.startsWith('%23')) return whole
-        const href = absolute(value)
-        if (href === null) {
-          dropped += 1
-          return 'none'
-        }
-        return `url("${token(href, 'css-asset')}")`
-      })
-      /*
-       * `image-set()`, whose URL can be a BARE STRING and is then invisible to
-       * every other pattern in this file and in `remoteRefCount`.
-       *
-       * `image-set("https://cdn/x.png" 1x, "https://cdn/x@2x.png" 2x)` is a
-       * fetch with no `url(`, no `@import` and no attribute name. Measured
-       * before this ran: the capture stored the address untouched, the scan
-       * returned 0, and `readCapture` accepted it — a beacon on every viewing,
-       * with every check reporting the file clean.
-       *
-       * Runs AFTER the `url()` pass so that a `url()` inside an image-set is
-       * already a token by the time this sees it. The inner replace consumes a
-       * parenthesised group whole, which is what keeps it off both that token and
-       * `type("image/avif")` — an image-set option whose string is a MIME type
-       * rather than an address, and which this would otherwise have fetched.
-       *
-       * Anchored on the literal `image-set(` rather than on a pattern that
-       * absorbs the vendor prefix: a leading `[a-z-]*` rescans to the end of
-       * every run of letters at every offset, and a 2 MB stylesheet made this
-       * quadratic — measured as a test run that never finished. The prefix
-       * simply stays outside the match, which leaves `-webkit-image-set`
-       * rewritten correctly and untouched.
-       */
-      .replace(CSS_IMAGE_SET, (_whole, head, body) => {
-        const rewritten = body.replace(CSS_IMAGE_SET_PIECE, (piece, dq, sq) => {
-          if (dq === undefined && sq === undefined) return piece
-          const value = cssUnescape(dq ?? sq).trim()
-          if (value === '' || value.startsWith(TOKEN)) return piece
-          if (value.startsWith('data:')) return piece
+        .replace(CSS_IMPORT, (whole, u1, u2, u3, s1, s2) => {
+          /*
+           * An `@import` in a style ATTRIBUTE is not a stylesheet: the CSS
+           * parser honours `@import` only at the top of a style SHEET, so no
+           * browser ever fetched this one and dropping it loses nothing — hence
+           * no `dropped += 1` either, since nothing was there to keep.
+           *
+           * It is dropped rather than tokenised because of where the token would
+           * land. `worker/splice.js` splices a `css` token's value — whatever the
+           * remote server returned — into the document as text, and escapes it
+           * with `cssSafe`, which escapes `<` ALONE on the stated assumption
+           * that a `css` token always sits inside a `<style>` element. This was
+           * the one path that broke that assumption, and the escape is useless
+           * inside a quoted attribute value: measured end to end, a sheet
+           * answering `a{content:"x"}" onload="alert(1)" background="https://…`
+           * closed the `style` attribute and wrote both an event handler and a
+           * live address into the stored capture. Keeping the assumption TRUE is
+           * cheaper and more honest than widening the escape, which would have
+           * had to mangle `"` and `'` in every legitimate stylesheet.
+           */
+          if (inAttribute === true) return ''
+          const raw = cssUnescape(u1 ?? u2 ?? u3 ?? s1 ?? s2 ?? '').trim()
+          if (raw.startsWith('data:')) return whole
+          const href = absolute(raw)
+          if (href === null) {
+            dropped += 1
+            return ''
+          }
+          return token(href, 'css')
+        })
+        .replace(CSS_URL, (whole, dq, sq, bare) => {
+          const value = cssUnescape(dq ?? sq ?? bare ?? '').trim()
+          // A token this same chain just produced. Without this the pattern
+          // matched one, failed to resolve it, and replaced it with `none` — so a
+          // stylesheet was silently dropped AND miscounted. Two replaces in one
+          // chain is exactly the shape where a rewrite gets rewritten.
+          if (value.startsWith(TOKEN)) return whole
+          if (value.startsWith('data:')) return whole
+          // A same-document reference — `filter='url(#frameNoise)'` inside inline
+          // SVG. Resolving one invents a URL that never existed, which is then
+          // fetched, counted as dropped, and written back as `url("")` —
+          // corrupting a data URI already decided upon.
+          if (value.startsWith('#') || value.startsWith('%23')) return whole
           const href = absolute(value)
           if (href === null) {
             dropped += 1
-            // `url("")` rather than `none`: an image-set option has to be a
-            // URL, and `none` there invalidates the whole declaration.
-            return 'url("")'
+            return 'none'
           }
           return `url("${token(href, 'css-asset')}")`
         })
-        return `${head}${rewritten})`
-      })
+        /*
+         * `image-set()`, whose URL can be a BARE STRING and is then invisible to
+         * every other pattern in this file and in `remoteRefCount`.
+         *
+         * `image-set("https://cdn/x.png" 1x, "https://cdn/x@2x.png" 2x)` is a
+         * fetch with no `url(`, no `@import` and no attribute name. Measured
+         * before this ran: the capture stored the address untouched, the scan
+         * returned 0, and `readCapture` accepted it — a beacon on every viewing,
+         * with every check reporting the file clean.
+         *
+         * Runs AFTER the `url()` pass so that a `url()` inside an image-set is
+         * already a token by the time this sees it. The inner replace consumes a
+         * parenthesised group whole, which is what keeps it off both that token and
+         * `type("image/avif")` — an image-set option whose string is a MIME type
+         * rather than an address, and which this would otherwise have fetched.
+         *
+         * Anchored on the literal `image-set(` rather than on a pattern that
+         * absorbs the vendor prefix: a leading `[a-z-]*` rescans to the end of
+         * every run of letters at every offset, and a 2 MB stylesheet made this
+         * quadratic — measured as a test run that never finished. The prefix
+         * simply stays outside the match, which leaves `-webkit-image-set`
+         * rewritten correctly and untouched.
+         */
+        .replace(CSS_IMAGE_SET, (_whole, head, body) => {
+          const rewritten = body.replace(CSS_IMAGE_SET_PIECE, (piece, dq, sq) => {
+            if (dq === undefined && sq === undefined) return piece
+            const value = cssUnescape(dq ?? sq).trim()
+            if (value === '' || value.startsWith(TOKEN)) return piece
+            if (value.startsWith('data:')) return piece
+            const href = absolute(value)
+            if (href === null) {
+              dropped += 1
+              // `url("")` rather than `none`: an image-set option has to be a
+              // URL, and `none` there invalidates the whole declaration.
+              return 'url("")'
+            }
+            return `url("${token(href, 'css-asset')}")`
+          })
+          return `${head}${rewritten})`
+        })
+    )
   }
 
   // ---- 0. everything that needs the LIVE tree, before anything is removed ---
@@ -504,7 +509,8 @@ export function serialise(policy, nonce) {
       const inline = normalisedStyle(node, raw)
       // `true`: this string is going back into an ATTRIBUTE, which changes what
       // may be tokenised into it. See the `@import` arm of `queueCssUrls`.
-      if (/url\(|@import|image-set\(/i.test(inline)) node.setAttribute('style', queueCssUrls(inline, true))
+      if (/url\(|@import|image-set\(/i.test(inline))
+        node.setAttribute('style', queueCssUrls(inline, true))
       else if (inline !== raw) node.setAttribute('style', inline)
     }
   }
@@ -612,7 +618,10 @@ export function serialise(policy, nonce) {
       // and a rule a script inserted can carry one — which would end this
       // element in the saved file and put whatever followed it in as markup.
       // `\3c ` is the same character to the CSS parser.
-      return [...sheet.cssRules].map((r) => r.cssText).join('\n').replace(/</g, '\\3c ')
+      return [...sheet.cssRules]
+        .map((r) => r.cssText)
+        .join('\n')
+        .replace(/</g, '\\3c ')
     } catch {
       // Cross-origin. The <link> path fetches these by URL instead.
       return ''
@@ -700,9 +709,8 @@ export function serialise(policy, nonce) {
   // double-quoted with any `"` inside written as `&quot;`, and text `<` is
   // `&lt;`. Stylesheet text has its `<` escaped by `rulesOf`.
   function lastLookAtString(html) {
-    return html.replace(
-      /<(link|meta)(?=[\s/>])(?:[^>"]|"[^"]*")*>/gi,
-      (tag, name) => (name.toLowerCase() === 'link' || /\shttp-equiv\s*=/i.test(tag) ? '' : tag),
+    return html.replace(/<(link|meta)(?=[\s/>])(?:[^>"]|"[^"]*")*>/gi, (tag, name) =>
+      name.toLowerCase() === 'link' || /\shttp-equiv\s*=/i.test(tag) ? '' : tag,
     )
   }
 

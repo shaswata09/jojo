@@ -999,7 +999,9 @@ describe('replaceAll, raced', () => {
     expect(repo.getSnapshot().node(sneaked.id)).toBeDefined()
     // ...and on disk, because it is a real write against a store that still exists.
     const rows = await inner.readAll()
-    expect((rows.ok ? rows.value.nodes : []).map((r) => (r as { id: string }).id)).toContain('kw:sneaked')
+    expect((rows.ok ? rows.value.nodes : []).map((r) => (r as { id: string }).id)).toContain(
+      'kw:sneaked',
+    )
   })
 
   it('does not let a commit during the replace reach the disk', async () => {
@@ -1156,7 +1158,9 @@ describe('two holds that overlap', () => {
     const { driver, repo } = setup()
     const replacing = repo.replaceAll({ nodes: [], edges: [] }, freshMeta(AT, 'user'))
     const inner = repo.holdWrites()
-    repo.commit(draft({ nodes: [{ id: 'app:doomed', before: null, after: application('doomed') }] }))
+    repo.commit(
+      draft({ nodes: [{ id: 'app:doomed', before: null, after: application('doomed') }] }),
+    )
     inner()
     await replacing
     await repo.flush()
@@ -1174,7 +1178,11 @@ describe('two holds that overlap', () => {
  */
 describe('revert, after a write it did not make', () => {
   const edited = (from: StoredNode, props: Record<string, unknown>): StoredNode =>
-    ({ ...from, props: { ...from.props, ...props }, updatedAt: '2026-10-12T10:00:00.000Z' }) as StoredNode
+    ({
+      ...from,
+      props: { ...from.props, ...props },
+      updatedAt: '2026-10-12T10:00:00.000Z',
+    }) as StoredNode
   const update = (before: StoredNode, after: StoredNode, label = 'Note edited') =>
     draft({ tool: 'application.note.set', label, nodes: [{ id: before.id, before, after }] })
 
@@ -1184,14 +1192,27 @@ describe('revert, after a write it did not make', () => {
     const noted = edited(rice, { note: 'mine' })
     const entry = repo.commit(update(rice, noted))
     const live = repo.getSnapshot().node(rice.id)!
-    repo.commit(update(live, edited(live, { location: 'Houston' }), 'System wrote'), { stack: false })
+    repo.commit(update(live, edited(live, { location: 'Houston' }), 'System wrote'), {
+      stack: false,
+    })
 
     const undone = repo.revert(entry.id)
     expect(repo.getSnapshot().node(rice.id)?.props).toMatchObject({ note: '', location: 'Houston' })
 
-    repo.commit(update(repo.getSnapshot().node(rice.id)!, edited(rice, { note: '', location: 'Houston', comp: '90k' }), 'Again'), { stack: false })
+    repo.commit(
+      update(
+        repo.getSnapshot().node(rice.id)!,
+        edited(rice, { note: '', location: 'Houston', comp: '90k' }),
+        'Again',
+      ),
+      { stack: false },
+    )
     repo.revert(undone.id)
-    expect(repo.getSnapshot().node(rice.id)?.props).toMatchObject({ note: 'mine', location: 'Houston', comp: '90k' })
+    expect(repo.getSnapshot().node(rice.id)?.props).toMatchObject({
+      note: 'mine',
+      location: 'Houston',
+      comp: '90k',
+    })
   })
 
   it('lets a later write to the same field win', () => {
@@ -1229,7 +1250,12 @@ describe('revert, after a write it did not make', () => {
     const item = reminder('rice-deadline')
     const edge = about(item.id, rice.id)
     const { driver, repo } = setup([rice, item], [edge])
-    const unlinked = repo.commit(draft({ nodes: [{ id: item.id, before: item, after: null }], edges: [{ id: edge.id, before: edge, after: null }] }))
+    const unlinked = repo.commit(
+      draft({
+        nodes: [{ id: item.id, before: item, after: null }],
+        edges: [{ id: edge.id, before: edge, after: null }],
+      }),
+    )
     repo.commit(draft({ nodes: [{ id: rice.id, before: rice, after: null }] }))
 
     repo.revert(unlinked.id)

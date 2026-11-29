@@ -4,7 +4,7 @@
  * `ScriptedPanel.tsx`; tested in `scripts.test.ts`.
  */
 import { i18next } from '@/i18n/i18n'
-import type { SnippetTag } from '@/data/vault'
+import type { SnippetTag } from '@jojo/service/core/model'
 
 /**
  * A worked example, and the prompt that produces it.
@@ -111,9 +111,6 @@ export type Message = {
   /** Set when a real request failed, so the row can say what went wrong. */
   failed?: boolean
 }
-
-/** How long the copied confirmation stays up, as in the Vault's snippets tool. */
-export const COPIED_MS = 1600
 
 /** The script a message was written by, for filing it; the fallback when it names none. */
 export function scriptById(id: string | undefined): Script {

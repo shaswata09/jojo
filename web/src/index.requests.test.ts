@@ -36,7 +36,8 @@ const sources = import.meta.glob(
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>
 
-const withoutComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+const withoutComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
 
 /** The value a custom property is given in the block that starts at `selector`. */
 function blockOf(css: string, selector: RegExp): string {
@@ -75,7 +76,9 @@ describe('the chart palette', () => {
     const ramp = /const RAMP = \[([\s\S]*?)\]/.exec(sourcesPanel)?.[1] ?? ''
     expect(ramp.match(/var\(--ramp-\d\)/g)).toHaveLength(4)
 
-    expect(sources['/src/components/dashboard/SearchHealth.tsx']).toContain("color: 'var(--series-1)'")
+    expect(sources['/src/components/dashboard/SearchHealth.tsx']).toContain(
+      "color: 'var(--series-1)'",
+    )
   })
 
   it('is declared once per theme, in light and in dark', () => {

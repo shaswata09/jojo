@@ -41,7 +41,15 @@ function fileEverything(runtime: ReturnType<typeof createToolRuntime>, a: string
     applicationIds: both,
   })
   runtime.runOrThrow('vault.file.add', {
-    files: [{ name: 'Q089-CV.pdf', kind: 'pdf', bucket: 'Applications', size: '1 KB', applicationIds: both }],
+    files: [
+      {
+        name: 'Q089-CV.pdf',
+        kind: 'pdf',
+        bucket: 'Applications',
+        size: '1 KB',
+        applicationIds: both,
+      },
+    ],
   })
   runtime.runOrThrow('vault.snippet.create', {
     title: 'Q089 snippet',
@@ -122,4 +130,3 @@ describe('one record, several applications (Q089)', () => {
     two.dispose()
   })
 })
-

@@ -17,8 +17,8 @@
  * what "the graph" is scoped to.
  */
 
-import { displayName } from '@/data/seed'
-import { partsOf } from '@/data/timeline'
+import { displayName } from '@jojo/service/core/model'
+import { partsOf } from '@jojo/service/core/dates'
 import { i18next } from '@/i18n/i18n'
 import { domain } from '@/i18n/domain'
 import type { NodeType, StoredNode } from '@jojo/service/core/model'

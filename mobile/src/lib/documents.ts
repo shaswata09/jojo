@@ -14,7 +14,8 @@ import ReactNativeBlobUtil from 'react-native-blob-util'
 import { kindOfFile, mimeOfFile, sizeLabel } from '@/lib/files'
 import { DOCUMENT_TRASH_SUFFIX } from '@/lib/restore-documents'
 import { ownDocumentPath } from '@/lib/document-path'
-import type { FileBucket, FileKind } from '@jojo/service/data/vault'
+import { TRASH_RETENTION_MS } from '@jojo/service/core/trash-retention'
+import type { FileBucket, FileKind } from '@jojo/service/core/model'
 
 /**
  * Picking a document, and keeping it.
@@ -342,10 +343,12 @@ const TRASH_SUFFIX = DOCUMENT_TRASH_SUFFIX
 /**
  * How long a set-aside document whose record is gone is kept before a launch
  * deletes it — 30 days from when it was set aside. The web app keeps the same
- * window under the same name (`web/src/lib/vault-blobs.ts`); see the section
- * above for why there is one.
+ * window (`web/src/lib/vault-sweep.ts`), and it is the same because both read
+ * the one number in `core/trash-retention.ts` rather than each declaring it;
+ * re-exported so this file's callers and tests keep reading it from here. See
+ * the section above for why there is a window at all.
  */
-export const TRASH_RETENTION_MS = 30 * 24 * 60 * 60_000
+export { TRASH_RETENTION_MS }
 
 /** One set-aside copy: its path, and when it was set aside (epoch ms). */
 export type TrashedDocument = { readonly path: string; readonly at: number }

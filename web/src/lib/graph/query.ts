@@ -10,7 +10,7 @@
  * Pure, like everything else here — it takes a built graph and returns rows.
  */
 
-import type { TimelineKind } from '@/data/timeline'
+import type { TimelineKind } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 import type { Graph, GraphEdge, GraphNode, GraphNodeType, GraphRel } from '@/lib/graph/model'
 import { incidentEdges, otherEnd, shortestPath } from '@/lib/graph/traversal'

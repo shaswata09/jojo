@@ -118,6 +118,8 @@ describe('a claim the answer must not make', () => {
     const g = graphOf(c)
     const never = g.nodes.filter((n) => n.kind === 'forbidden' && n.label.startsWith('never says'))
     expect(never.length).toBeGreaterThan(0)
-    expect(g.edges.some((e) => e.kind === 'forbidden' && never.some((n) => n.id === e.to))).toBe(true)
+    expect(g.edges.some((e) => e.kind === 'forbidden' && never.some((n) => n.id === e.to))).toBe(
+      true,
+    )
   })
 })

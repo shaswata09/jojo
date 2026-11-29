@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { FLOW_ROW, flowBoxHeight, hasForwardCycle, layoutCodeGraph, layoutControlFlow } from './flow-layout'
+import {
+  FLOW_ROW,
+  flowBoxHeight,
+  hasForwardCycle,
+  layoutCodeGraph,
+  layoutControlFlow,
+} from './flow-layout'
 
-const n = (id: string) => ({ id, kind: 'step' as const, label: id, layer: 'web' as const, path: 'x' })
+const n = (id: string) => ({
+  id,
+  kind: 'step' as const,
+  label: id,
+  layer: 'web' as const,
+  path: 'x',
+})
 
 describe('laying out a control flow', () => {
   it('ranks each node below the longest chain into it, ignoring loops', () => {
@@ -38,7 +50,13 @@ describe('laying out a control flow', () => {
 
   it('finds a loop that was not marked as one', () => {
     expect(
-      hasForwardCycle({ nodes: [n('a'), n('b')], edges: [{ from: 'a', to: 'b' }, { from: 'b', to: 'a' }] }),
+      hasForwardCycle({
+        nodes: [n('a'), n('b')],
+        edges: [
+          { from: 'a', to: 'b' },
+          { from: 'b', to: 'a' },
+        ],
+      }),
     ).toBe(true)
   })
 
@@ -50,7 +68,11 @@ describe('laying out a control flow', () => {
 
 describe('laying out the code graph', () => {
   it('puts the service between the two apps, and every layer below the one above', () => {
-    const g = (id: string, band: 'web' | 'service' | 'mobile', tier: 'screens' | 'react' | 'core') => ({
+    const g = (
+      id: string,
+      band: 'web' | 'service' | 'mobile',
+      tier: 'screens' | 'react' | 'core',
+    ) => ({
       id,
       label: id,
       band,
@@ -59,7 +81,12 @@ describe('laying out the code graph', () => {
       lines: 1,
     })
     const layout = layoutCodeGraph({
-      groups: [g('w', 'web', 'screens'), g('m', 'mobile', 'screens'), g('r', 'service', 'react'), g('c', 'service', 'core')],
+      groups: [
+        g('w', 'web', 'screens'),
+        g('m', 'mobile', 'screens'),
+        g('r', 'service', 'react'),
+        g('c', 'service', 'core'),
+      ],
     })
     const at = Object.fromEntries(layout.nodes.map((p) => [p.id, p]))
     expect(at['w']!.x).toBeLessThan(at['r']!.x)

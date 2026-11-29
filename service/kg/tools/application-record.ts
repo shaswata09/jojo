@@ -145,7 +145,8 @@ export const applicationNoteSet = defineTool({
     format: s.optional(
       s.string({
         label: 'Note formatting',
-        description: "Written by the note editor. Leave this out; the note's existing formatting is kept.",
+        description:
+          "Written by the note editor. Leave this out; the note's existing formatting is kept.",
       }),
     ),
   }),

@@ -24,20 +24,21 @@ import { Txt } from '@/components/ui/Text'
 import { NoteText } from '@/components/ui/NoteText'
 import { useGraph } from '@jojo/service/react/kg-context'
 import { ACTION_PHRASES } from '@jojo/service/core/domain-text'
-import type { NodeId } from '@jojo/service/core/model'
-import { STAGE_LABEL, displayName, offerDaysLeft } from '@jojo/service/data/seed'
-import type { Application, Outcome, Stage } from '@jojo/service/data/seed'
-import { bucketOf, compareItems, timeLabel } from '@jojo/service/data/timeline'
-import type { TimelineBucket, TimelineItem } from '@jojo/service/data/timeline'
+import { plainStageMove, stageNeedsDetails } from '@jojo/service/core/stage-policy'
+import type { Application, NodeId, Outcome, Stage, TimelineItem } from '@jojo/service/core/model'
+import { displayName } from '@jojo/service/core/model'
+import { bucketOf, compareItems, offerDaysLeft, timeLabel } from '@jojo/service/core/dates'
+import type { TimelineBucket } from '@jojo/service/core/dates'
 import { refKey } from '@/lib/ids'
-import { stageNeedsDetails } from '@/lib/stage-transition'
 import { hostOf } from '@/lib/urls'
 import { useSheets } from '@/lib/sheets-context'
 import { useApplications, useScout, useTimeline, useVault } from '@/lib/store-context'
 import { useOrganisations } from '@jojo/service/react/use-organisations'
+import { useUndoable } from '@jojo/service/react/undo'
 import type { TimelineDraft } from '@/lib/store-context'
 import { KIND_ICON } from '@/lib/timeline-visuals'
 import { useToast } from '@/lib/toast-context'
+import { announceRefusal } from '@/lib/write-result'
 import type { RootStackParamList } from '@/navigation/types'
 import { StageTransitionSheet } from '@/sheets/StageTransitionSheet'
 import { s } from '@/theme/styles'
@@ -98,10 +99,11 @@ function Detail({ application: a }: { application: Application }) {
   const c = useColors()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { toast } = useToast()
+  const undoable = useUndoable()
   const { open: openSheet } = useSheets()
   const { update, remove, duplicate, setNote: setNoteField } = useApplications()
   const graph = useGraph()
-  const { forApplication, add: addItem, remove: removeItem } = useTimeline()
+  const { forApplication, add: addItem } = useTimeline()
   const { links, files, snippets } = useVault()
   const { postings, matches } = useScout()
 
@@ -188,7 +190,9 @@ function Detail({ application: a }: { application: Application }) {
       return
     }
     setNote(next)
-    setNoteField(a.id, next)
+    // Refused: the field stays open on what was typed and "saved" is not
+    // shown — it used to be set whatever the tool answered.
+    if (announceRefusal(setNoteField(a.id, next), toast)) return
     setNoteSaved(true)
     setEditingNote(false)
   }
@@ -197,31 +201,36 @@ function Detail({ application: a }: { application: Application }) {
    * Every write that changes the stage, and the only one that can undo itself.
    *
    * A stage move rewrites up to five fields in one go and can drop the offer the
-   * user typed. Snapshotting first is what closes that gap: `a` is the record as
-   * it stands this render, so the revert is a fact rather than a reconstruction,
-   * and the minted timeline row goes back out with it.
+   * user typed. The Undo is the journal's, not a patch built here — as on the
+   * web, and as this screen's `StageDatesPanel` already did. It used to be the
+   * patch's own keys read back off a snapshot of `a`, which cannot hold what the
+   * screen never sees: the tool also stamps `stageDates` and `submittedOn` on a
+   * stage change and ticks the application's deadline off or reopens it, so a
+   * Draft→Submitted→Undo record came back counted as sent — and the "undo",
+   * being a stage move itself, was stamped in its turn. The minted timeline row
+   * is inside the same capture, so it goes back out with the move.
    */
   const applyStageMove = (
     patch: Partial<Application>,
     extraItem?: TimelineDraft,
     consequences: string[] = [],
   ) => {
-    const before = a
     const to = patch.stage ?? a.stage
 
-    update(a.id, patch)
-    const minted = extraItem ? addItem(extraItem) : undefined
+    const { value: moved, restore } = undoable(() => {
+      const written = update(a.id, patch)
+      // No timeline row for a move that did not happen.
+      if (written.ok && extraItem) addItem(extraItem)
+      return written
+    })
+    if (announceRefusal(moved, toast)) return
 
     toast({
       title: t('rowActions.movedTitle', { name: displayName(a), stage: domain.stage(to) }),
       description: consequences.length > 0 ? consequences.join(' ') : undefined,
-      action: {
-        label: t('shared.undo'),
-        onPress: () => {
-          update(before.id, revertOf(before, patch))
-          if (minted) removeItem(minted.id)
-        },
-      },
+      // Hand-wired: this app's toast action says `onPress`, the service port's
+      // `onClick`. `restore` already raises the superseded toast itself.
+      ...(restore ? { action: { label: t('shared.undo'), onPress: () => void restore() } } : {}),
     })
   }
 
@@ -230,26 +239,26 @@ function Detail({ application: a }: { application: Application }) {
       setTarget(stage)
       return
     }
-    applyStageMove({ stage, lastAction: `Moved to ${STAGE_LABEL[stage]}` })
+    applyStageMove(plainStageMove(stage))
   }
 
   const onDecide = (decision: Extract<Outcome, 'accepted' | 'declined'>) => {
-    const before = a
-    const patch: Partial<Application> = {
-      stage: 'closed',
-      outcome: decision,
-      lastAction: decision === 'accepted' ? 'Offer accepted' : 'Offer declined',
-    }
-    update(a.id, patch)
+    // Through the journal for the reason `applyStageMove` gives: closing stamps
+    // a Closed date the screen never sees.
+    const { value: closed, restore } = undoable(() =>
+      update(a.id, {
+        stage: 'closed',
+        outcome: decision,
+        lastAction: decision === 'accepted' ? 'Offer accepted' : 'Offer declined',
+      }),
+    )
+    if (announceRefusal(closed, toast)) return
     toast({
       title: t('detail.closedTitle', { name: displayName(a) }),
       description: t('detail.closedDescription', {
         outcome: t(`detail.outcomes.${decision}`),
       }),
-      action: {
-        label: t('shared.undo'),
-        onPress: () => update(before.id, revertOf(before, patch)),
-      },
+      ...(restore ? { action: { label: t('shared.undo'), onPress: () => void restore() } } : {}),
     })
   }
 
@@ -790,21 +799,6 @@ function UpcomingRow({
       </View>
     </View>
   )
-}
-
-/**
- * The patch that puts `before` back, given the patch that changed it.
- *
- * Keyed off the patch rather than off a hand-written field list on purpose: the
- * stage form writes a different set of fields for each destination, and a list
- * here would be another place to remember when one of them grows a field.
- * `undefined` values count: `{ offer: undefined }` is how the form clears an
- * offer, and that is exactly the write that most needs undoing.
- */
-function revertOf(before: Application, patch: Partial<Application>): Partial<Application> {
-  const revert: Record<string, unknown> = { daysAgo: before.daysAgo }
-  for (const key of Object.keys(patch)) revert[key] = before[key as keyof Application]
-  return revert as Partial<Application>
 }
 
 const styles = StyleSheet.create({

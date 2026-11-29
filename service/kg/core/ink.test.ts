@@ -154,7 +154,15 @@ describe('where the picker puts its handles', () => {
   it('round-trips a colour through the two controls', () => {
     // A hex opened in the picker and committed without moving anything has to
     // come back as the same hex, or opening the picker would recolour things.
-    for (const hex of ['#7c3aed', '#ff6600', '#0ea5e9', '#000000', '#ffffff', '#737373', '#e11d48']) {
+    for (const hex of [
+      '#7c3aed',
+      '#ff6600',
+      '#0ea5e9',
+      '#000000',
+      '#ffffff',
+      '#737373',
+      '#e11d48',
+    ]) {
       expect(hexOfHsv(hsvOf(hex)!), hex).toBe(hex)
     }
   })

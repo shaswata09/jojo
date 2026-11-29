@@ -11,7 +11,7 @@ import { checklistClosed, checklistOpened, closeChecklist, openChecklist } from 
 import { snoozeAnchor } from '@/components/common/snooze'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { addDays } from '@/data/timeline'
+import { addDays } from '@jojo/service/core/dates'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useDialogs } from '@/lib/dialogs-context'
@@ -21,7 +21,7 @@ import { MARK_TEXT } from '@/lib/timeline-visuals'
 import type { DateMark } from '@/lib/timeline-visuals'
 import { useToast } from '@/lib/toast-context'
 import { TODAY } from '@/lib/today'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { announceRefusal } from '@/components/common/write-result'
 import { useMascot } from '@/lib/mascot-context'
@@ -258,7 +258,7 @@ function DecisionTimeline({ actions, hint }: { actions: PriorityAction[]; hint: 
   const capped = actions.length > DECK_SHOWN
   const shown = capped && !showAll ? actions.slice(0, DECK_SHOWN) : actions
   const track = useRef<HTMLUListElement>(null)
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduced = useReducedMotion()
   /** Whether there is more to scroll to on each side, and which way the track runs. */
   const [more, setMore] = useState({ before: false, after: false, rtl: false })
 

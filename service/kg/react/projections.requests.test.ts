@@ -22,7 +22,10 @@ import type { NodeId } from '../core/model'
 const NOW = '2026-10-16T09:00:00.000Z'
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -39,11 +42,20 @@ function world() {
   const repo = createRepository({
     driver: nullDriver() as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
-  const okOr = <T>(out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] }): T => {
+  const okOr = <T>(
+    out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] },
+  ): T => {
     if (!out.ok) throw new Error(out.errors.map((e) => e.message).join('; '))
     return out.output
   }

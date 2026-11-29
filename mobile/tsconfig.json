@@ -1,6 +1,17 @@
 {
   "compilerOptions": {
     "strict": true,
+    /*
+     * The four flags web (tsconfig.app.json) and the service
+     * (tsconfig.base.json) already compile under. Mobile had `strict` alone, so
+     * an unused local or parameter, a method that overrides without saying so
+     * and a `case` that falls through were errors in two workspaces and
+     * nothing in the third. Turning them on found two unused parameters.
+     */
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
     "target": "ESNext",
     "lib": ["ESNext"],
     "module": "preserve",

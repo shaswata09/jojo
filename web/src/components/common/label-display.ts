@@ -1,7 +1,7 @@
 import { inkOf } from '@jojo/service/core/ink'
 import type { Theme } from '@jojo/service/core/ink'
 import { LABEL_TONE_VALUES } from '@jojo/service/core/model'
-import type { LabelTone } from '@/data/labels'
+import type { LabelTone } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 import { domain } from '@/i18n/domain'
 

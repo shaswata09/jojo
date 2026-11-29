@@ -6,10 +6,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { triggerElement, triggerOrigin } from '@/lib/dialogs-context'
 import { TOAST_STACK_SELECTOR, deferFocusReturn } from '@/lib/toast-context'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
-
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 /** Reduced motion means a gentler equivalent, not nothing: the panel still
  *  arrives, it just arrives by fading instead of growing. */
@@ -48,7 +46,7 @@ function DialogOverlay({
   ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  const reducedMotion = useReducedMotion()
 
   const setRef = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -156,7 +154,7 @@ function DialogContent({
   showCloseButton?: boolean
 }) {
   const { t } = useTranslation()
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  const reducedMotion = useReducedMotion()
 
   /**
    * The control this dialog was summoned from, kept so it can be handed focus

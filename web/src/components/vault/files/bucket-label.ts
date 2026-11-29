@@ -1,5 +1,5 @@
-import { FILE_BUCKETS } from '@/data/vault'
-import type { FileBucket } from '@/data/vault'
+import { FILE_BUCKETS } from '@jojo/service/core/model'
+import type { FileBucket } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 
 /** Catalog keys for the five built-in drawers. The stored value stays English. */

@@ -1298,7 +1298,10 @@ describe('a request that grows during one run', () => {
   const run = (rounds: number): ChatMessage[] => [
     { role: 'system', content: 'the rules' },
     { role: 'user', content: 'read my CV and file it' },
-    ...Array.from({ length: rounds }, (_, i) => [assistant(`c${String(i)}`), result(`c${String(i)}`, 6000)]).flat(),
+    ...Array.from({ length: rounds }, (_, i) => [
+      assistant(`c${String(i)}`),
+      result(`c${String(i)}`, 6000),
+    ]).flat(),
   ]
 
   /*
@@ -1389,7 +1392,15 @@ describe('how much one tool result may carry', () => {
  * and Gemma did — eight rounds, no answer.
  */
 describe('a result the model has not read yet', () => {
-  const big = (n: number) => JSON.stringify({ total: n, matches: Array.from({ length: n }, (_, i) => ({ id: `app:${String(i)}`, org: `Org ${String(i)}`, stage: 'submitted' })) })
+  const big = (n: number) =>
+    JSON.stringify({
+      total: n,
+      matches: Array.from({ length: n }, (_, i) => ({
+        id: `app:${String(i)}`,
+        org: `Org ${String(i)}`,
+        stage: 'submitted',
+      })),
+    })
   const turn = (id: string): ChatMessage => ({
     role: 'assistant',
     content: null,

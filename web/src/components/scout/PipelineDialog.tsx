@@ -14,9 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { refusedSources } from '@jojo/service/core/board'
-import { PIPELINE_SCHEDULES, scheduleOf } from '@jojo/service/core/proposal'
-import type { PipelineKind } from '@jojo/service/core/model'
-import type { Pipeline } from '@/data/scout'
+import { PIPELINE_SCHEDULES, scheduleOf } from '@jojo/service/core/pipeline-schedule'
+import type { Pipeline, PipelineKind } from '@jojo/service/core/model'
 import { contentModal } from '@/components/ui/dialog-width'
 
 /** What the form collects. Not `Omit<Pipeline, …>`: the run-state fields on a

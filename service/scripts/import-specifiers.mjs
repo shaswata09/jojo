@@ -58,7 +58,7 @@
  * in for the keyword. There is no valid syntax where one precedes the
  * specifier, so this can only remove false positives.
  */
-const CLAUSE = /[^;'"`]*?/.source
+export const CLAUSE = /[^;'"`]*?/.source
 
 /** `import … from '…'` and `export … from '…'`, wrapped across lines or not. */
 export const IMPORT = new RegExp(

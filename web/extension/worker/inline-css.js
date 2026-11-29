@@ -47,7 +47,10 @@ function cssUnescape(text) {
  */
 const CSS_DQ = String.raw`"((?:[^"\\\n]|\\[\s\S])*)"`
 const CSS_SQ = String.raw`'((?:[^'\\\n]|\\[\s\S])*)'`
-const CSS_URL = new RegExp(String.raw`url\(\s*(?:${CSS_DQ}|${CSS_SQ}|((?:[^'"()\\\s]|\\[\s\S])*))\s*\)`, 'gi')
+const CSS_URL = new RegExp(
+  String.raw`url\(\s*(?:${CSS_DQ}|${CSS_SQ}|((?:[^'"()\\\s]|\\[\s\S])*))\s*\)`,
+  'gi',
+)
 const CSS_IMPORT = new RegExp(
   String.raw`@import\s*(?:url\(\s*(?:${CSS_DQ}|${CSS_SQ}|((?:[^'"()\\\s]|\\[\s\S])*))\s*\)|${CSS_DQ}|${CSS_SQ})[^;]*;?`,
   'gi',

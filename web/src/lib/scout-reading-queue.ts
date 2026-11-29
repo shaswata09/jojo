@@ -1,5 +1,5 @@
 import { isJobPostingUrl, noAutomatedAccess, onOneOf, parseSources } from '@jojo/service/core/board'
-import { canonicalPostingUrl } from '@jojo/service/core/capture'
+import { canonicalPostingUrl } from '@jojo/service/core/posting-url'
 import type { Pipeline, Proposal } from '@jojo/service/core/model'
 import { postingPreview, scoutReading } from '@jojo/service/core/proposal'
 import type { ScoutReading } from '@jojo/service/core/proposal'

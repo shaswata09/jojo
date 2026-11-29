@@ -917,6 +917,7 @@
       "apiKeyHint": "Kept on this device only. It is never put in a backup and never sent anywhere but the provider.",
       "modelPlaceholder": "Found when you test the connection",
       "modelHint": "What the server reported. Change it if you serve more than one.",
+      "modelHintUntested": "Test the connection to fill this from the server, or type the id yourself.",
       "savedAs": "Saved as",
       "savedAsHint": "What this server is called in the list. Defaults to the model.",
       "context": "Context window",

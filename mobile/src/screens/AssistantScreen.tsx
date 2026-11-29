@@ -22,97 +22,29 @@ import { ThreadBar } from '@/components/assistant/ThreadBar'
 import { ThreadListSheet } from '@/components/assistant/ThreadListSheet'
 import type { AgentStep } from '@jojo/service/agent/loop'
 import { CATALOG } from '@jojo/service/agent/catalog'
+import type { Cancellation } from '@jojo/service/agent/types'
+import { focusLine } from '@jojo/service/agent/focus'
 import { StepRow, Thinking } from '@/components/assistant/AgentTrace'
+import { ScriptedScreen } from '@/components/assistant/ScriptedScreen'
+import { transcriptStyles as styles } from '@/components/assistant/transcript-styles'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 import { Trans, useTranslation } from 'react-i18next'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Button, IconButton } from '@/components/ui/Button'
-import { Chip } from '@/components/ui/Chip'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Screen } from '@/components/ui/Screen'
 import { Divider, Panel } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import type { SnippetTag } from '@jojo/service/data/vault'
 import { useVault } from '@/lib/store-context'
 import { useCopy } from '@/lib/use-copy'
 import { useKeyboardOverlap } from '@/lib/use-keyboard-overlap'
 import { useToast } from '@/lib/toast-context'
 import type { RootStackParamList } from '@/navigation/types'
 import { useColors } from '@/theme/theme-context'
-import { Feather } from '@react-native-vector-icons/feather/static'
-import { fonts, radius, space, type } from '@/theme/tokens'
+import { space } from '@/theme/tokens'
 import { report } from '@/lib/analytics'
 import { toTab } from '@/navigation/to-tab'
-
-/**
- * A worked example, and the prompt that produces it.
- *
- * Every reply on this screen comes from this list. Nothing is generated,
- * nothing is fetched, and no reply is ever shown without the badge saying so —
- * the badge is part of the component rather than something a call site can
- * forget.
- */
-type Script = {
-  id: string
-  /** Words in a typed message that pick this script over the fallback. */
-  cues: string[]
-  /** The tag a snippet made from the reply is filed under. */
-  tag: SnippetTag
-}
-
-/*
- * The words — the quick-action label, the reply, and the title a snippet made
- * from it is filed under — are in the `screens` catalog under
- * `assistant.scripts.<id>`, so each worked example reads in the reader's
- * language. The cues stay here: they are matched against what was typed.
- */
-const SCRIPTS: Script[] = [
-  {
-    id: 'cover-letter',
-    cues: ['cover letter', 'letter of application', 'motivation'],
-    tag: 'Cover letter',
-  },
-  {
-    id: 'tailor-cv',
-    cues: ['cv', 'resume', 'tailor'],
-    tag: 'Application form',
-  },
-  {
-    id: 'parse-posting',
-    cues: ['posting', 'parse', 'job ad', 'advert'],
-    tag: 'Application form',
-  },
-  {
-    id: 'follow-up',
-    cues: ['follow up', 'follow-up', 'chase', 'nudge', 'email'],
-    tag: 'Email',
-  },
-  {
-    id: 'interview',
-    cues: ['interview', 'job talk', 'chalk talk', 'campus visit'],
-    tag: 'Application form',
-  },
-]
-
-/**
- * What comes back when nothing in the message matches a script.
- *
- * It says what it is rather than improvising, because the alternative — a
- * plausible-sounding paragraph about whatever was typed — is the exact thing a
- * screen with no model behind it must not do.
- */
-const FALLBACK: Script = {
-  id: 'fallback',
-  cues: [],
-  tag: 'Application form',
-}
-
-/** First script with a cue in the message. Order in SCRIPTS breaks ties. */
-function scriptFor(text: string): Script {
-  const haystack = text.toLowerCase()
-  return SCRIPTS.find((s) => s.cues.some((cue) => haystack.includes(cue))) ?? FALLBACK
-}
 
 /*
  * The system prompt and the history window both moved into the agent loop,
@@ -120,16 +52,6 @@ function scriptFor(text: string): Script {
  * were duplicated here and in the web route, and a prompt that drifts between
  * two platforms is two assistants with the same name.
  */
-
-type Message = {
-  id: string
-  role: 'you' | 'assistant'
-  text: string
-  /** Set when the reply came from the worked-example list rather than a model. */
-  scriptId?: string
-  /** Set when a real request failed, so the row can say what went wrong. */
-  failed?: boolean
-}
 
 export function AssistantScreen() {
   const { settings } = useModelSettings()
@@ -144,7 +66,7 @@ export function AssistantScreen() {
     <View
       ref={keyboard.ref}
       onLayout={keyboard.onLayout}
-      style={[styles.keyboard, { paddingBottom: keyboard.overlap }]}
+      style={[frame.keyboard, { paddingBottom: keyboard.overlap }]}
     >
       {isConfigured(settings) ? <AgentScreen /> : <ScriptedScreen />}
     </View>
@@ -315,8 +237,59 @@ function AgentScreen() {
   const chooser = useMemo(() => {
     // Minimal reasoning for the helpers — see `helperThinking`.
     const helper = { ...settings, thinking: helperThinking(settings.thinking ?? DEFAULT_THINKING) }
-    return { ask: (messages: readonly ChatMessage[]) => agentTurn(helper, messages, []) }
+    return {
+      // The run's Stop, so a chooser or summariser call nobody is waiting for
+      // is cancelled rather than run to its timeout. The port has always
+      // passed it (`ask(messages, signal?)`) and this took one argument, so
+      // Stop on the phone ended the loop and left this request on the socket —
+      // the same omission `llm` above records for the main turn, one call over.
+      ask: (messages: readonly ChatMessage[], signal?: Cancellation) => {
+        const controller = new AbortController()
+        signal?.onAbort?.(() => {
+          controller.abort()
+        })
+        return agentTurn(helper, messages, [], controller.signal)
+      },
+    }
   }, [settings])
+
+  // Kept across commits that do not touch this conversation (`active` is
+  // reused while its node is unchanged), so `send` — which `useAgent` rebuilds
+  // whenever either of these changes identity — is not rebuilt on every render
+  // and every unrelated write. They were computed inline in the options below.
+  const stored = useMemo(() => (active ? toAgentEntries(active.entries) : []), [active])
+  /*
+   * The part the stored summary does NOT cover — and, ahead of it, the
+   * person's own turns from the part it does.
+   *
+   * `contextThrough` is where a previous compaction reached; sending those
+   * entries again alongside the summary would defeat the compaction and
+   * make the conversation grow faster than before it happened. But the
+   * summary holds no user words by design (the summariser never sees a
+   * user turn), so the loop carries them verbatim instead — and a boundary
+   * advanced past them lost them on the very next turn. `historyFor` does
+   * the replay and the slice as one reading, so this screen and the other
+   * cannot disagree about it; see `use-threads.ts`.
+   */
+  const history = useMemo(
+    () => (active ? historyFor(active.entries, active.contextThrough).history : []),
+    [active],
+  )
+
+  /*
+   * The application this conversation is filed under, named to the model.
+   *
+   * A conversation can be filed under a job here (`ThreadBar`'s `onFile`), and
+   * the web has passed this line for one since `focusLine` existed. The phone
+   * never did, so "move this one to interview" in a filed conversation made the
+   * model search by name or ask which job was meant. Absent for a conversation
+   * about nothing in particular, which then sends the system message it always
+   * did.
+   */
+  const subject = active?.applicationId ? byId.get(active.applicationId) : undefined
+  const focus = subject
+    ? focusLine({ id: subject.id, org: subject.org, role: subject.role })
+    : undefined
 
   const { entries, busy, send, stop, clear } = useAgent({
     llm,
@@ -343,23 +316,11 @@ function AgentScreen() {
     onCompacted: setContext,
     thread: {
       id: activeId,
-      entries: active ? toAgentEntries(active.entries) : [],
-      /*
-       * The part the stored summary does NOT cover — and, ahead of it, the
-       * person's own turns from the part it does.
-       *
-       * `contextThrough` is where a previous compaction reached; sending those
-       * entries again alongside the summary would defeat the compaction and
-       * make the conversation grow faster than before it happened. But the
-       * summary holds no user words by design (the summariser never sees a
-       * user turn), so the loop carries them verbatim instead — and a boundary
-       * advanced past them lost them on the very next turn. `historyFor` does
-       * the replay and the slice as one reading, so this screen and the other
-       * cannot disagree about it; see `use-threads.ts`.
-       */
-      history: active ? historyFor(active.entries, active.contextThrough).history : [],
+      entries: stored,
+      history,
       ...(active?.context === undefined ? {} : { context: active.context }),
       approval: active?.approval ?? 'manual',
+      ...(focus === undefined ? {} : { focus }),
     },
   })
 
@@ -665,263 +626,9 @@ function AgentScreen() {
  */
 const AGENT_PROMPTS = ['waiting', 'add', 'noDeadline', 'flag'] as const
 
-/* --------------------------------- scripted -------------------------------- */
-
-/**
- * The assistant with no model behind it.
- *
- * Everything here is a worked example and says so. This was the whole screen
- * before Settings could reach a model, and it is unchanged in behaviour — what
- * changed is that it no longer has to ASK whether one is connected, because
- * `AssistantScreen` above answered that before rendering it.
- */
-function ScriptedScreen() {
-  const { t } = useTranslation('screens')
-  const c = useColors()
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
-  const [messages, setMessages] = useState<Message[]>([])
-  const [prompt, setPrompt] = useState('')
-  const nextId = useRef(0)
-  const { copy, isCopied } = useCopy()
-
-  const { addSnippet } = useVault()
-  const { toast } = useToast()
-
-  /**
-   * The unconnected path, and the only one this screen had for its whole life.
-   *
-   * No model, no request, no delay. Every message it produces carries
-   * `scriptId`, which is what puts the badge on it.
-   */
-  const send = (text: string, chosen?: Script) => {
-    const clean = text.trim()
-    if (!clean) return
-    const at = nextId.current
-    nextId.current += 2
-    setPrompt('')
-    // A quick action names its script outright: its label is translated, and
-    // the cues it would otherwise be matched by are not.
-    const script = chosen ?? scriptFor(clean)
-    setMessages((prev) => [
-      ...prev,
-      { id: `m${at}`, role: 'you', text: clean },
-      {
-        id: `m${at + 1}`,
-        role: 'assistant',
-        text: t(`assistant.scripts.${script.id}.reply`),
-        scriptId: script.id,
-      },
-    ])
-  }
-
-  const saveToSnippets = (message: Message) => {
-    const script = SCRIPTS.find((s) => s.id === message.scriptId) ?? FALLBACK
-    const snippet = addSnippet({
-      title: t(`assistant.scripts.${script.id}.title`),
-      tag: script.tag,
-      body: message.text,
-    })
-    toast({
-      title: t('assistant.saved'),
-      description: t('assistant.savedDescription', { title: snippet.title, tag: snippet.tag }),
-      action: {
-        label: t('assistant.openVault'),
-        onPress: () => toTab(navigation, 'Vault', { tool: 'snippets' }),
-      },
-    })
-  }
-
-  /** A conversation of canned replies is the cheapest record in the app. */
-  const clearConversation = () => {
-    const previous = messages
-    setMessages([])
-    toast({
-      title: t('assistant.scripted.cleared'),
-      description: t('assistant.scripted.messages', { count: previous.length }),
-      tone: 'danger',
-      action: { label: t('shared.undo'), onPress: () => setMessages(previous) },
-    })
-  }
-
-  return (
-    <Screen
-      title={t('assistant.title')}
-      subtitle={t('assistant.scripted.subtitle')}
-      actions={
-        messages.length > 0 ? (
-          <Button label={t('assistant.clear')} variant="ghost" onPress={clearConversation} />
-        ) : undefined
-      }
-    >
-      {/*
-       * A banner, and somewhere to press.
-       *
-       * The subtitle said "connect a local model" and offered no way to do it
-       * — so the one screen where a person discovers the assistant needs a
-       * model was also the one screen with no route to the setting. Web has
-       * had a warning strip with a link to Settings since it was written.
-       */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('assistant.scripted.connectLabel')}
-        onPress={() => navigation.navigate('Settings' as never)}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          gap: space[2.5],
-          backgroundColor: c.warningSoft,
-          borderColor: c.warningBorder,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderRadius: radius.md,
-          padding: space[3],
-          marginBottom: space[3],
-          minHeight: 44,
-        }}
-      >
-        <Feather name="alert-triangle" size={16} color={c.warning} style={{ marginTop: 1 }} />
-        <View style={{ flex: 1, gap: space[1] }}>
-          <Txt size="sm" color={c.warning}>
-            {t('assistant.scripted.banner')}
-          </Txt>
-          <Txt size="sm" color={c.warning} weight="medium">
-            {t('assistant.scripted.connect')}
-          </Txt>
-        </View>
-      </Pressable>
-
-      {/* Stated once, at the top, in the same words the Job scout uses for the
-          same fact. The per-reply badge below repeats it because a reply that
-          scrolled away from this banner would otherwise read as a real answer. */}
-      <Panel>
-        {messages.length === 0 ? (
-          <EmptyState
-            icon="message-square"
-            title={t('assistant.emptyTitle')}
-            description={t('assistant.scripted.emptyDescription')}
-          />
-        ) : (
-          <View style={{ gap: space[3] }}>
-            {messages.map((m) =>
-              m.role === 'you' ? (
-                <View key={m.id} style={styles.youRow}>
-                  <View style={[styles.you, { backgroundColor: c.well }]}>
-                    <Txt size="sm">{m.text}</Txt>
-                  </View>
-                </View>
-              ) : (
-                <View key={m.id} style={[styles.reply, { borderColor: c.hairline }]}>
-                  {/* Keyed to the message, not to the branch. This was an
-                      unconditional amber chip and the comment above it said
-                      that was deliberate — true while every reply on this screen
-                      WAS an example, and false the moment `send` learned to call
-                      a real model. Caught on a device: a genuine 400 from vLLM
-                      was rendered under the words "no model connected", which is
-                      the one thing a badge like this must never say wrongly.
-
-                      Present `scriptId` means example; `failed` means the
-                      request went out and did not come back; neither means it is
-                      a model's answer and wears nothing. */}
-                  <Chip tone="amber" size="sm">
-                    {t('assistant.scripted.badge')}
-                  </Chip>
-                  <Txt size="sm" style={{ marginTop: space[2] }}>
-                    {m.text}
-                  </Txt>
-                  <View style={styles.replyActions}>
-                    <Button
-                      label={isCopied(m.id) ? t('assistant.copied') : t('assistant.copy')}
-                      icon={isCopied(m.id) ? 'check' : 'copy'}
-                      variant="ghost"
-                      onPress={() => copy(m.text, m.id)}
-                    />
-                    <Button
-                      label={t('assistant.saveToSnippets')}
-                      icon="bookmark"
-                      variant="ghost"
-                      onPress={() => saveToSnippets(m)}
-                    />
-                  </View>
-                </View>
-              ),
-            )}
-          </View>
-        )}
-
-        {/* Empty thread only, same as the connected panel — the two must not
-            diverge for the person who has not set a model up yet, and that
-            includes when the openers disappear. */}
-        {messages.length === 0 ? (
-          <View style={[styles.prompts, { marginBottom: space[2] }]}>
-            {SCRIPTS.map((s) => (
-              <Button
-                key={s.id}
-                label={t(`assistant.scripts.${s.id}.action`)}
-                variant="outline"
-                size="sm"
-                onPress={() => {
-                  send(t(`assistant.scripts.${s.id}.action`), s)
-                }}
-              />
-            ))}
-          </View>
-        ) : null}
-
-        <View style={styles.composer}>
-          <TextInput
-            value={prompt}
-            onChangeText={setPrompt}
-            placeholder={t('assistant.scripted.placeholder')}
-            placeholderTextColor={c.text3}
-            accessibilityLabel={t('assistant.ask')}
-            returnKeyType="send"
-            onSubmitEditing={() => {
-              send(prompt)
-            }}
-            style={[
-              styles.input,
-              { color: c.text1, backgroundColor: c.well, borderColor: c.hairlineStrong },
-            ]}
-          />
-          <IconButton
-            icon="arrow-up"
-            label={t('assistant.send')}
-            disabled={!prompt.trim()}
-            onPress={() => {
-              send(prompt)
-            }}
-          />
-        </View>
-      </Panel>
-
-      <Txt size="sm" tone="secondary">
-        {t('assistant.scripted.footer')}
-      </Txt>
-    </Screen>
-  )
-}
-
-const styles = StyleSheet.create({
-  youRow: { alignItems: 'flex-end' },
-  you: {
-    maxWidth: '88%',
-    borderRadius: radius.lg,
-    paddingHorizontal: space[3],
-    paddingVertical: space[2],
-  },
-  reply: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: space[3] },
-  replyActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2.5] },
+/** The frame only; the transcript and composer are `transcriptStyles`, shared with `ScriptedScreen`. */
+const frame = StyleSheet.create({
   keyboard: { flex: 1 },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: space[4] },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: space[3],
-    fontFamily: fonts.regular,
-    fontSize: type.base,
-  },
-  prompts: { gap: space[2], alignItems: 'flex-start' },
 })
 
 /**

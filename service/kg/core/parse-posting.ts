@@ -23,6 +23,7 @@
  */
 
 import type { Application, Source } from './model'
+import { bareHostname } from './url'
 
 /**
  * 'Stripe — ML engineer'. The em dash with spaces is what `displayName` emits,
@@ -369,10 +370,7 @@ function orgCase(s: string) {
  * .co.uk.
  */
 function orgFromHost(hostname: string) {
-  const labels = hostname
-    .replace(/^www\./, '')
-    .split('.')
-    .filter(Boolean)
+  const labels = bareHostname(hostname).split('.').filter(Boolean)
   const lower = (i: number) => (labels[i] ?? '').toLowerCase()
   let at = labels.length - 1
   // Never past the first label, so a two-letter employer keeps its own name.
@@ -422,10 +420,7 @@ function parseUrl(text: string): { url: URL; href: string } | undefined {
  * the board's own name.
  */
 function orgFromBoard(url: URL, segments: string[], named: string[]) {
-  const labels = url.hostname
-    .toLowerCase()
-    .replace(/^www\./, '')
-    .split('.')
+  const labels = bareHostname(url.hostname).split('.')
   if (labels.some((l) => AGGREGATORS.has(l)) || onBoardHost(url.hostname)) return ''
 
   /*
@@ -452,7 +447,10 @@ const TENANT_IN_HOST = new Set(['myworkdayjobs', 'icims'])
 
 /** Whether this address is a job board's rather than an employer's own site. */
 const isBoard = (url: URL) =>
-  url.hostname.toLowerCase().split('.').some((l) => JOB_BOARDS.has(l)) || onBoardHost(url.hostname)
+  url.hostname
+    .toLowerCase()
+    .split('.')
+    .some((l) => JOB_BOARDS.has(l)) || onBoardHost(url.hostname)
 
 /**
  * The path's segments, and the ones among them that name something: not the
@@ -488,7 +486,7 @@ export function employerSite(u: string | undefined): string | undefined {
   } catch {
     return undefined
   }
-  const host = url.hostname.toLowerCase().replace(/^www\./, '')
+  const host = bareHostname(url.hostname)
   if (host === '') return undefined
   if (!isBoard(url)) return host
   const { segments, named } = pathOf(url)
@@ -584,7 +582,8 @@ export function draftFromShare(shared: string): Partial<Application> {
   // A role read off a board's address as one word is a routing word the
   // board added after this list was written, or a department ('CS'), far more
   // often than a title. The words the person shared are the title.
-  const weakRole = draft.source === 'Job board' && draft.role !== undefined && !/\s/.test(draft.role)
+  const weakRole =
+    draft.source === 'Job board' && draft.role !== undefined && !/\s/.test(draft.role)
   if (draft.role && !weakRole) return draft
 
   // No role came out of the address, so the title is the best one available —

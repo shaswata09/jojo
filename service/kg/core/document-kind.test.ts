@@ -96,9 +96,10 @@ describe('from the opening, when the name says nothing', () => {
      * academic document contains "in the classroom" somewhere. Without the
      * window that stray sentence turns a CV into a teaching statement.
      */
-    const quiet = ['Jane Doe.', ...Array.from({ length: 120 }, () => 'A neutral sentence about nothing in particular.')].join(
-      '\n',
-    )
+    const quiet = [
+      'Jane Doe.',
+      ...Array.from({ length: 120 }, () => 'A neutral sentence about nothing in particular.'),
+    ].join('\n')
     const late = `${quiet}\nWork I have done in the classroom.`
     expect(late.indexOf('in the classroom')).toBeGreaterThan(2_000)
     expect(documentKindOf('doc6.pdf', late)).toBe('other')

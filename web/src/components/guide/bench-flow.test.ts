@@ -15,13 +15,29 @@ const flow = (nodes: [string, string][], links: [string, string][]): Workflow =>
 
 describe('layerOf', () => {
   it('puts a chain on consecutive layers', () => {
-    const layers = layerOf(flow([['a', 'memory.search'], ['b', 'application.stage.set']], [['a', 'b']]))
+    const layers = layerOf(
+      flow(
+        [
+          ['a', 'memory.search'],
+          ['b', 'application.stage.set'],
+        ],
+        [['a', 'b']],
+      ),
+    )
     expect(layers?.get('a')).toBe(0)
     expect(layers?.get('b')).toBe(1)
   })
 
   it('puts two independent nodes on the same layer', () => {
-    const layers = layerOf(flow([['a', 'memory.search'], ['b', 'stats.stages']], []))
+    const layers = layerOf(
+      flow(
+        [
+          ['a', 'memory.search'],
+          ['b', 'stats.stages'],
+        ],
+        [],
+      ),
+    )
     expect(layers?.get('a')).toBe(0)
     expect(layers?.get('b')).toBe(0)
   })
@@ -30,15 +46,36 @@ describe('layerOf', () => {
     // a -> b -> c and a -> c. c must be at 2, not at 1.
     const layers = layerOf(
       flow(
-        [['a', 'memory.search'], ['b', 'graph.neighbours'], ['c', 'timeline.item.create']],
-        [['a', 'b'], ['b', 'c'], ['a', 'c']],
+        [
+          ['a', 'memory.search'],
+          ['b', 'graph.neighbours'],
+          ['c', 'timeline.item.create'],
+        ],
+        [
+          ['a', 'b'],
+          ['b', 'c'],
+          ['a', 'c'],
+        ],
       ),
     )
     expect(layers?.get('c')).toBe(2)
   })
 
   it('refuses a cycle', () => {
-    expect(layerOf(flow([['a', 'x'], ['b', 'y']], [['a', 'b'], ['b', 'a']]))).toBeNull()
+    expect(
+      layerOf(
+        flow(
+          [
+            ['a', 'x'],
+            ['b', 'y'],
+          ],
+          [
+            ['a', 'b'],
+            ['b', 'a'],
+          ],
+        ),
+      ),
+    ).toBeNull()
   })
 
   it('refuses a link naming a node that is not there', () => {
@@ -54,7 +91,16 @@ describe('layoutOf', () => {
   })
 
   it('spaces layers by COLUMN_WIDTH and rows by ROW_HEIGHT', () => {
-    const layout = layoutOf(flow([['a', 'x'], ['b', 'y'], ['c', 'z']], [['a', 'c']]))
+    const layout = layoutOf(
+      flow(
+        [
+          ['a', 'x'],
+          ['b', 'y'],
+          ['c', 'z'],
+        ],
+        [['a', 'c']],
+      ),
+    )
     const at = (id: string) => layout.nodes.find((n) => n.id === id)!.position
     expect(at('a')).toEqual({ x: 0, y: 0 })
     expect(at('b')).toEqual({ x: 0, y: ROW_HEIGHT })
@@ -62,7 +108,18 @@ describe('layoutOf', () => {
   })
 
   it('reports a cycle instead of drawing half of it', () => {
-    const layout = layoutOf(flow([['a', 'x'], ['b', 'y']], [['a', 'b'], ['b', 'a']]))
+    const layout = layoutOf(
+      flow(
+        [
+          ['a', 'x'],
+          ['b', 'y'],
+        ],
+        [
+          ['a', 'b'],
+          ['b', 'a'],
+        ],
+      ),
+    )
     expect(layout.problem).toContain('cycle')
     expect(layout.nodes).toHaveLength(0)
   })
@@ -82,7 +139,15 @@ describe('layoutOf', () => {
   })
 
   it('carries one edge per link, with a stable id', () => {
-    const layout = layoutOf(flow([['a', 'x'], ['b', 'y']], [['a', 'b']]))
+    const layout = layoutOf(
+      flow(
+        [
+          ['a', 'x'],
+          ['b', 'y'],
+        ],
+        [['a', 'b']],
+      ),
+    )
     expect(layout.edges).toEqual([{ id: 'a->b', source: 'a', target: 'b' }])
   })
 })
@@ -90,15 +155,53 @@ describe('layoutOf', () => {
 describe('shapeOf', () => {
   it('names a single node, a chain and a branch', () => {
     expect(shapeOf(flow([['a', 'x']], []))).toBe('single')
-    expect(shapeOf(flow([['a', 'x'], ['b', 'y']], [['a', 'b']]))).toBe('chain')
-    expect(shapeOf(flow([['a', 'x'], ['b', 'y'], ['c', 'z']], [['a', 'b'], ['a', 'c']]))).toBe('dag')
+    expect(
+      shapeOf(
+        flow(
+          [
+            ['a', 'x'],
+            ['b', 'y'],
+          ],
+          [['a', 'b']],
+        ),
+      ),
+    ).toBe('chain')
+    expect(
+      shapeOf(
+        flow(
+          [
+            ['a', 'x'],
+            ['b', 'y'],
+            ['c', 'z'],
+          ],
+          [
+            ['a', 'b'],
+            ['a', 'c'],
+          ],
+        ),
+      ),
+    ).toBe('dag')
   })
 
   it('calls a join a dag, which is the case the two copies disagreed on', () => {
     // Two independent calls feeding one write: three nodes, two links, every
     // SOURCE distinct. The definition that only checked sources read this as a
     // chain, and `tag-new-keyword` is exactly this shape.
-    expect(shapeOf(flow([['a', 'x'], ['b', 'y'], ['c', 'z']], [['a', 'c'], ['b', 'c']]))).toBe('dag')
+    expect(
+      shapeOf(
+        flow(
+          [
+            ['a', 'x'],
+            ['b', 'y'],
+            ['c', 'z'],
+          ],
+          [
+            ['a', 'c'],
+            ['b', 'c'],
+          ],
+        ),
+      ),
+    ).toBe('dag')
   })
 })
 

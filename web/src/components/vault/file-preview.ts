@@ -2,7 +2,7 @@
  * What the Vault's viewer can show for a row — kept out of `FileViewer.tsx` so
  * the rule is a plain module a test can run without rendering anything.
  */
-import type { VaultFile } from '@/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 
 /** Extensions a browser draws in an `<img>`. `svg` included: as an image it runs no script and fetches nothing. */

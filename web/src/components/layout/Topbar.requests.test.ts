@@ -37,7 +37,7 @@ describe('the topbar icons (Q013)', () => {
 
   it('draw the assistant as the robot icon', () => {
     expect(code).toMatch(
-      /const ASSISTANT: UtilityLink\[\] = \[\s*\{ to: '\/assistant', label: 'Assistant', icon: RobotIcon\b/,
+      /const ASSISTANT: UtilityLink\[\] = \[\s*\{ to: '\/assistant', label: 'Assistant', icon: RobotLucideIcon\b/,
     )
   })
 })

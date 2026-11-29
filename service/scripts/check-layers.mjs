@@ -28,7 +28,6 @@
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 /*
  * The patterns live next door, and the split is not tidiness.
  *
@@ -43,37 +42,34 @@ import { fileURLToPath } from 'node:url'
  */
 import { specsIn, todayImportsIn } from './import-specifiers.mjs'
 import { cyclesIn } from './import-cycles.mjs'
+/*
+ * The fixtures rule is next door for the same reason the patterns are: this
+ * file exits at import time, and a rule a test cannot run is a rule nobody has
+ * watched fail. `fixture-imports.mjs` is pure, and `test/fixture-imports.test.ts`
+ * runs it on planted trees. See the fixtures section at the foot of this file.
+ */
+import { FIXTURES, findFixtureImports, findFixtureReexports } from './fixture-imports.mjs'
 
 /*
- * The package root, not the app root. This guard used to live in `web/scripts/`
- * and resolve to `web/`, which is why mobile's copy of `src/kg` was never
- * checked by it: 18 layer violations sat there unreported for as long as the
- * copy existed. There is one tree now, it is this one, and both apps reach the
- * guard through `npm -w @jojo/service run lint`.
- */
-const SERVICE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-/*
- * The repo root, because this guard no longer stops at the package edge.
+ * `SERVICE` is the package root, not the app root. This guard used to live in
+ * `web/scripts/` and resolve to `web/`, which is why mobile's copy of `src/kg`
+ * was never checked by it: 18 layer violations sat there unreported for as
+ * long as the copy existed. There is one tree now, it is this one, and both
+ * apps reach the guard through `npm -w @jojo/service run lint`.
+ *
+ * `ROOT` is the repo root, because this guard no longer stops at the package
+ * edge.
  *
  * The one platform-specific file left outside — `mobile/src/kg/storage/
  * rn-driver.ts` — is precisely the kind of file the layer rule exists for, and
  * it was the only file in the repo that no import guard had ever read. See
  * ADAPTERS at the foot of this file.
+ *
+ * Both roots, `appRoots()` (every app in the workspace) and `walk()` come from
+ * `workspace.mjs`, which the three guards share and which carries the reason
+ * all three stopped naming their two apps by hand.
  */
-const ROOT = path.resolve(SERVICE, '..')
-
-/**
- * Every app in the workspace. See `check-no-copies.mjs`, which carries the
- * reason all three guards stopped naming their two apps by hand.
- */
-function appRoots() {
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  const names = Array.isArray(manifest.workspaces) ? manifest.workspaces : []
-  return names
-    .filter((name) => name !== 'service')
-    .map((name) => path.join(ROOT, ...name.split('/'), 'src'))
-    .filter((dir) => existsSync(dir))
-}
+import { SERVICE, ROOT, appRoots, walk } from './workspace.mjs'
 const KG = path.join(SERVICE, 'kg')
 /*
  * Declared up here with KG rather than beside the data walk further down,
@@ -238,8 +234,18 @@ const RULES = {
  * mjs` now forbids `mobile/src/data` from existing at all, so the hazard is
  * historical rather than live — but the grant stays narrow, because what made it
  * survivable was never the alias. Everything the service layer actually needed
- * moved into `kg/core` (`dates.ts`, `profile.ts`, `STAGE_LABEL` in `model.ts`),
- * and what is left here is genuinely the demo dataset.
+ * moved into `kg/core` (`dates.ts`, `profile.ts`, `STAGE_LABEL` in `model.ts`).
+ *
+ * This paragraph used to end "and what is left here is genuinely the demo
+ * dataset", and for as long as it said so it was false. `data/` still declared
+ * `STAGES`, `PERIODS` and the three vault orderings, and re-exported the date
+ * algebra and some twenty model names, because both APPS imported all of it
+ * from there — 195 files of them — and this guard looked only at who under
+ * `kg` read the fixtures, never at who outside the package did. The vocabulary
+ * is in `kg/core/model-*.ts` now, the apps import `kg/core` by name, and the
+ * sentence is true as of 2026-11-29: the fixtures section at the foot of this
+ * file fails a `data/` module that re-exports anything, and an app file that
+ * imports one without being named.
  *
  * ONE ENTRY, and that is the point of it. `tools/memory.ts` was the second, and
  * it was a second COMPILER over the same arrays — the R-1 shape, drifted, with
@@ -292,16 +298,6 @@ const REACT_PACKAGES = /^(react|react-dom|react-router|@react-|radix-ui|cmdk|luc
  */
 const TEST_PACKAGES = /^(vitest|fake-indexeddb)(\/|$)/
 const isTest = (file) => /\.test\.tsx?$/.test(file)
-
-function walk(dir) {
-  const out = []
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) out.push(...walk(full))
-    else if (/\.tsx?$/.test(full)) out.push(full)
-  }
-  return out
-}
 
 /** 'core/model.ts' -> 'core'; 'log.ts' -> 'log'. */
 const layerOf = (relFromKg) => {
@@ -811,15 +807,21 @@ for (const adapter of ADAPTERS) {
  * The rule, by directory:
  *
  * - UI (`components`, `routes`, `screens`, `sheets` directly under an app's
- *   `src`): `core`, `data`, `react`, `log` and `agent` only. React state and
+ *   `src`): `core`, `react`, `log` and `agent` only. React state and
  *   writes arrive through `@jojo/service/react/*` hooks; that is the layer that
  *   exists to bind the graph to a renderer.
  * - Everything else under an app's `src` except `kg/` — `lib`, and also
- *   `navigation`, `theme`, `data`, `App.tsx`, `main.tsx` and any directory
+ *   `navigation`, `theme`, `App.tsx`, `main.tsx` and any directory
  *   added later (plus `App.tsx` at an app's root, where React Native keeps
  *   it): the same, plus the files in APP_SEAMS — the boot, restore, backup and
  *   pairing paths that genuinely have to hold a repository, a driver or the
  *   crypto box, because they are what CREATES them for the React layer to wrap.
+ *
+ * `data` — the demo fixtures — was on the allowed list, for every app file, and
+ * that is how the fixtures package became the apps' import path for the domain.
+ * It is not a layer an app may reach by default any more. The fixtures section
+ * below governs it instead, by file and by name and with tests included, so
+ * this loop steps over it rather than reporting the same import twice.
  *
  * Type-only imports count. A component typed against `Repository` is a
  * component that was handed one, which is the coupling this exists to stop.
@@ -834,7 +836,9 @@ for (const adapter of ADAPTERS) {
  * still fails. An entry that no longer matches anything is reported, so the
  * list can only shrink.
  */
-const APP_ALLOWED = new Set(['core', 'data', 'react', 'log', 'agent'])
+const APP_ALLOWED = new Set(['core', 'react', 'log', 'agent'])
+/** The fixtures: stepped over here, and policed by name in the section below. */
+const APP_FIXTURE_LAYER = 'data'
 const APP_UI_DIRS = new Set(['components', 'routes', 'screens', 'sheets'])
 /** Under an app's `src`, the one directory this section leaves to the adapters' rules. */
 const APP_ADAPTER_DIR = 'kg'
@@ -887,7 +891,6 @@ const APP_UI_DEBT = {
   'mobile/src/components/common/AuditLog.tsx': ['repo'],
   'mobile/src/components/transfer/ReceivePanel.tsx': ['crypto'],
   'mobile/src/screens/MoreScreen.tsx': ['repo'],
-  'mobile/src/sheets/ApplicationSheet.tsx': ['tools'],
 }
 
 /** Every app file this section polices, with its zone: UI directories, or everything else. */
@@ -919,7 +922,7 @@ for (const { file, zone } of appRoots().flatMap(appFiles)) {
   for (const spec of specsIn(source)) {
     if (!spec.startsWith(`${SELF}/`)) continue
     const layer = spec.slice(SELF.length + 1).split('/')[0]
-    if (APP_ALLOWED.has(layer)) continue
+    if (APP_ALLOWED.has(layer) || layer === APP_FIXTURE_LAYER) continue
     if (grants.includes(layer)) {
       appGrantsUsed.add(`${rel}:${layer}`)
       continue
@@ -960,6 +963,79 @@ for (const [list, entries] of [
 
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The demo fixtures: who in the apps may import them, and what `data/` exports.
+ *
+ * DATA_READERS, near the top of this file, is the same rule for `kg`: one
+ * module may read the fixtures. Nothing said so for the apps, and nothing said
+ * what `data/` itself may export — so it exported the domain vocabulary, and
+ * 195 app files imported their types and their date maths through the demo
+ * dataset. `fixture-imports.mjs` carries the whole account, the two rules and
+ * the list of named readers (empty: both apps load the demo through
+ * `seedToGraph`, inside the package).
+ *
+ * EVERY file under an app's `src`, the adapters' `kg/` included and tests
+ * included, plus a root `App.tsx`. The sections above skip tests because a
+ * test legitimately builds a repository; a test has no more business importing
+ * `Stage` from the demo data than a screen has, and it was tests as much as
+ * screens that did.
+ */
+const fixtureFiles = new Map(
+  [
+    ...appRoots()
+      .flatMap(appFiles)
+      .map(({ file }) => file),
+    ...ADAPTERS.flatMap((adapter) => walk(adapter.root)),
+  ].map((file) => [path.relative(ROOT, file).split(path.sep).join('/'), file]),
+)
+const fixtureUse = findFixtureImports({
+  files: [...fixtureFiles.keys()],
+  read: (rel) => readFileSync(fixtureFiles.get(rel), 'utf8'),
+})
+for (const { file, module, names } of fixtureUse.offenders) {
+  const full = fixtureFiles.get(file)
+  const spec = module === '' ? FIXTURES : `${FIXTURES}/${module}`
+  fail(
+    full,
+    lineOf(readFileSync(full, 'utf8'), spec),
+    `imports ${names.join(', ')} from the demo fixtures ('${spec}'). App code imports the domain from ` +
+      `'@jojo/service/core/…' — model.ts for types and vocabulary, dates.ts for date maths, profile.ts ` +
+      `for an empty profile — and loads the demo through seedToGraph in '@jojo/service/repo/seed'. If ` +
+      `this file really needs the demo rows themselves, name it, the module and the names in ` +
+      `FIXTURE_READERS (scripts/fixture-imports.mjs) with the reason.`,
+  )
+}
+/*
+ * A failure, not the warning APP_SEAMS gets: a stale entry here is a standing
+ * permission to import the demo rows that nothing uses.
+ */
+for (const { file, module, names } of fixtureUse.stale) {
+  failures.push(
+    `scripts/fixture-imports.mjs:1  FIXTURE_READERS still names '${file}' for ${names.join(', ')} from ` +
+      `'${FIXTURES}/${module}', and that file no longer imports ${names.length === 1 ? 'it' : 'them'}. Delete the ` +
+      `entry, or the names that have gone: the list can only shrink.`,
+  )
+}
+
+const dataFiles = new Map(
+  walk(DATA).map((file) => [path.relative(ROOT, file).split(path.sep).join('/'), file]),
+)
+for (const { file, spec, names } of findFixtureReexports({
+  files: [...dataFiles.keys()],
+  read: (rel) => readFileSync(dataFiles.get(rel), 'utf8'),
+})) {
+  const full = dataFiles.get(file)
+  fail(
+    full,
+    lineOf(readFileSync(full, 'utf8'), spec),
+    `re-exports ${names.join(', ')} from '${spec}'. data/ exports the demo fixtures it declares and ` +
+      `nothing else: a re-export here is how both apps came to import the model, the date maths and ` +
+      `the stage vocabulary through the demo dataset. Import it where it is declared.`,
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
 /*
  * No value-import cycles inside the package. The layer rule above makes a cycle
  * ACROSS layers impossible; this is the one inside a layer, which it cannot
@@ -985,4 +1061,11 @@ if (failures.length > 0) {
   process.exit(1)
 }
 
-console.log('check-layers: kg, data, the platform adapters and the apps import in one direction')
+console.log(
+  `check-layers: kg, data, the platform adapters and the apps import in one direction ` +
+    `(fixtures: ${String(fixtureUse.checked)} app files read, named readers: ${
+      fixtureUse.allowed.length > 0
+        ? fixtureUse.allowed.map(({ file, module }) => `${file} <- data/${module}`).join(', ')
+        : 'none'
+    })`,
+)

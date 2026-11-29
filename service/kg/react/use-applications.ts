@@ -206,9 +206,9 @@ class Derived {
    * IDENTIFIERS and a class name is a string literal, and `check-layers.mjs`
    * reads import direction, which was downward and legal. Built from
    * `STAGE_VALUES` and `STAGE_LABEL` instead, both of which are the model's own.
-   * A web caller that wants the colour reads `STAGE_DOT` out of `@/data/seed` —
-   * web's own façade onto `@jojo/service/data/seed` — which is where a Tailwind
-   * token belongs; `PipelineBreakdown` is the one that does.
+   * A web caller that wants the colour reads `STAGE_DOT` out of web's own
+   * `src/lib/stage-visuals.ts`, which is where a Tailwind token belongs; the
+   * stage menu and the stage chip are the ones that do.
    *
    * The import that carried it is gone as well: `check-layers.mjs`'s
    * DATA_READERS names the only production module under `kg` allowed to read the

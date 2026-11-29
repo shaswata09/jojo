@@ -10,6 +10,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import {
+  connectionAt,
+  connectionStep,
+  modelToKeep,
+  serverToRemember,
+  settingsForServer,
+} from '@jojo/service/core/model-connection'
+import type { ModelSettings } from '@jojo/service/core/provider'
 import { isDirectional, mirrorFor } from '@/lib/directional'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -134,29 +142,66 @@ describe('directional icons in Arabic and Urdu (mobile-6)', () => {
 })
 
 describe('Saved servers on the phone (health-2, health-3)', () => {
-  const settings = read('screens/SettingsScreen.tsx')
+  // The connection form's handlers moved with their state out of
+  // `screens/SettingsScreen.tsx` into the model panel (review mob-5), and from
+  // there into `@jojo/service/core/model-connection`, the one copy the web
+  // panel shares. So the decisions are RUN here, and what is read off the
+  // panel is only that it is wired to them.
+  const settings = read('components/settings/ModelPanel.tsx')
+  const GROQ: ModelSettings = {
+    provider: 'groq',
+    endpoint: 'https://api.groq.com/openai/v1',
+    model: '',
+    apiKey: 'gsk_1',
+  }
 
   it('saves a connected server with its provider and key, as the web does', () => {
+    expect(serverToRemember(GROQ, GROQ.endpoint, 'llama-3.3-70b-versatile', undefined)).toEqual({
+      name: 'llama-3.3-70b-versatile',
+      endpoint: GROQ.endpoint,
+      model: 'llama-3.3-70b-versatile',
+      provider: 'groq',
+      apiKey: 'gsk_1',
+    })
     expect(settings).toMatch(
-      /remember\(\{\s*name: label,\s*endpoint,\s*model: found,\s*provider: settings\.provider,\s*\.\.\.\(settings\.apiKey \? \{ apiKey: settings\.apiKey \} : \{\}\),?\s*\}\)/,
+      /useModelConnection\(\{\s*settings,\s*servers,\s*save,\s*remember,\s*rename,\s*listModels,/,
     )
     expect(read('lib/model-settings.tsx')).toMatch(/provider\?: string[;\s]+apiKey\?: string/)
   })
 
   it('loads a saved row back with its own provider and key', () => {
+    const row = {
+      id: 'server:http://192.168.1.20:11434#qwen3',
+      name: 'Desk',
+      endpoint: 'http://192.168.1.20:11434',
+      model: 'qwen3',
+      provider: 'ollama',
+      apiKey: 'k-2',
+    }
+    expect(settingsForServer(GROQ, row)).toEqual({
+      provider: 'ollama',
+      endpoint: 'http://192.168.1.20:11434',
+      model: 'qwen3',
+      apiKey: 'k-2',
+    })
+    // A row saved before either was kept leaves what is already chosen alone.
+    const { provider: _p, apiKey: _k, ...bare } = row
+    expect(settingsForServer(GROQ, bare)).toMatchObject({ provider: 'groq', apiKey: 'gsk_1' })
     expect(settings).toMatch(
-      /provider: providerMeta\(server\.provider \?\? settings\.provider\)\.id/,
+      /onLoad=\{\(server\) => \{\s*setPicking\(false\)\s*onLoad\(server\)\s*\}\}/,
     )
-    expect(settings).toMatch(/apiKey: server\.apiKey \?\? settings\.apiKey/)
   })
 
   it('keeps the model the person chose when the server lists it, and on a failed test (Q172)', () => {
-    expect(settings).toMatch(
-      /const found = current && result\.models\.includes\(current\) \? current : \(result\.models\[0\] \?\? ''\)/,
-    )
-    const failure = /if \(!result\.ok\) \{([\s\S]*?)return\s*\}/.exec(settings)?.[1] ?? ''
-    expect(failure).toContain('setFailure(result.reason)')
-    expect(failure).not.toMatch(/setModel\(/)
+    expect(modelToKeep('org/typed', ['01-ai/yi-large', 'org/typed'])).toBe('org/typed')
+    expect(modelToKeep('org/gone', ['01-ai/yi-large'])).toBe('01-ai/yi-large')
+    const typed = connectionStep(connectionAt(GROQ), { type: 'model-typed', model: 'org/typed' })
+    const failure = { ok: false, kind: 'unreachable', reason: 'Nothing answered.' } as const
+    const failed = connectionStep(typed, { type: 'test-failed', failure, edits: typed.edits })
+    expect(failed.failure).toBe(failure)
+    expect(failed.model).toBe('org/typed')
+    // The row under the button prints the server's own reason.
+    expect(settings).toMatch(/failure=\{failure\?\.reason \?\? null\}/)
   })
 })
 

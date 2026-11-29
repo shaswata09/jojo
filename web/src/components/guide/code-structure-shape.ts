@@ -65,29 +65,33 @@ export const SHAPE: DirRow[] = [
     // both apps.
     // Q346 (2026-11-21, legal fixes): counts re-measured after the privacy,
     // robots.txt, notices and demo-data changes.
-    files: 207,
-    tests: 87,
-    // No new file: `postingIdentity` moved into `core/capture.ts` from
+    files: 224,
+    tests: 95,
+    // `postingIdentity` had moved into `core/capture.ts` from
     // `core/duplicates.ts`, where it had been one of three answers to "is this
     // the same posting" — the other two are now callers, and the tests for the
-    // rule came with it.
+    // rule came with it. It lives in `core/posting-url.ts` since Q351
+    // (2026-11-29), when the posting-address rules were split out of capture.
+    // Q350–Q351 (2026-11-29, structure review): counts re-measured after the
+    // shared modules the review moved into core (url, template, posting-url,
+    // pipeline-schedule, application-sort, bytes, job-reasons, trash-retention).
     // Re-measured 2026-10-22 with `backup-stream.ts`, and 2026-11-16 without
     // the pulse code.
-    lines: 51899,
+    lines: 55759,
     what: 'model, ids, schema, algebra, dates',
   },
-  { dir: 'service/kg/repo', files: 17, tests: 8, lines: 8461, what: 'transactions, journal, boot' },
+  { dir: 'service/kg/repo', files: 17, tests: 8, lines: 8722, what: 'transactions, journal, boot' },
   {
     dir: 'service/kg/tools',
     // `fit.ts` and `fit.test.ts`: keeping what a model read off a posting, and
     // clearing it — the two halves of a reading that survives a reload.
     // `tailor.ts` and its test: the one write behind the tailoring card.
-    files: 43,
-    tests: 15,
+    files: 44,
+    tests: 16,
     // Re-measured when the two proposal verbs got an `available` gate, so a
     // suggestion already answered stops being offered as one — and again when
     // `vault.ts` grew the two verbs that name one person on one job.
-    lines: 14271,
+    lines: 15559,
     what: '95 named operations, 85 of them writes',
   },
   {
@@ -123,14 +127,14 @@ export const SHAPE: DirRow[] = [
     // keywords to the model and match the reply back onto the ones that exist.
     // Re-measured 2026-10-22, when `memory.list` became a query tool:
     // `record-query.ts` and its test, and the window-sized result cap.
-    lines: 48271,
+    lines: 50154,
     what: 'the loop, the catalog, 10 reads, the pipelines, the weak-model guards',
   },
   {
     dir: 'service/kg/storage',
     files: 13,
     tests: 4,
-    lines: 3118,
+    lines: 3210,
     what: 'the port, and no platform',
   },
   {
@@ -148,12 +152,12 @@ export const SHAPE: DirRow[] = [
     // `jobs.ts`, its test, `jobs-context.ts` and `jobs-provider.tsx`: the
     // registry above the router that makes a job outlive the screen that
     // asked for it — `agent-runs.ts`'s argument, generalised.
-    files: 66,
-    tests: 23,
+    files: 75,
+    tests: 29,
     // Re-measured 2026-09-05: `historyFor` replays the covered user turns
     // ahead of the tail so a compaction never loses what the person said,
     // and `agent-runs` forwards the stored summary and the thread id.
-    lines: 14559,
+    lines: 17074,
     what: 'providers and hooks',
   },
   { dir: 'service/kg/log.ts', files: 1, tests: 0, lines: 48, what: 'the console is the telemetry' },
@@ -161,7 +165,7 @@ export const SHAPE: DirRow[] = [
     dir: 'web/src/kg/storage',
     files: 12,
     tests: 4,
-    lines: 3207,
+    lines: 3208,
     what: 'the IndexedDB adapter and the documents store',
   },
   {
@@ -203,15 +207,15 @@ export const SHAPE: DirRow[] = [
     // robots.txt, notices and demo-data changes. `brand/MascotLight.tsx` and its
     // test in place of `ui/spotlight.tsx`: the light behind the mascot, redrawn
     // as jojo's own.
-    files: 529,
-    tests: 153,
-    lines: 80216,
+    files: 524,
+    tests: 151,
+    lines: 81578,
     what: 'every surface you can see',
   },
   // Shorter since the Assistant's transcript, composer and wiring moved into
   // shared pieces the chat dock draws too. Longer again (2026-11-16) with the
   // pages' text moved into translation catalogs behind `useTranslation`.
-  { dir: 'web/src/routes', files: 26, tests: 11, lines: 4230, what: 'fifteen pages' },
+  { dir: 'web/src/routes', files: 26, tests: 11, lines: 4350, what: 'fifteen pages' },
   {
     dir: 'web/src/lib',
     // Re-measured 2026-09-11: `capture-page.test.ts`, the extension opening a
@@ -257,30 +261,24 @@ export const SHAPE: DirRow[] = [
     // search palette can reach — its completeness guard, and the arrival test.
     // Q346 (2026-11-21, legal fixes): counts re-measured after the privacy,
     // robots.txt, notices and demo-data changes.
-    files: 234,
-    tests: 113,
-    lines: 41691,
+    files: 241,
+    tests: 116,
+    lines: 42736,
     what: 'web-only adapters and URL state',
   },
   {
     dir: 'service/data',
+    // Q352 (2026-11-29, structure review): fixtures only now. The model types,
+    // date functions and vocabulary both apps used to import through here come
+    // from core, and the row for the web's façade folder that sat below this
+    // one is gone with the folder; the web-only stage colours are in
+    // `web/src/lib/stage-visuals.ts`.
     // Q346 (2026-11-21, legal fixes): counts re-measured after the privacy,
     // robots.txt, notices and demo-data changes.
-    files: 10,
+    files: 9,
     tests: 3,
-    lines: 1724,
+    lines: 1591,
     what: 'demo fixtures, below the model',
-  },
-  {
-    dir: 'web/src/data',
-    files: 8,
-    tests: 0,
-    lines: 163,
-    // Not purely façades any more, and the row above shrank by the same
-    // change: `STAGE_DOT` and the `dot` field on `STAGES` moved here out of
-    // `@jojo/service/data`, because their values are Tailwind class names and
-    // that package is compiled into React Native unchanged.
-    what: 'façades over the row above, plus the web-only stage colours',
   },
 ]
 
@@ -291,4 +289,4 @@ export const SHAPE: DirRow[] = [
  * heading below splits the suite across three workspaces, and exactly one of
  * the three can be counted from inside it.
  */
-export const WEB_TEST_FILES = 290
+export const WEB_TEST_FILES = 291

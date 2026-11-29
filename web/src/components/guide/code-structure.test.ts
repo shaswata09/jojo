@@ -107,7 +107,6 @@ describe('the directory table', () => {
         'service/kg/storage',
         'service/kg/tools',
         'web/src/components',
-        'web/src/data',
         'web/src/kg/storage',
         'web/src/lib',
         'web/src/routes',

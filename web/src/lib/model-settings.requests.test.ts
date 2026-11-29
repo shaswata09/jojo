@@ -10,7 +10,9 @@ import source from './model-settings.tsx?raw'
 describe('a retired provider left in storage (Q345)', () => {
   it('clears a stored NVIDIA setting and its saved rows on load', () => {
     expect(source).toMatch(/const kept = withoutRetired\(stored, DEFAULTS\)/)
-    expect(source).toMatch(/if \(kept !== stored\) writeStored\(STORAGE_KEY, JSON\.stringify\(DEFAULTS\)\)/)
+    expect(source).toMatch(
+      /if \(kept !== stored\) writeStored\(STORAGE_KEY, JSON\.stringify\(DEFAULTS\)\)/,
+    )
     expect(source).toMatch(/!isRetiredServer\(v as ModelServer\)/)
   })
 })

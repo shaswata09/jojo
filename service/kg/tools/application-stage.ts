@@ -13,8 +13,8 @@ import { ACTION_PHRASES } from '../core/domain-text'
 import { enteredStage } from '../core/stage-dates'
 import { OUTCOME_VALUES, STAGE_VALUES, TIMELINE_KIND_VALUES, URGENCY_VALUES } from '../core/model'
 import { s } from '../core/schema'
-import { appId, cleared, offerShape, offerWrite, settleDeadline } from './application-fields'
-import { STAGE_LABEL, dayOf, displayOf, touch } from './support'
+import { appId, offerShape, offerWrite, settleDeadline } from './application-fields'
+import { STAGE_LABEL, cleared, dayOf, displayOf, touch } from './support'
 import { defineTool } from './tool'
 
 export const applicationStageSet = defineTool({

@@ -3,13 +3,11 @@ import { ArrowLeft, ChevronRight, Crosshair, Expand, Shrink } from 'lucide-react
 import { useTranslation } from 'react-i18next'
 import { Segment } from '@/components/common/Segment'
 import { Button } from '@/components/ui/button'
+import { SELECT_CLASS } from '@/components/ui/select-class'
 import { GROUP_DIMENSIONS } from '@/lib/graph/view'
 import type { GroupDimension } from '@/lib/graph/view'
 
 export type GraphMode = 'overview' | 'focus' | 'free'
-
-const SELECT_CLASS =
-  'h-8 cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 /**
  * The strip above the canvas: which picture (Overview, Focus, Free layout),

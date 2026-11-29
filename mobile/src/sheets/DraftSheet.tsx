@@ -6,74 +6,23 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { MenuSheet } from '@/components/ui/Menu'
 import { Sheet } from '@/components/ui/Sheet'
 import { Txt } from '@/components/ui/Text'
-import { displayName } from '@jojo/service/data/seed'
-import type { Application } from '@jojo/service/data/seed'
-import { shortDate } from '@jojo/service/data/timeline'
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import { applyFills, blanksIn, fillsFor } from '@jojo/service/core/template'
+import { displayName } from '@jojo/service/core/model'
 import { TODAY } from '@/lib/today'
-import type { Snippet } from '@jojo/service/data/vault'
+import type { Snippet } from '@jojo/service/core/model'
 import { useApplications, useTimeline, useVault } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
 import { useCopy } from '@/lib/use-copy'
-import { hostOrNothing } from '@/lib/urls'
 import { useColors } from '@/theme/theme-context'
 import { fonts, radius, space, type } from '@/theme/tokens'
 
-/**
- * A blank in a snippet: `[NAME]`, `[YOUR NAME]`, `[LOCAL CONTEXT]`.
- *
- * Upper case with an optional space is the convention every seeded snippet
- * already follows, and it is narrow enough that a bracketed aside someone types
- * into their own draft — "[see attached]" — is not mistaken for one.
+/*
+ * The template engine — what counts as a blank, and what the records are
+ * allowed to fill it with — is `kg/core/template.ts`, the same one the web's
+ * draft dialog runs. This file carried its own copy of those four declarations
+ * and the copy had drifted: it filled `[PORTAL]` from `new URL().host`, so an
+ * application drafted `www.jobs.rice.edu` here and `jobs.rice.edu` on the web.
  */
-const BLANK = /\[[A-Z][A-Z0-9 '/-]*\]/g
-
-/**
- * What the records actually know, keyed by the token that asks for it.
- *
- * Everything absent from this map stays on the page as a visible blank. That is
- * the whole design: `[NAME]` is never filled, because the store holds no
- * recruiter's name and a *plausible* one — inferred from a note, or borrowed
- * from a nearby contact link — is exactly the kind of thing that gets sent by
- * accident and addresses a search chair as the wrong person. A blank is
- * impossible to send without noticing. A confident guess is not.
- */
-function fillsFor(app?: Application, item?: TimelineItem): Record<string, string> {
-  const fills: Record<string, string> = {}
-  if (app) {
-    fills.ROLE = app.role
-    fills.POSITION = app.role
-    fills.ORG = app.org
-    fills.EMPLOYER = app.org
-    fills.COMPANY = app.org
-    fills.INSTITUTION = app.org
-
-    const sent = app.submittedOn ?? app.appliedOn
-    if (sent) fills.DATE = shortDate(sent)
-
-    const portal = hostOrNothing(app.url)
-    if (portal) fills.PORTAL = portal
-  }
-
-  // One token, two questions. In a chase — "I submitted it on [DATE]" — it is
-  // the day the application went in. In a thank-you it is the day you met, and
-  // for that the item is the record that knows. Getting this backwards produces
-  // a wrong date rather than a missing one, which is the worse failure.
-  if (item && (item.kind === 'interview' || item.kind === 'visit' || item.kind === 'call')) {
-    fills.DATE = shortDate(item.date)
-  }
-
-  return fills
-}
-
-const applyFills = (body: string, fills: Record<string, string>) =>
-  body.replace(BLANK, (token) => fills[token.slice(1, -1)] ?? token)
-
-/** Every blank still in the text, in the order they first appear. */
-function blanksIn(text: string) {
-  const found = text.match(BLANK) ?? []
-  return { count: found.length, names: [...new Set(found)] }
-}
 
 export type DraftSheetProps = {
   open: boolean

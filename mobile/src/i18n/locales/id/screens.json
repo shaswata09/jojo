@@ -868,6 +868,7 @@
       "apiKeyHint": "Hanya disimpan di perangkat ini. Tidak pernah dimasukkan ke cadangan dan tidak pernah dikirim ke mana pun selain ke penyedia.",
       "modelPlaceholder": "Ditemukan saat Anda menguji koneksi",
       "modelHint": "Yang dilaporkan server. Ubah jika Anda menyajikan lebih dari satu.",
+      "modelHintUntested": "Uji koneksi untuk mengisinya dari server, atau ketik ID-nya sendiri.",
       "savedAs": "Disimpan sebagai",
       "savedAsHint": "Nama server ini di daftar. Bawaannya nama model.",
       "context": "Jendela konteks",

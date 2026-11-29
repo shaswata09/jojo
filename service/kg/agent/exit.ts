@@ -291,7 +291,9 @@ export function settleAnswer(state: TurnState, turn: OkTurn, round: number): Age
   settleContinuation(state)
 
   const refused =
-    refuseCallAsText(state, answer) ?? refuseEmpty(state, turn, answer) ?? stopIfSpinning(state, answer)
+    refuseCallAsText(state, answer) ??
+    refuseEmpty(state, turn, answer) ??
+    stopIfSpinning(state, answer)
   if (refused !== null) return refused
   if (sentBack(state, answer, round)) return null
 
@@ -303,8 +305,8 @@ export function settleAnswer(state: TurnState, turn: OkTurn, round: number): Age
 /** The round budget spent without an answer. */
 export function capped(state: TurnState): AgentRun {
   const { onEvent } = state.options
-// The cap. Said out loud, because a run that ends without explaining itself is
-// indistinguishable from a crash.
+  // The cap. Said out loud, because a run that ends without explaining itself is
+  // indistinguishable from a crash.
   const reason = `Stopped after ${String(state.maxSteps)} rounds without finishing. Nothing further was run — what did happen is listed above.`
   onEvent({ type: 'error', reason })
   return finish(state, 'cap')

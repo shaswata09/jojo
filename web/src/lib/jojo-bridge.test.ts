@@ -55,7 +55,11 @@ const http = (await import('node:http')) as NodeHttp
 const TOKEN = 'k'.repeat(43)
 const AUTH = { authorization: `Bearer ${TOKEN}` }
 
-type Reply = { status: number; headers: Record<string, string | string[] | undefined>; text: string }
+type Reply = {
+  status: number
+  headers: Record<string, string | string[] | undefined>
+  text: string
+}
 type Started = { port: number; bridge: ReturnType<typeof createBridge>; stop: () => Promise<void> }
 
 const running: Started[] = []
@@ -129,7 +133,11 @@ function raw(
             all.set(c, at)
             at += c.length
           }
-          resolve({ status: res.statusCode ?? 0, headers: res.headers, text: new TextDecoder().decode(all) })
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            text: new TextDecoder().decode(all),
+          })
         })
       },
     )
@@ -139,7 +147,12 @@ function raw(
 }
 
 const rpc = (id: number | undefined, method: string, params?: unknown) =>
-  JSON.stringify({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), method, ...(params === undefined ? {} : { params }) })
+  JSON.stringify({
+    jsonrpc: '2.0',
+    ...(id === undefined ? {} : { id }),
+    method,
+    ...(params === undefined ? {} : { params }),
+  })
 
 const ask = (port: number, body: string) =>
   raw(port, 'POST', '/mcp', { ...AUTH, 'content-type': 'application/json' }, body)
@@ -148,12 +161,21 @@ const poll = async (port: number, headers: Record<string, string> = {}) => {
   const reply = await raw(port, 'GET', '/tab/next', { ...AUTH, ...headers })
   return {
     ...reply,
-    handed: reply.status === 200 ? (JSON.parse(reply.text) as { seq: number; message: { id: number; method: string } }) : null,
+    handed:
+      reply.status === 200
+        ? (JSON.parse(reply.text) as { seq: number; message: { id: number; method: string } })
+        : null,
   }
 }
 
 const answer = (port: number, seq: number, response: unknown) =>
-  raw(port, 'POST', '/tab/reply', { ...AUTH, 'content-type': 'application/json' }, JSON.stringify({ seq, response }))
+  raw(
+    port,
+    'POST',
+    '/tab/reply',
+    { ...AUTH, 'content-type': 'application/json' },
+    JSON.stringify({ seq, response }),
+  )
 
 /* ---------------------------------------------------------------------------- */
 
@@ -194,7 +216,13 @@ describe('the checks, on their own', () => {
 describe('who may call the client side', () => {
   it('refuses a request naming another host, before looking at the token', async () => {
     const { port } = await start()
-    const r = await raw(port, 'POST', '/mcp', { ...AUTH, host: `evil.example:${String(port)}` }, rpc(1, 'ping'))
+    const r = await raw(
+      port,
+      'POST',
+      '/mcp',
+      { ...AUTH, host: `evil.example:${String(port)}` },
+      rpc(1, 'ping'),
+    )
     expect(r.status).toBe(421)
   })
 
@@ -205,9 +233,17 @@ describe('who may call the client side', () => {
      * sequence it would try, preflight then POST, fails at the first step.
      */
     const { port } = await start()
-    const r = await raw(port, 'POST', '/mcp', { ...AUTH, origin: 'https://evil.example' }, rpc(1, 'ping'))
+    const r = await raw(
+      port,
+      'POST',
+      '/mcp',
+      { ...AUTH, origin: 'https://evil.example' },
+      rpc(1, 'ping'),
+    )
     expect(r.status).toBe(403)
-    expect((await raw(port, 'OPTIONS', '/mcp', { origin: 'https://evil.example' })).status).toBe(403)
+    expect((await raw(port, 'OPTIONS', '/mcp', { origin: 'https://evil.example' })).status).toBe(
+      403,
+    )
   })
 
   it('refuses a wrong token', async () => {
@@ -268,7 +304,10 @@ describe('a request, handed to the tab and answered', () => {
     const r = await ask(port, rpc(3, 'tools/list'))
     // A JSON-RPC error inside a 200, which is what a client shows the person.
     expect(r.status).toBe(200)
-    expect(JSON.parse(r.text)).toMatchObject({ id: 3, error: { message: expect.stringContaining('not connected') } })
+    expect(JSON.parse(r.text)).toMatchObject({
+      id: 3,
+      error: { message: expect.stringContaining('not connected') },
+    })
   })
 
   it('says so when the tab took the request and never answered', async () => {
@@ -277,7 +316,10 @@ describe('a request, handed to the tab and answered', () => {
     const asked = ask(port, rpc(4, 'tools/list'))
     await polled
     const r = await asked
-    expect(JSON.parse(r.text)).toMatchObject({ id: 4, error: { message: expect.stringContaining('did not answer') } })
+    expect(JSON.parse(r.text)).toMatchObject({
+      id: 4,
+      error: { message: expect.stringContaining('did not answer') },
+    })
   })
 
   it('drops a reply for a request that has already been answered', async () => {
@@ -286,7 +328,9 @@ describe('a request, handed to the tab and answered', () => {
     const asked = ask(port, rpc(5, 'ping'))
     const { handed } = await polled
     await asked // timed out
-    expect((await answer(port, handed?.seq ?? -1, { jsonrpc: '2.0', id: 5, result: {} })).status).toBe(204)
+    expect(
+      (await answer(port, handed?.seq ?? -1, { jsonrpc: '2.0', id: 5, result: {} })).status,
+    ).toBe(204)
   })
 
   it('lets the last tab to attach win', async () => {
@@ -324,7 +368,9 @@ describe('the tab side, from the development server', () => {
 
   it('refuses a preflight from anywhere else', async () => {
     const { port } = await start()
-    expect((await raw(port, 'OPTIONS', '/tab/next', { origin: 'https://evil.example' })).status).toBe(403)
+    expect(
+      (await raw(port, 'OPTIONS', '/tab/next', { origin: 'https://evil.example' })).status,
+    ).toBe(403)
   })
 
   it('hands work to a development-server tab with the header its browser needs to read it', async () => {
@@ -389,7 +435,13 @@ describe('an oversized body', () => {
   it('on the tab side too', async () => {
     const { port } = await start()
     const big = '"' + 'x'.repeat(MAX_BODY_BYTES + 10) + '"'
-    const r = await raw(port, 'POST', '/tab/reply', { ...AUTH, 'content-type': 'application/json' }, big)
+    const r = await raw(
+      port,
+      'POST',
+      '/tab/reply',
+      { ...AUTH, 'content-type': 'application/json' },
+      big,
+    )
     expect(r.status).toBe(413)
   })
 })

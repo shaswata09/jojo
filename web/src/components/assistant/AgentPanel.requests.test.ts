@@ -30,14 +30,18 @@ describe('Q195 — openers only in an empty thread', () => {
 
   it('does the same in a chat dock window', () => {
     // The prompt chips sit in the empty-thread branch, and the transcript in the other.
-    const empty = /\) : entries\.length === 0 \? \(([\s\S]*?)\) : \(\s*<DockTranscript\b/.exec(chatWindowSource)?.[1] ?? ''
+    const empty =
+      /\) : entries\.length === 0 \? \(([\s\S]*?)\) : \(\s*<DockTranscript\b/.exec(
+        chatWindowSource,
+      )?.[1] ?? ''
     expect(empty).toContain('(subject ? ABOUT_PROMPTS : GENERAL_PROMPTS).map(')
     expect(chatWindowSource.match(/ABOUT_PROMPTS : GENERAL_PROMPTS/g)).toHaveLength(1)
   })
 })
 
 /** The row that holds the thread list and the chat panel. */
-const row = /<div\s+ref=\{isDesktop \? fill\.ref : undefined\}[\s\S]*?>/.exec(agentPanelSource)?.[0] ?? ''
+const row =
+  /<div\s+ref=\{isDesktop \? fill\.ref : undefined\}[\s\S]*?>/.exec(agentPanelSource)?.[0] ?? ''
 
 describe('Q303 and Q163 — one row, measured to the viewport', () => {
   it('caps the row, not one panel, on a desktop', () => {

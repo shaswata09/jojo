@@ -31,7 +31,9 @@ describe('telling a posting from a list of them', () => {
       true,
     )
     expect(
-      isJobPostingUrl('https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4378357766'),
+      isJobPostingUrl(
+        'https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4378357766',
+      ),
     ).toBe(true)
     expect(isJobPostingUrl('https://job-boards.greenhouse.io/anthropic/jobs/5390799008')).toBe(true)
     expect(
@@ -57,12 +59,12 @@ describe('telling a posting from a list of them', () => {
     expect(isJobPostingUrl('https://jobs.lever.co/matchgroup')).toBe(false)
     expect(isJobPostingUrl('https://jobs.ashbyhq.com/openai')).toBe(false)
     expect(isJobPostingUrl('https://job-boards.greenhouse.io/anthropic')).toBe(false)
-    expect(isJobPostingUrl('https://www.linkedin.com/jobs/search/?keywords=ml&location=Texas')).toBe(
-      false,
-    )
-    expect(isJobPostingUrl('https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite')).toBe(
-      false,
-    )
+    expect(
+      isJobPostingUrl('https://www.linkedin.com/jobs/search/?keywords=ml&location=Texas'),
+    ).toBe(false)
+    expect(
+      isJobPostingUrl('https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite'),
+    ).toBe(false)
   })
 
   /*
@@ -73,7 +75,9 @@ describe('telling a posting from a list of them', () => {
    */
   it('accepts a deep link into a posting, which dedupe then folds', () => {
     expect(
-      isJobPostingUrl('https://jobs.lever.co/matchgroup/1deea0b0-9f37-4f2a-b8c1-0d4e5f6a7b8c/apply'),
+      isJobPostingUrl(
+        'https://jobs.lever.co/matchgroup/1deea0b0-9f37-4f2a-b8c1-0d4e5f6a7b8c/apply',
+      ),
     ).toBe(true)
   })
 
@@ -171,7 +175,10 @@ describe('vetting what a scan returned', () => {
     const rows = readListings(
       [
         { url: 'https://boards.greenhouse.io/anthropic/jobs/5390799008', title: 'Engineer' },
-        { url: 'https://job-boards.greenhouse.io/anthropic/jobs/5390799008?gh_src=x', title: 'Engineer' },
+        {
+          url: 'https://job-boards.greenhouse.io/anthropic/jobs/5390799008?gh_src=x',
+          title: 'Engineer',
+        },
       ],
       from,
     )
@@ -180,7 +187,14 @@ describe('vetting what a scan returned', () => {
 
   it('carries the employer and location when the row said so', () => {
     const rows = readListings(
-      [{ url: '/anthropic/jobs/1234567', title: 'Engineer', org: ' Anthropic ', location: 'London' }],
+      [
+        {
+          url: '/anthropic/jobs/1234567',
+          title: 'Engineer',
+          org: ' Anthropic ',
+          location: 'London',
+        },
+      ],
       from,
     )
     expect(rows[0]?.org).toBe('Anthropic')
@@ -212,11 +226,41 @@ describe('vetting what a scan returned', () => {
   })
 
   it('truncates a title long enough to be an attack on the trace', () => {
-    const rows = readListings(
-      [{ url: '/anthropic/jobs/1234567', title: 'x'.repeat(500) }],
-      from,
-    )
+    const rows = readListings([{ url: '/anthropic/jobs/1234567', title: 'x'.repeat(500) }], from)
     expect(rows[0]!.title.length).toBeLessThanOrEqual(160)
+  })
+
+  /*
+   * The title and the two fields were each cut by three lines written out in
+   * `board.ts`; they go through `clamp` in `text.ts` now. This holds the cut
+   * to the expression that was there, at the limit and one either side of it,
+   * so sharing the arithmetic cannot have moved where a listing ends.
+   */
+  it('cuts a title and a field at exactly the length it always did', () => {
+    const spelledOut = (text: string, max: number) => {
+      const clean = text.trim().replace(/\s+/g, ' ')
+      return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean
+    }
+    const texts = (max: number) => [
+      ...[max - 1, max, max + 1, max * 3].map((length) => 'x'.repeat(length)),
+      `  ${'word '.repeat(max)} `,
+      ` two\n\nlines\tand a tab, then ${'y'.repeat(max)}`,
+    ]
+    for (const title of texts(160)) {
+      const [row] = readListings([{ url: '/anthropic/jobs/1234567', title }], from)
+      expect(row?.title).toBe(spelledOut(title, 160))
+    }
+    for (const field of texts(80)) {
+      const [row] = readListings(
+        [{ url: '/anthropic/jobs/1234567', title: 'E', org: field, location: field }],
+        from,
+      )
+      expect(row?.org).toBe(spelledOut(field, 80))
+      expect(row?.location).toBe(spelledOut(field, 80))
+    }
+    expect(
+      readListings([{ url: '/anthropic/jobs/1234567', title: 'x'.repeat(161) }], from)[0]?.title,
+    ).toBe(`${'x'.repeat(159)}…`)
   })
 })
 
@@ -258,7 +302,9 @@ describe('one job, however a board spells its link', () => {
       ],
       'https://academicjobsonline.org/ajo/jobs',
     )
-    expect(out).toEqual([{ url: 'https://academicjobsonline.org/ajo/jobs/32236', title: 'IOPF2026' }])
+    expect(out).toEqual([
+      { url: 'https://academicjobsonline.org/ajo/jobs/32236', title: 'IOPF2026' },
+    ])
   })
 
   it('reads a HigherEdJobs posting by its code, whatever its title parameter says', () => {
@@ -277,8 +323,12 @@ describe('one job, however a board spells its link', () => {
 describe('which hosts are the board a person named', () => {
   it('admits the www spelling and the board’s own subdomains', () => {
     expect(onOneOf('https://careercenter.cra.org/jobs/', ['https://cra.org/ads'])).toBe(true)
-    expect(onOneOf('https://www.higheredjobs.com/faculty/', ['https://higheredjobs.com/'])).toBe(true)
-    expect(onOneOf('https://higheredjobs.com/faculty/', ['https://www.higheredjobs.com/'])).toBe(true)
+    expect(onOneOf('https://www.higheredjobs.com/faculty/', ['https://higheredjobs.com/'])).toBe(
+      true,
+    )
+    expect(onOneOf('https://higheredjobs.com/faculty/', ['https://www.higheredjobs.com/'])).toBe(
+      true,
+    )
   })
 
   it('still refuses look-alikes and the rest of a parent domain', () => {
@@ -309,7 +359,10 @@ describe('finding the next pages of a board', () => {
   it('trusts a link that says Next even when it leaves the path', () => {
     // AcademicJobsOnline's, verbatim.
     expect(
-      pageLinks([{ url: '/ajo?joblst-0-0-0-0--40-40---', title: 'next...' }], 'https://academicjobsonline.org/ajo/jobs'),
+      pageLinks(
+        [{ url: '/ajo?joblst-0-0-0-0--40-40---', title: 'next...' }],
+        'https://academicjobsonline.org/ajo/jobs',
+      ),
     ).toEqual(['https://academicjobsonline.org/ajo?joblst-0-0-0-0--40-40---'])
   })
 
@@ -344,9 +397,9 @@ describe('finding the next pages of a board', () => {
 
   it('takes an icon-only next link by its accessible name', () => {
     // The harvest falls back to aria-label when a link has no text.
-    expect(pageLinks([{ url: '?page=2', title: 'Next page' }], 'https://jobs.example.edu/search')).toEqual([
-      'https://jobs.example.edu/search?page=2',
-    ])
+    expect(
+      pageLinks([{ url: '?page=2', title: 'Next page' }], 'https://jobs.example.edu/search'),
+    ).toEqual(['https://jobs.example.edu/search?page=2'])
   })
 })
 
@@ -354,7 +407,11 @@ describe('a board that moved its list', () => {
   it('opens CRA’s list, not the home page its old address now lands on', () => {
     // Measured 2026-11-20: cra.org/ads redirects to careercenter.cra.org/, five
     // featured jobs and no pager; the list and its pages are at /jobs.
-    for (const typed of ['https://cra.org/ads', 'https://www.cra.org/ads/', 'https://careercenter.cra.org/'])
+    for (const typed of [
+      'https://cra.org/ads',
+      'https://www.cra.org/ads/',
+      'https://careercenter.cra.org/',
+    ])
       expect(listingAddress(typed), typed).toBe('https://careercenter.cra.org/jobs')
   })
 
@@ -396,7 +453,12 @@ describe('reading a board page by page', () => {
 
   it('reads every page, once each', async () => {
     const { scan, opened } = board(4, 5)
-    const out = await crawlBoard({ start: 'https://a.test/search', scan, allowed: everywhere, known: nothingKnown })
+    const out = await crawlBoard({
+      start: 'https://a.test/search',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+    })
     expect(out.ok && out.pages.length).toBe(4)
     expect(out.ok && out.listings.length).toBe(20)
     expect(out.ok && out.next).toBeUndefined()
@@ -424,12 +486,18 @@ describe('reading a board page by page', () => {
   it('finds the new jobs on a page that repeats the ones before it', async () => {
     // CRA's pages are cumulative, like any list grown by Load more: page 2
     // lists page 1's jobs first, then its own. Measured 2026-11-20.
-    const job = (n: number) => ({ url: `https://board.test/jobs/${String(1000 + n)}`, title: `Job ${String(n)}` })
+    const job = (n: number) => ({
+      url: `https://board.test/jobs/${String(1000 + n)}`,
+      title: `Job ${String(n)}`,
+    })
     const scan: BoardScan = async (url) => ({
       ok: true,
       rows: url.endsWith('page=2')
         ? Array.from({ length: 60 }, (_, i) => job(i + 1))
-        : [...Array.from({ length: 30 }, (_, i) => job(i + 1)), { url: '/jobs?page=2', title: 'Load more' }],
+        : [
+            ...Array.from({ length: 30 }, (_, i) => job(i + 1)),
+            { url: '/jobs?page=2', title: 'Load more' },
+          ],
     })
     const crawl = await crawlBoard({
       start: 'https://board.test/jobs',
@@ -439,12 +507,19 @@ describe('reading a board page by page', () => {
     })
     if (!crawl.ok) throw new Error(crawl.reason)
     expect(crawl.alreadySeen).toBe(30)
-    expect(crawl.listings.map((l) => l.title)).toEqual(Array.from({ length: 30 }, (_, i) => `Job ${String(i + 31)}`))
+    expect(crawl.listings.map((l) => l.title)).toEqual(
+      Array.from({ length: 30 }, (_, i) => `Job ${String(i + 31)}`),
+    )
   })
 
   it('stops when the answer is full, and says where to carry on', async () => {
     const { scan } = board(10, 30)
-    const out = await crawlBoard({ start: 'https://a.test/search', scan, allowed: everywhere, known: nothingKnown })
+    const out = await crawlBoard({
+      start: 'https://a.test/search',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+    })
     expect(out.ok && out.listings.length).toBe(BOARD_MAX_RESULTS)
     expect(out.ok && out.pages.length).toBe(2)
     expect(out.ok && out.next).toBe('https://a.test/search?page=3')
@@ -452,7 +527,13 @@ describe('reading a board page by page', () => {
 
   it('stops at the page budget', async () => {
     const { scan } = board(50, 1)
-    const out = await crawlBoard({ start: 'https://a.test/search', scan, allowed: everywhere, known: nothingKnown, maxPages: 3 })
+    const out = await crawlBoard({
+      start: 'https://a.test/search',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+      maxPages: 3,
+    })
     expect(out.ok && out.pages.length).toBe(3)
     expect(out.ok && out.next).toBe('https://a.test/search?page=4')
   })
@@ -471,8 +552,15 @@ describe('reading a board page by page', () => {
   it('keeps the pages it read when a later one fails', async () => {
     const { scan: good } = board(3, 2)
     const scan: BoardScan = async (url) =>
-      url.includes('page=3') ? { ok: false, reason: 'That board took too long to load.' } : good(url)
-    const out = await crawlBoard({ start: 'https://a.test/search', scan, allowed: everywhere, known: nothingKnown })
+      url.includes('page=3')
+        ? { ok: false, reason: 'That board took too long to load.' }
+        : good(url)
+    const out = await crawlBoard({
+      start: 'https://a.test/search',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+    })
     expect(out.ok && out.listings.length).toBe(4)
     expect(out.ok && out.stopped).toBe('That board took too long to load.')
     expect(out.ok && out.next).toBe('https://a.test/search?page=3')
@@ -480,7 +568,12 @@ describe('reading a board page by page', () => {
 
   it('reports the board failing when the first page does', async () => {
     const scan: BoardScan = async () => ({ ok: false, reason: 'That board wants a sign-in.' })
-    const out = await crawlBoard({ start: 'https://a.test/search', scan, allowed: everywhere, known: nothingKnown })
+    const out = await crawlBoard({
+      start: 'https://a.test/search',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+    })
     expect(out).toEqual({ ok: false, reason: 'That board wants a sign-in.' })
   })
 
@@ -490,8 +583,15 @@ describe('reading a board page by page', () => {
       landed: 'https://careercenter.cra.org/jobs/',
       rows: [{ url: '21587304/assistant-professor', title: 'Assistant Professor' }],
     })
-    const out = await crawlBoard({ start: 'https://cra.org/ads/', scan, allowed: everywhere, known: nothingKnown })
-    expect(out.ok && out.listings[0]?.url).toBe('https://careercenter.cra.org/jobs/21587304/assistant-professor')
+    const out = await crawlBoard({
+      start: 'https://cra.org/ads/',
+      scan,
+      allowed: everywhere,
+      known: nothingKnown,
+    })
+    expect(out.ok && out.listings[0]?.url).toBe(
+      'https://careercenter.cra.org/jobs/21587304/assistant-professor',
+    )
   })
 })
 
@@ -502,8 +602,15 @@ describe('reading a board page by page', () => {
  */
 describe('sites whose terms forbid automated reading', () => {
   it('names the four, on any subdomain or country domain', () => {
-    expect([...NO_AUTOMATED_ACCESS].sort()).toEqual(['glassdoor.com', 'indeed.com', 'linkedin.com', 'ziprecruiter.com'])
-    expect(noAutomatedAccess('https://www.linkedin.com/jobs/search/?keywords=ml')).toBe('linkedin.com')
+    expect([...NO_AUTOMATED_ACCESS].sort()).toEqual([
+      'glassdoor.com',
+      'indeed.com',
+      'linkedin.com',
+      'ziprecruiter.com',
+    ])
+    expect(noAutomatedAccess('https://www.linkedin.com/jobs/search/?keywords=ml')).toBe(
+      'linkedin.com',
+    )
     expect(noAutomatedAccess('https://uk.linkedin.com/jobs/view/123')).toBe('linkedin.com')
     expect(noAutomatedAccess('https://ca.indeed.com/jobs?q=ml')).toBe('indeed.com')
     expect(noAutomatedAccess('https://www.indeed.co.uk/viewjob?jk=abc')).toBe('indeed.com')
@@ -527,14 +634,15 @@ describe('sites whose terms forbid automated reading', () => {
   })
 
   it('says why, naming the site', () => {
-    expect(noAutomatedAccessReason('linkedin.com')).toContain('linkedin.com does not allow automated reading')
+    expect(noAutomatedAccessReason('linkedin.com')).toContain(
+      'linkedin.com does not allow automated reading',
+    )
   })
 
   it('picks them out of a pipeline’s sources, once each', () => {
-    expect(refusedSources('cra.org/ads, linkedin.com/jobs, www.linkedin.com/jobs/search, indeed.com')).toEqual([
-      'linkedin.com',
-      'indeed.com',
-    ])
+    expect(
+      refusedSources('cra.org/ads, linkedin.com/jobs, www.linkedin.com/jobs/search, indeed.com'),
+    ).toEqual(['linkedin.com', 'indeed.com'])
     expect(refusedSources('cra.org/ads, higheredjobs.com/faculty')).toEqual([])
     expect(refusedSources('—')).toEqual([])
   })

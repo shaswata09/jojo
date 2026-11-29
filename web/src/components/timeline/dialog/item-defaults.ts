@@ -1,5 +1,4 @@
-import type { Stage } from '@/data/seed'
-import type { TimelineKind } from '@/data/timeline'
+import type { Stage, TimelineKind } from '@jojo/service/core/model'
 
 /**
  * What a reminder about an application at this stage almost always is.

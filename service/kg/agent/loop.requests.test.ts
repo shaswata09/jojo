@@ -78,7 +78,9 @@ function streaming(): LlmTurnFn {
       const turn: Turn = {
         ok: true,
         text: null,
-        toolCalls: [{ id: 'c1', name: 'application_create', args: NEW_APP, raw: JSON.stringify(NEW_APP) }],
+        toolCalls: [
+          { id: 'c1', name: 'application_create', args: NEW_APP, raw: JSON.stringify(NEW_APP) },
+        ],
         finishReason: 'tool_calls',
       }
       return turn
@@ -96,7 +98,8 @@ const trace = (events: readonly AgentEvent[]) =>
     .filter((e) => ['thinking', 'step', 'delta', 'answer'].includes(e.type))
     .map((e) => {
       if (e.type === 'step') return `step:${e.step.name}:${e.step.status}`
-      if (e.type === 'thinking' || e.type === 'delta' || e.type === 'answer') return `${e.type}:${e.text}`
+      if (e.type === 'thinking' || e.type === 'delta' || e.type === 'answer')
+        return `${e.type}:${e.text}`
       return e.type
     })
 
@@ -142,7 +145,9 @@ describe('an application note, from chat', () => {
         ? {
             ok: true,
             text: null,
-            toolCalls: [{ id: 'n1', name: 'application_note_set', args, raw: JSON.stringify(args) }],
+            toolCalls: [
+              { id: 'n1', name: 'application_note_set', args, raw: JSON.stringify(args) },
+            ],
             finishReason: 'tool_calls',
           }
         : { ok: true, text: 'Done.', toolCalls: [], finishReason: 'stop' }

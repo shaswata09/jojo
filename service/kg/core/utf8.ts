@@ -1,11 +1,12 @@
 /**
- * UTF-8 bytes to a string, without `TextDecoder`. L1 core.
+ * UTF-8 bytes to a string, without `TextDecoder` — and UTF-8 lengths, without
+ * `TextEncoder`. L1 core.
  *
  * ## Why this exists rather than a global
  *
  * `TextDecoder` is a browser global. `check-platform.mjs` is right to be
- * suspicious of those in core — `core/capture.ts` already measures UTF-8
- * lengths by hand for exactly this reason — and the suspicion
+ * suspicious of those in core — the lengths at the foot of this file are
+ * measured by hand for exactly this reason — and the suspicion
  * turned out to be load-bearing rather than pedantic: React Native's Hermes
  * does not ship one, and `mobile/src/lib/polyfills.ts` does not install one
  * either. Expo used to, silently, and that went away with the ejection.
@@ -150,4 +151,37 @@ export function decodeUtf8(bytes: Uint8Array): string {
 
   flush()
   return out.join('')
+}
+
+/* --------------------------------- lengths -------------------------------- */
+
+/**
+ * How many bytes one code point takes in UTF-8.
+ *
+ * `TextEncoder` is a global, and `check-platform.mjs` is right to be suspicious
+ * of those in this layer even where all three platforms happen to have one — the
+ * point of the ban is that the layer states its own dependencies, and Hermes
+ * does not ship one anyway. Counting code points is exact for the question
+ * being asked and needs nothing.
+ *
+ * Here once because it was written four times: `capture.ts` and `blob-path.ts`
+ * each had the whole-string loop, `blob-path.ts` had the ladder again inside
+ * its cut, and `ics.ts` had it per code point for folding lines at 75 octets.
+ * The blob-path copy's own comment said "same reason as `core/utf8.ts` and
+ * `core/capture.ts`", which is a description of a function that should be one.
+ */
+export const utf8Size = (codePoint: number): number =>
+  codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4
+
+/**
+ * UTF-8 length of a string, in bytes.
+ *
+ * Iterated by code point, so a surrogate PAIR is one four-byte character. A
+ * lone surrogate counts three — what an encoder writes for the U+FFFD it
+ * substitutes — so this agrees with `TextEncoder` on malformed strings too.
+ */
+export function utf8Length(text: string): number {
+  let bytes = 0
+  for (const ch of text) bytes += utf8Size(ch.codePointAt(0) ?? 0)
+  return bytes
 }

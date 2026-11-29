@@ -4,7 +4,7 @@
  * Hand-rolled rather than zod, ~130 lines of machinery. This app has written
  * input validation twice already (`validate` in
  * `components/applications/dialog/form-state.ts`, and
- * `normalizeUrl`/`parseUrl` in `components/vault/links/url.ts`), and
+ * `normalizeUrl`/`parseUrl` in `core/url.ts`), and
  * `FieldMeta` has to stay introspectable so the
  * command palette can generate a form from a tool's input schema.
  *

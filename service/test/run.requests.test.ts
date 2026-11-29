@@ -25,15 +25,21 @@ const source = readFileSync(path.join(ROOT, 'bench', 'run.mts'), 'utf8')
 
 describe('the benchmark runner’s instrumentation', () => {
   it('parses malformed tool arguments to null, as production does, never to {}', () => {
-    expect(source).toMatch(/try \{ parsed = JSON\.parse\(text\) \} catch \{ parsed = null \}/)
-    expect(source).not.toMatch(/catch \{ parsed = \{\} \}/)
+    // `\s*` between the braces: the formatter decides whether this is one line.
+    expect(source).toMatch(
+      /try \{\s*parsed = JSON\.parse\(text\)\s*\} catch \{\s*parsed = null\s*\}/,
+    )
+    expect(source).not.toMatch(/catch \{\s*parsed = \{\}\s*\}/)
   })
 
   it('sends no max_tokens unless the run asks for one', () => {
-    expect(source).toMatch(/const MAX_TOKENS = Number\(process\.env\['BENCH_MAX_TOKENS'\] \?\? 0\) \|\| 0/)
+    expect(source).toMatch(
+      /const MAX_TOKENS = Number\(process\.env\['BENCH_MAX_TOKENS'\] \?\? 0\) \|\| 0/,
+    )
     // Every place a request is built spreads the cap in only when it is set.
     const sends = source.match(/max_tokens: /g) ?? []
-    const guarded = source.match(/\.\.\.\(MAX_TOKENS > 0 \? \{ max_tokens: MAX_TOKENS \} : \{\}\)/g) ?? []
+    const guarded =
+      source.match(/\.\.\.\(MAX_TOKENS > 0 \? \{ max_tokens: MAX_TOKENS \} : \{\}\)/g) ?? []
     expect(guarded.length).toBeGreaterThan(0)
     expect(guarded.length).toBe(sends.length)
   })

@@ -13,14 +13,13 @@ import { ExpandButton, FullScreenDialog } from '@/components/common/FullScreen'
 import { Panel, PanelTitle } from '@/components/common/Panel'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { Button } from '@/components/ui/button'
-import { agoLabel } from '@/data/timeline'
+import { agoLabel } from '@jojo/service/core/dates'
 import { dayOf } from '@jojo/service/core/project'
-import type { VaultFile } from '@/data/vault'
 import { useVault } from '@jojo/service/react/use-vault'
 import { useGraph } from '@jojo/service/react/kg-context'
-import type { NodeId } from '@jojo/service/core/model'
+import type { NodeId, VaultFile } from '@jojo/service/core/model'
 import {
-  hostOf,
+  exactHost,
   isCaptureSource,
   isPageArchive,
   lockedCaptureHtml,
@@ -477,7 +476,7 @@ export function FileViewer({
               string, not a validated URL. */}
           {file.kind === 'page' && file.sourceUrl && isCaptureSource(file.sourceUrl) ? (
             <p className="mt-0.5 truncate text-xs text-text-3" title={file.sourceUrl}>
-              {t('viewer.capturedFrom', { host: hostOf(file.sourceUrl) })}
+              {t('viewer.capturedFrom', { host: exactHost(file.sourceUrl) })}
               {/* `dayOf`, not `.slice(0, 10)`. `capturedAt` is an instant and
                   slicing takes its UTC day, while `TODAY` is the LOCAL day.
                   Measured in America/Chicago at 23:30 local, a capture made

@@ -346,10 +346,7 @@ export function toTranscript(entries: readonly ThreadEntry[]): ChatMessage[] {
  * and those exchanges would then be dropped from the next turn's history with
  * nothing standing in for them.
  */
-export function entriesForMessages(
-  entries: readonly ThreadEntry[],
-  messages: number,
-): number {
+export function entriesForMessages(entries: readonly ThreadEntry[], messages: number): number {
   if (messages <= 0) return 0
   let count = 0
   for (let i = 1; i <= entries.length; i += 1) {

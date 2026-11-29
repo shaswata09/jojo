@@ -1,4 +1,4 @@
-import type { FileBucket, VaultFile } from '@/data/vault'
+import type { FileBucket, VaultFile } from '@jojo/service/core/model'
 
 /**
  * Which files the list shows, given every control that can hide one.

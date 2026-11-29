@@ -18,7 +18,11 @@ export async function recordCrash(verb, error) {
     const stored = await chrome.storage.local.get([CRASH_ON, CRASH_LOG])
     if (stored[CRASH_ON] !== true) return
     const log = Array.isArray(stored[CRASH_LOG]) ? stored[CRASH_LOG] : []
-    log.push({ at: new Date().toISOString(), verb: String(verb ?? ''), message: reasonOf(error).slice(0, 300) })
+    log.push({
+      at: new Date().toISOString(),
+      verb: String(verb ?? ''),
+      message: reasonOf(error).slice(0, 300),
+    })
     await chrome.storage.local.set({ [CRASH_LOG]: log.slice(-CRASH_LOG_MAX) })
   } catch {
     // A crash log that crashes has nothing left to report to.
@@ -34,7 +38,8 @@ export async function recordCrash(verb, error) {
 export async function onCrashReporting(message, sendResponse) {
   const stored = await chrome.storage.local.get([CRASH_ON, CRASH_LOG])
   const on = typeof message.on === 'boolean' ? message.on : stored[CRASH_ON] === true
-  const kept = message.clear === true || !on ? [] : (Array.isArray(stored[CRASH_LOG]) ? stored[CRASH_LOG] : [])
+  const kept =
+    message.clear === true || !on ? [] : Array.isArray(stored[CRASH_LOG]) ? stored[CRASH_LOG] : []
   await chrome.storage.local.set({ [CRASH_ON]: on, [CRASH_LOG]: kept })
   sendResponse({ on, crashes: kept })
 }

@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return { error }
   }
 
-  override componentDidCatch(error: Error, info: ErrorInfo) {
+  override componentDidCatch(error: Error, _info: ErrorInfo) {
     /*
      * Not awaited, and it cannot throw — see `lib/crash.ts`. This is the ONE
      * import in this file that reaches outside React Native's own primitives,

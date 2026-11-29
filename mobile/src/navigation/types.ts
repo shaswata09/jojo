@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native'
-import type { Stage } from '@jojo/service/data/seed'
+import type { Stage } from '@jojo/service/core/model'
 
 /**
  * The five tools the Vault holds. Kept here rather than in the screen so a
@@ -76,6 +76,32 @@ export type RootStackParamList = {
    */
   PostingBrowser: { url: string; applicationId?: string }
 }
+
+/**
+ * The root-stack routes that open by name alone: every param they take is
+ * optional.
+ *
+ * A menu row or a create action stores a route and navigates to it with
+ * nothing else in hand, so it may only name one of these. Typed as
+ * `keyof RootStackParamList` such a field also admitted `ApplicationDetail`,
+ * `Organisation`, `PostingBrowser` and `Tabs`, which cannot open without
+ * params — and the `navigate(entry.screen as never)` that made the call
+ * compile switched the route-name check off along with that one. Derived from
+ * the list rather than written out, so a route that gains a required param
+ * drops out of here and its menu row stops compiling.
+ */
+export type ParamlessRoute = {
+  [K in keyof RootStackParamList]: undefined extends RootStackParamList[K] ? K : never
+}[keyof RootStackParamList]
+
+/**
+ * A tab, with the params that tab takes — `{ screen: 'Vault', params: { tool } }`
+ * and not `{ screen: 'Calendar', params: { tool } }`. One member per tab, so
+ * the params are checked against the screen they are written beside.
+ */
+export type TabTarget = {
+  [S in keyof TabParamList]: { screen: S; params?: TabParamList[S] }
+}[keyof TabParamList]
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace

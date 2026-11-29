@@ -16,13 +16,20 @@
  */
 
 /** Sites whose terms forbid automated reading. See `NO_AUTOMATED_ACCESS`. */
-export const NO_AUTOMATED_ACCESS = ['linkedin.com', 'indeed.com', 'glassdoor.com', 'ziprecruiter.com']
+export const NO_AUTOMATED_ACCESS = [
+  'linkedin.com',
+  'indeed.com',
+  'glassdoor.com',
+  'ziprecruiter.com',
+]
 
 /** The site in `NO_AUTOMATED_ACCESS` an address is on, or null. */
 export function noAutomatedAccess(url) {
   let host
   try {
-    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase()
+    host = new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`,
+    ).hostname.toLowerCase()
   } catch {
     return null
   }
@@ -46,7 +53,9 @@ export function parseRobots(text) {
   let agents = []
   let inRules = false
 
-  for (const raw of String(text).slice(0, ROBOTS_MAX_CHARS).split(/\r\n|\r|\n/)) {
+  for (const raw of String(text)
+    .slice(0, ROBOTS_MAX_CHARS)
+    .split(/\r\n|\r|\n/)) {
     const line = raw.replace(/#.*$/, '').trim()
     const colon = line.indexOf(':')
     if (colon === -1) continue
@@ -79,7 +88,9 @@ export function parseRobots(text) {
 
 function normalisePattern(pattern) {
   try {
-    return /^[\x21-\x7e]*$/.test(pattern) ? pattern : encodeURI(pattern).replace(/%25([0-9a-f]{2})/gi, '%$1')
+    return /^[\x21-\x7e]*$/.test(pattern)
+      ? pattern
+      : encodeURI(pattern).replace(/%25([0-9a-f]{2})/gi, '%$1')
   } catch {
     return pattern
   }
@@ -175,7 +186,8 @@ export const BOT_WALL_FEW_LINKS = 5
 const BOT_WALL_TITLE =
   /^(?:just a moment|attention required!? \| cloudflare|checking your browser|verifying you are human|please verify you are a human|human verification|pardon our interruption)/i
 const BOT_WALL_STRONG = /cf_chl_opt|\bcf-chl-|incapsula incident id|id=["']challenge-form["']/i
-const BOT_WALL_WEAK = /_Incapsula_Resource|\/cdn-cgi\/challenge-platform\/|hcaptcha\.com|h-captcha|google\.com\/recaptcha|recaptcha\.net|g-recaptcha|challenges\.cloudflare\.com/i
+const BOT_WALL_WEAK =
+  /_Incapsula_Resource|\/cdn-cgi\/challenge-platform\/|hcaptcha\.com|h-captcha|google\.com\/recaptcha|recaptcha\.net|g-recaptcha|challenges\.cloudflare\.com/i
 
 export function looksLikeBotWall(page) {
   const title = String(page?.title ?? '').trim()

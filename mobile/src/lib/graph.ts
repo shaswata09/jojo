@@ -17,12 +17,17 @@ import { incidentEdges, indexIncident, neighbours, otherEnd } from '@jojo/servic
 import { domain } from '@/i18n/domain'
 import { i18next } from '@/i18n/i18n'
 import { localised } from '@/lib/localised'
-import type { Label } from '@jojo/service/data/labels'
-import type { Match, SavedPosting } from '@jojo/service/data/scout'
-import type { Application } from '@jojo/service/data/seed'
-import { displayName } from '@jojo/service/data/seed'
-import type { TimelineItem } from '@jojo/service/data/timeline'
-import type { Snippet, VaultFile, VaultLink } from '@jojo/service/data/vault'
+import type {
+  Application,
+  Label,
+  Match,
+  SavedPosting,
+  Snippet,
+  TimelineItem,
+  VaultFile,
+  VaultLink,
+} from '@jojo/service/core/model'
+import { displayName } from '@jojo/service/core/model'
 
 export const GRAPH_NODE_TYPES = [
   'application',

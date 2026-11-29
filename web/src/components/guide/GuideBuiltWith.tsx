@@ -3,6 +3,7 @@ import { Chip } from '@/components/common/Chip'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Panel, PanelTitle } from '@/components/common/Panel'
 import { CodeStructure } from '@/components/guide/CodeStructure'
+import { SHAPE, WEB_TEST_FILES } from '@/components/guide/code-structure-shape'
 import { GuideContents } from '@/components/guide/GuideNav'
 import { ImportRule } from '@/components/guide/ImportRule'
 import {
@@ -17,8 +18,24 @@ import {
   type Credit,
 } from '@/components/guide/credits'
 import { useTitle } from '@/lib/links'
+import { CATALOG } from '@jojo/service/agent/catalog'
 import { publicUrl } from '@/lib/public-url'
 import { EnglishOnlyNotice } from '@/components/guide/EnglishOnlyNotice'
+
+/*
+ * The numbers this page prints, derived rather than typed. They were typed
+ * once — "62" operations, "57 files, 697 tests" — and stayed on the page long
+ * after the registry and the suite had grown several times over. The tool
+ * counts read the catalogue the assistant itself is handed; the test-file
+ * counts read the table `code-structure.test.ts` re-measures against the
+ * tree, so a count that drifts fails there before it can be wrong here.
+ */
+const READS = CATALOG.filter((entry) => entry.effect === 'read').length
+const WRITES = CATALOG.length - READS
+const SERVICE_TEST_FILES = SHAPE.filter((row) => row.dir.startsWith('service/')).reduce(
+  (sum, row) => sum + row.tests,
+  0,
+)
 
 /**
  * Page 4 — acknowledgements, plus the few repo facts a contributor needs first.
@@ -354,27 +371,31 @@ export function GuideBuiltWith() {
 
           <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-3">
             <Panel>
-              <PanelTitle hint="62">Every write is a named operation</PanelTitle>
+              <PanelTitle hint={String(WRITES)}>Every write is a named operation</PanelTitle>
               <p className="text-sm text-text-2">
                 Not "save this object" —{' '}
                 <span className="font-mono text-xs break-all">application.create</span>,{' '}
                 <span className="font-mono text-xs break-all">timeline.item.snooze</span>,{' '}
                 <span className="font-mono text-xs break-all">keyword.detach</span>. One registry
-                holds all 62, which is what the ⌘K palette runs, what the audit log lists by name,
-                and what the undo message is titled after. An action that writes nothing is not one
-                of them.
+                holds all {WRITES}, beside {READS} that only read, which is what the ⌘K palette
+                runs, what the audit log lists by name, and what the undo message is titled after.
+                An action that writes nothing is not one of them.
               </p>
             </Panel>
 
             <Panel>
-              <PanelTitle hint="57 files, 697 tests">Tested where it counts</PanelTitle>
+              <PanelTitle hint={`${String(SERVICE_TEST_FILES + WEB_TEST_FILES)} test files`}>
+                Tested where it counts
+              </PanelTitle>
               <p className="text-sm text-text-2">
-                31 of those files are in{' '}
+                {SERVICE_TEST_FILES} of those files are in{' '}
                 <span className="font-mono text-xs break-all">service/</span>, the package both apps
-                import, against a real IndexedDB implementation running in Node. There are no
+                import, run in Node against a real IndexedDB implementation; the other{' '}
+                {WEB_TEST_FILES} are this app's, and the phone has its own beside them. There are no
                 component tests and no browser in the suite — a deliberate line: the record model is
-                where a silent mistake costs you data, and the whole thing runs in about three
-                seconds, which is what makes anyone run it.
+                where a silent mistake costs you data, so that is where a write is driven through
+                the real store and read back. On the app side a test more often reads a screen's
+                source, to pin a rule a review found so that it cannot quietly come back.
               </p>
             </Panel>
 
@@ -382,16 +403,18 @@ export function GuideBuiltWith() {
               <PanelTitle hint="all four, every time">What has to pass</PanelTitle>
               <ul className="space-y-1.5 text-sm text-text-2">
                 <li>
-                  <span className="font-mono text-xs text-text-1">tsc -b</span> — four projects, and
-                  the portable ones compile without the DOM in scope.
+                  <span className="font-mono text-xs text-text-1">tsc -b</span> — a project for each
+                  layer of the service and three for this app, and the portable ones compile without
+                  the DOM in scope.
                 </li>
                 <li>
                   <span className="font-mono text-xs text-text-1">npm test</span>
                 </li>
                 <li>
                   <span className="font-mono text-xs text-text-1">npm run lint</span> — the linter,
-                  then three guards: the two drawn above, and the one that fails when a second copy
-                  of the layer starts coming back.
+                  then the guard scripts: the two drawn above, the one that fails when a second copy
+                  of the layer starts coming back, and the ones that hold the tool graph, the
+                  documents and the list of what was asked for to what the code does.
                 </li>
                 <li>
                   <span className="font-mono text-xs text-text-1">prettier</span> — so no diff here

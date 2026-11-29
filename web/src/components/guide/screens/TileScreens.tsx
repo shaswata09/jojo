@@ -9,7 +9,7 @@
 
 import { Trans, useTranslation } from 'react-i18next'
 import { Address, Go, NotConnected, Screen } from '@/components/guide/screens/ScreenParts'
-import { S } from '@/components/guide/screens/sections'
+import { SCREEN_IDS as S } from '@/lib/guide-sections'
 import { graphPath, guidePath, settingsPath, transferPath } from '@/lib/links'
 
 const STRONG = <span className="text-text-1" />

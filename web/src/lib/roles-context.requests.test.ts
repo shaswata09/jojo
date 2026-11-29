@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RoleTag } from '@/data/seed'
+import type { RoleTag } from '@jojo/service/core/model'
 import { roleMatches, scopeByRoles, toggledRole } from '@/lib/roles-context'
 import roleFilter from '@/components/layout/RoleFilter.tsx?raw'
 

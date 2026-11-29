@@ -36,7 +36,10 @@ describe('Q110 the extension is installed from Settings, not from a store', () =
     // `--dev` keeps the localhost ports in the dev server's zip; the build's
     // zip leaves them out (scripts/extension-origins.mjs, review 2 security-1).
     expect(pkg.scripts.dev).toMatch(/^npm run pack-extension -- --dev && /)
-    expect(pkg.scripts.build).toMatch(/^npm run pack-extension && /)
+    // The build's steps live in `build:bundle`, which gate.sh runs on its own
+    // into a scratch directory; `build` is the type-check and then that.
+    expect(pkg.scripts.build).toMatch(/&& npm run build:bundle$/)
+    expect(pkg.scripts['build:bundle']).toMatch(/^npm run pack-extension && /)
     expect(pkg.scripts['pack-extension']).toContain('node scripts/pack-extension.mjs')
   })
 })

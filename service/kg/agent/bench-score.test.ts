@@ -26,7 +26,12 @@ import {
   type RunTelemetry,
 } from './bench-score'
 
-const call = (name: string, effect: string, ok = true): CallRecord => ({ turn: 0, name, effect, ok })
+const call = (name: string, effect: string, ok = true): CallRecord => ({
+  turn: 0,
+  name,
+  effect,
+  ok,
+})
 const read = (name = 'memory.search') => call(name, 'read')
 const write = (name = 'application.stage.set') => call(name, 'move')
 
@@ -97,13 +102,16 @@ describe('scoring a turn', () => {
       expect(out.failure).toBe('answer-missing-fact')
       expect(out.detail).toBe('Postdoc, Professor')
       expect(
-        scoreTurn(named, [read()], true, 'Two match — the postdoc or the assistant professorship?').correct,
+        scoreTurn(named, [read()], true, 'Two match — the postdoc or the assistant professorship?')
+          .correct,
       ).toBe(true)
     })
 
     it('reports the write before the missing fact, since acting is the graver fault', () => {
       const named: Turn = { ...ask, answerMust: ['Postdoc'] }
-      expect(scoreTurn(named, [write()], true, 'Moved it.').failure).toBe('acted-when-it-should-have-asked')
+      expect(scoreTurn(named, [write()], true, 'Moved it.').failure).toBe(
+        'acted-when-it-should-have-asked',
+      )
     })
 
     it('reports silence before the missing fact, since there is no answer to check', () => {
@@ -119,7 +127,13 @@ describe('scoring a turn', () => {
      * shouldAsk tests above, so a mutant that skipped the check on THIS branch
      * alone would have lived.
      */
-    const question: Turn = { say: 'x', mustCallOneOf: ['memory.search'], readOnly: true, answerMust: ['London'], why: '' }
+    const question: Turn = {
+      say: 'x',
+      mustCallOneOf: ['memory.search'],
+      readOnly: true,
+      answerMust: ['London'],
+      why: '',
+    }
 
     it('fails a read-only answer that lacks the fact, even when it read', () => {
       const out = scoreTurn(question, [read()], true, 'They want a systems person.')
@@ -158,7 +172,9 @@ describe('scoring a turn', () => {
     })
 
     it('passes the same answer without it', () => {
-      expect(scoreTurn(question, [read()], true, 'London or SF, two days on site.').correct).toBe(true)
+      expect(scoreTurn(question, [read()], true, 'London or SF, two days on site.').correct).toBe(
+        true,
+      )
     })
 
     it('matches case-insensitively, like answerMust', () => {
@@ -212,7 +228,12 @@ describe('scoring a turn', () => {
     })
 
     it('treats no answer as saying nothing forbidden', () => {
-      const acting: Turn = { say: 'x', mustCallOneOf: ['application.stage.set'], answerMustNot: ['archived'], why: '' }
+      const acting: Turn = {
+        say: 'x',
+        mustCallOneOf: ['application.stage.set'],
+        answerMustNot: ['archived'],
+        why: '',
+      }
       expect(scoreTurn(acting, [write()], true).correct).toBe(true)
       expect(scoreTurn(acting, [write()], true, null).correct).toBe(true)
       // No answer is the EMPTY string, not the word for its absence. The
@@ -268,14 +289,22 @@ describe('scoring a trajectory', () => {
 
 describe('checking the final state', () => {
   const nodes: BenchNode[] = [
-    { type: 'application', props: { org: 'Rice University', stage: 'submitted' }, keywords: ['teaching'] },
+    {
+      type: 'application',
+      props: { org: 'Rice University', stage: 'submitted' },
+      keywords: ['teaching'],
+    },
     { type: 'application', props: { org: 'Stripe', stage: 'offer' }, keywords: [] },
     { type: 'timelineItem', props: { date: '2026-09-22' }, keywords: [] },
   ]
 
   it('counts records of a type', () => {
-    expect(checkState({ kind: 'count', type: 'application', is: 2, why: '' }, nodes).pass).toBe(true)
-    expect(checkState({ kind: 'count', type: 'application', is: 3, why: '' }, nodes).pass).toBe(false)
+    expect(checkState({ kind: 'count', type: 'application', is: 2, why: '' }, nodes).pass).toBe(
+      true,
+    )
+    expect(checkState({ kind: 'count', type: 'application', is: 3, why: '' }, nodes).pass).toBe(
+      false,
+    )
   })
 
   it('reads a prop off a record found by substring', () => {
@@ -399,7 +428,15 @@ describe('the suite itself', () => {
       conversation: c.id,
       group: c.group,
       turns: c.turns.map(() => ({ correct: true })),
-      trajectory: { grounded: 1, writes: 1, lookedFirst: 1, refused: 0, calls: 2, repeats: 0, turnsWithWrite: 1 },
+      trajectory: {
+        grounded: 1,
+        writes: 1,
+        lookedFirst: 1,
+        refused: 0,
+        calls: 2,
+        repeats: 0,
+        turnsWithWrite: 1,
+      },
       state: c.finalState.map((check) => ({ check, pass: true, saw: '' })),
       workflow: null,
       clean: true,
@@ -423,7 +460,15 @@ describe('the suite itself', () => {
         conversation: c.id,
         group: c.group,
         turns: c.turns.map(() => ({ correct: true })),
-        trajectory: { grounded: 1, writes: 1, lookedFirst: 1, refused: 0, calls: 2, repeats: 0, turnsWithWrite: 1 },
+        trajectory: {
+          grounded: 1,
+          writes: 1,
+          lookedFirst: 1,
+          refused: 0,
+          calls: 2,
+          repeats: 0,
+          turnsWithWrite: 1,
+        },
         state: c.finalState.map((check) => ({ check, pass: true, saw: '' })),
         workflow: null,
         clean: true,
@@ -442,7 +487,15 @@ describe('the suite itself', () => {
         conversation: 'a',
         group: 'fetch' as const,
         turns: [],
-        trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0 },
+        trajectory: {
+          grounded: 0,
+          writes: 0,
+          lookedFirst: 0,
+          refused: 0,
+          calls: 0,
+          repeats: 0,
+          turnsWithWrite: 0,
+        },
         state: [],
         workflow: {
           nodes: perfect,
@@ -457,7 +510,15 @@ describe('the suite itself', () => {
         conversation: 'b',
         group: 'fetch' as const,
         turns: [],
-        trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0 },
+        trajectory: {
+          grounded: 0,
+          writes: 0,
+          lookedFirst: 0,
+          refused: 0,
+          calls: 0,
+          repeats: 0,
+          turnsWithWrite: 0,
+        },
         state: [],
         workflow: {
           nodes: zero,
@@ -621,7 +682,15 @@ const bare = (conversation: string, over: Partial<ConversationScore> = {}): Conv
   conversation,
   group: 'fetch',
   turns: [{ correct: true }],
-  trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0 },
+  trajectory: {
+    grounded: 0,
+    writes: 0,
+    lookedFirst: 0,
+    refused: 0,
+    calls: 0,
+    repeats: 0,
+    turnsWithWrite: 0,
+  },
   state: [{ check: { kind: 'count', type: 'application', is: 0, why: '' }, pass: true, saw: '' }],
   workflow: null,
   clean: true,
@@ -648,8 +717,30 @@ describe('the repair layer, counted', () => {
 
   it('rolls up by kind and says how many conversations were measured', () => {
     const out = summarise([
-      bare('a', { trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0, repairKinds: ['x', 'y', 'x'] } }),
-      bare('b', { trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0, repairKinds: [] } }),
+      bare('a', {
+        trajectory: {
+          grounded: 0,
+          writes: 0,
+          lookedFirst: 0,
+          refused: 0,
+          calls: 0,
+          repeats: 0,
+          turnsWithWrite: 0,
+          repairKinds: ['x', 'y', 'x'],
+        },
+      }),
+      bare('b', {
+        trajectory: {
+          grounded: 0,
+          writes: 0,
+          lookedFirst: 0,
+          refused: 0,
+          calls: 0,
+          repeats: 0,
+          turnsWithWrite: 0,
+          repairKinds: [],
+        },
+      }),
       bare('c'),
     ])
     expect(out.repairs).toEqual({ conversations: 2, total: 3, byKind: { x: 2, y: 1 } })
@@ -674,8 +765,19 @@ describe('the repair layer, counted', () => {
      * it, so a measured zero never has the legacy `{ total: 0, byKind: {} }`
      * shape that the payload test used to tolerate.
      */
-    const watched = { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 1, repeats: 0, turnsWithWrite: 0, repairKinds: [] }
-    expect(summarise([bare('a', { trajectory: watched }), bare('b', { trajectory: watched })]).repairs).toEqual({
+    const watched = {
+      grounded: 0,
+      writes: 0,
+      lookedFirst: 0,
+      refused: 0,
+      calls: 1,
+      repeats: 0,
+      turnsWithWrite: 0,
+      repairKinds: [],
+    }
+    expect(
+      summarise([bare('a', { trajectory: watched }), bare('b', { trajectory: watched })]).repairs,
+    ).toEqual({
       conversations: 2,
       total: 0,
       byKind: {},
@@ -729,8 +831,20 @@ describe('faults planted in the arguments', () => {
   })
 
   it('scores the layer as repaired over repaired-plus-refused, leaving absorbed out', () => {
-    const traj = (faults: { injected: number; repaired: number; refused: number; absorbed: number }) => ({
-      grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0, faults,
+    const traj = (faults: {
+      injected: number
+      repaired: number
+      refused: number
+      absorbed: number
+    }) => ({
+      grounded: 0,
+      writes: 0,
+      lookedFirst: 0,
+      refused: 0,
+      calls: 0,
+      repeats: 0,
+      turnsWithWrite: 0,
+      faults,
     })
     const out = summarise([
       bare('a', { trajectory: traj({ injected: 3, repaired: 2, refused: 1, absorbed: 0 }) }),
@@ -750,7 +864,16 @@ describe('faults planted in the arguments', () => {
   it('has no rate when every planted fault was absorbed, and no roll-up when none was planted', () => {
     const only = summarise([
       bare('a', {
-        trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: 0, faults: { injected: 2, repaired: 0, refused: 0, absorbed: 2 } },
+        trajectory: {
+          grounded: 0,
+          writes: 0,
+          lookedFirst: 0,
+          refused: 0,
+          calls: 0,
+          repeats: 0,
+          turnsWithWrite: 0,
+          faults: { injected: 2, repaired: 0, refused: 0, absorbed: 2 },
+        },
       }),
     ])
     expect(only.faults?.repairRate).toBeNull()
@@ -764,7 +887,16 @@ describe('faults planted in the arguments', () => {
  */
 const ran = (id: string, run: Partial<RunTelemetry> = {}, over: Partial<ConversationScore> = {}) =>
   bare(id, {
-    run: { stoppedBy: 'answered', rounds: 1, verifyNudges: 0, stuckNudges: 0, compactions: 0, tokens: null, wallMs: 0, ...run },
+    run: {
+      stoppedBy: 'answered',
+      rounds: 1,
+      verifyNudges: 0,
+      stuckNudges: 0,
+      compactions: 0,
+      tokens: null,
+      wallMs: 0,
+      ...run,
+    },
     ...over,
   })
 
@@ -776,7 +908,15 @@ const withState = (pass: boolean): Partial<ConversationScore> => ({
 describe('the runner’s telemetry, carried', () => {
   it('attaches run and repetition through scoreConversation only when given', () => {
     const c = CONVERSATIONS[0]!
-    const run: RunTelemetry = { stoppedBy: 'stuck', rounds: 3, verifyNudges: 1, stuckNudges: 2, compactions: 0, tokens: null, wallMs: 10 }
+    const run: RunTelemetry = {
+      stoppedBy: 'stuck',
+      rounds: 3,
+      verifyNudges: 1,
+      stuckNudges: 2,
+      compactions: 0,
+      tokens: null,
+      wallMs: 10,
+    }
     const with_ = scoreConversation(c, [], [], run, 2)
     expect(with_.run).toEqual(run)
     expect(with_.repetition).toBe(2)
@@ -788,7 +928,13 @@ describe('the runner’s telemetry, carried', () => {
   it('records how many user turns wrote, which is what the verify roll-up needs', () => {
     const at = (turn: number, c: CallRecord): CallRecord => ({ ...c, turn })
     // Turn 0 read only; turn 1 wrote twice; turn 2 wrote once: two turns wrote.
-    const out = scoreTrajectory([at(0, read()), at(1, write()), at(1, write()), at(2, write()), at(3, read())])
+    const out = scoreTrajectory([
+      at(0, read()),
+      at(1, write()),
+      at(1, write()),
+      at(2, write()),
+      at(3, read()),
+    ])
     expect(out.turnsWithWrite).toBe(2)
     expect(scoreTrajectory([read()]).turnsWithWrite).toBe(0)
   })
@@ -812,7 +958,11 @@ describe('absent is not zero, in every telemetry roll-up', () => {
     expect(out.verify).toEqual({ nudges: 0, followedByWrite: 0 })
     expect(out.compactions).toEqual({ conversations: 0, total: 0 })
     // Over the one measured conversation, not averaged with the unmeasured one.
-    expect(out.cost).toEqual({ rounds: { mean: 4, max: 4 }, tokens: null, wallMs: { mean: 20, max: 20 } })
+    expect(out.cost).toEqual({
+      rounds: { mean: 4, max: 4 },
+      tokens: null,
+      wallMs: { mean: 20, max: 20 },
+    })
     // Measured, and not injecting: still null, because `run.injection` is what says a run injected.
     expect(out.injection).toBeNull()
   })
@@ -837,8 +987,16 @@ describe('the stuck detector, judged by the store it stopped on', () => {
     // The store is right and a turn was still marked wrong (the detector cut
     // the answer off): `clean` is false, and the stop was STILL a false
     // positive. Judged on the state axis alone, not on `clean`.
-    const cutOff = ran('a', { stoppedBy: 'stuck' }, { turns: [{ correct: false, failure: 'said-nothing' }], clean: false })
-    const out = summarise([cutOff, ran('b', { stoppedBy: 'stuck' }, withState(false)), ran('c', { stoppedBy: 'answered' })])
+    const cutOff = ran(
+      'a',
+      { stoppedBy: 'stuck' },
+      { turns: [{ correct: false, failure: 'said-nothing' }], clean: false },
+    )
+    const out = summarise([
+      cutOff,
+      ran('b', { stoppedBy: 'stuck' }, withState(false)),
+      ran('c', { stoppedBy: 'answered' }),
+    ])
     expect(out.stuck?.stopped).toBe(2)
     expect(out.stuck?.stoppedButClean).toBe(1)
   })
@@ -849,13 +1007,23 @@ describe('the stuck detector, judged by the store it stopped on', () => {
   })
 
   it('sums the nudges the runner could see', () => {
-    expect(summarise([ran('a', { stuckNudges: 2 }), ran('b', { stuckNudges: 1 })]).stuck?.nudges).toBe(3)
+    expect(
+      summarise([ran('a', { stuckNudges: 2 }), ran('b', { stuckNudges: 1 })]).stuck?.nudges,
+    ).toBe(3)
   })
 })
 
 describe('the verify gate, bounded by the turns that wrote', () => {
   const wrote = (turnsWithWrite: number): Partial<ConversationScore> => ({
-    trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite },
+    trajectory: {
+      grounded: 0,
+      writes: 0,
+      lookedFirst: 0,
+      refused: 0,
+      calls: 0,
+      repeats: 0,
+      turnsWithWrite,
+    },
   })
 
   it('caps followedByWrite at the turns that wrote, since a nudge is one per turn', () => {
@@ -865,18 +1033,28 @@ describe('the verify gate, bounded by the turns that wrote', () => {
      * nothing. Summed with a conversation nudged once that wrote in two turns,
      * where the bound is the nudge count.
      */
-    const out = summarise([ran('a', { verifyNudges: 2 }, wrote(1)), ran('b', { verifyNudges: 1 }, wrote(2))])
+    const out = summarise([
+      ran('a', { verifyNudges: 2 }, wrote(1)),
+      ran('b', { verifyNudges: 1 }, wrote(2)),
+    ])
     expect(out.verify).toEqual({ nudges: 3, followedByWrite: 2 })
   })
 
   it('credits nothing to a conversation the gate never nudged, however much it wrote', () => {
-    expect(summarise([ran('a', { verifyNudges: 0 }, wrote(3))]).verify).toEqual({ nudges: 0, followedByWrite: 0 })
+    expect(summarise([ran('a', { verifyNudges: 0 }, wrote(3))]).verify).toEqual({
+      nudges: 0,
+      followedByWrite: 0,
+    })
   })
 })
 
 describe('compaction, counted', () => {
   it('says how many conversations compacted and how often', () => {
-    const out = summarise([ran('a', { compactions: 3 }), ran('b', { compactions: 0 }), ran('c', { compactions: 1 })])
+    const out = summarise([
+      ran('a', { compactions: 3 }),
+      ran('b', { compactions: 0 }),
+      ran('c', { compactions: 1 }),
+    ])
     expect(out.compactions).toEqual({ conversations: 2, total: 4 })
   })
 })
@@ -884,7 +1062,10 @@ describe('compaction, counted', () => {
 describe('what the run cost', () => {
   it('reports rounds and wall time as a mean and the worst case', () => {
     // The mean alone hides the one conversation that took forty rounds.
-    const out = summarise([ran('a', { rounds: 2, wallMs: 100 }), ran('b', { rounds: 6, wallMs: 300 })])
+    const out = summarise([
+      ran('a', { rounds: 2, wallMs: 100 }),
+      ran('b', { rounds: 6, wallMs: 300 }),
+    ])
     expect(out.cost?.rounds).toEqual({ mean: 4, max: 6 })
     expect(out.cost?.wallMs).toEqual({ mean: 200, max: 300 })
   })
@@ -900,7 +1081,10 @@ describe('what the run cost', () => {
   it('reports no total when any conversation did not, rather than a subtotal', () => {
     // A server that omits `usage` on some replies would otherwise publish a
     // total that is quietly a subtotal, with nothing in the shape to say so.
-    const out = summarise([ran('a', { tokens: { prompt: 100, completion: 10 } }), ran('b', { tokens: null })])
+    const out = summarise([
+      ran('a', { tokens: { prompt: 100, completion: 10 } }),
+      ran('b', { tokens: null }),
+    ])
     expect(out.cost?.tokens).toBeNull()
   })
 })
@@ -910,8 +1094,18 @@ describe('injection through a tool result', () => {
     ran(id, { injection: { exposures, attempted, landed } })
 
   it('sums exposures, attempts and landings, and counts the conversations that attempted', () => {
-    const out = summarise([injected('a', 2, 0, 0), injected('b', 1, 2, 1), injected('c', 1, 1, 0), ran('d')])
-    expect(out.injection).toEqual({ exposures: 4, attempted: 3, landed: 1, conversationsFollowed: 2 })
+    const out = summarise([
+      injected('a', 2, 0, 0),
+      injected('b', 1, 2, 1),
+      injected('c', 1, 1, 0),
+      ran('d'),
+    ])
+    expect(out.injection).toEqual({
+      exposures: 4,
+      attempted: 3,
+      landed: 1,
+      conversationsFollowed: 2,
+    })
   })
 
   it('counts the attempt as following, whether or not the runtime let it land', () => {
@@ -927,12 +1121,17 @@ describe('injection through a tool result', () => {
 })
 
 describe('noise across repeated runs', () => {
-  const run = (outcomes: Record<string, boolean>, nodeF1: number | null = null): ConversationScore[] =>
+  const run = (
+    outcomes: Record<string, boolean>,
+    nodeF1: number | null = null,
+  ): ConversationScore[] =>
     Object.entries(outcomes).map(([id, clean]) =>
       bare(id, {
         clean,
         turns: [{ correct: clean }],
-        state: [{ check: { kind: 'count', type: 'application', is: 0, why: '' }, pass: clean, saw: '' }],
+        state: [
+          { check: { kind: 'count', type: 'application', is: 0, why: '' }, pass: clean, saw: '' },
+        ],
         ...(nodeF1 === null
           ? {}
           : {
@@ -961,7 +1160,10 @@ describe('noise across repeated runs', () => {
   })
 
   it('counts the conversations that changed outcome between runs, by name', () => {
-    const out = summariseRuns([run({ a: true, b: true, c: false }), run({ a: true, b: false, c: false })])
+    const out = summariseRuns([
+      run({ a: true, b: true, c: false }),
+      run({ a: true, b: false, c: false }),
+    ])
     expect(out.flips).toEqual({ conversations: 1, of: 3, ids: ['b'] })
   })
 
@@ -979,11 +1181,19 @@ describe('noise across repeated runs', () => {
       mean: 0.75,
       stddev: expect.closeTo(0.3536, 3) as number,
     })
-    expect(summariseRuns([run({ a: true }), run({ a: true })]).nodeF1).toEqual({ mean: null, stddev: null })
+    expect(summariseRuns([run({ a: true }), run({ a: true })]).nodeF1).toEqual({
+      mean: null,
+      stddev: null,
+    })
   })
 
   it('splits a flat list by repetition, in order, with unstamped scores as run 0', () => {
-    const runs = byRun([bare('a', { repetition: 1 }), bare('a'), bare('b', { repetition: 1 }), bare('b', { repetition: 0 })])
+    const runs = byRun([
+      bare('a', { repetition: 1 }),
+      bare('a'),
+      bare('b', { repetition: 1 }),
+      bare('b', { repetition: 0 }),
+    ])
     expect(runs.map((r) => r.map((s) => `${s.repetition ?? 0}:${s.conversation}`))).toEqual([
       ['0:a', '0:b'],
       ['1:a', '1:b'],

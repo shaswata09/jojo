@@ -30,7 +30,6 @@ import { s } from '../core/schema'
 import { enteredStage, stageDatesShape } from '../core/stage-dates'
 import {
   appId,
-  cleared,
   fields,
   noteText,
   offerNoteFormat,
@@ -40,7 +39,7 @@ import {
   syncDeadline,
   syncKeywords,
 } from './application-fields'
-import { STAGE_LABEL, dayOf, displayOf, formStateOf, opt, touch } from './support'
+import { STAGE_LABEL, cleared, dayOf, displayOf, formStateOf, opt, touch } from './support'
 import { defineTool } from './tool'
 
 /* ------------------------------- org.ensure ------------------------------- */
@@ -130,7 +129,10 @@ export const applicationCreate = defineTool({
         role: input.role.trim(),
         note: input.note?.trim() ?? '',
         // Against the trimmed text, which is what the offsets have to fit.
-        ...opt('noteFormat', normaliseFormat(input.note?.trim() ?? '', decodeFormat(input.noteFormat))),
+        ...opt(
+          'noteFormat',
+          normaliseFormat(input.note?.trim() ?? '', decodeFormat(input.noteFormat)),
+        ),
         roleTag: input.roleTag,
         stage: input.stage,
         // 'Draft created' is a lie for anything logged at a later stage, and
@@ -281,7 +283,9 @@ export const applicationUpdate = defineTool({
       ...(input.comp === undefined ? {} : { comp: cleared(input.comp) }),
       ...(input.url === undefined ? {} : { url: cleared(input.url) }),
       ...(input.postingId === undefined ? {} : { postingId: cleared(input.postingId) }),
-      ...(input.confirmationRef === undefined ? {} : { confirmationRef: cleared(input.confirmationRef) }),
+      ...(input.confirmationRef === undefined
+        ? {}
+        : { confirmationRef: cleared(input.confirmationRef) }),
       // `?? undefined` on a nullable field DELETES the key rather than storing
       // the null — the round-trip bug D21 names, where a stored `{ offer: null }`
       // survives structured clone as a present key and every `in` check that
@@ -320,7 +324,8 @@ export const applicationUpdate = defineTool({
 
     syncKeywords(ctx, input.id, input.keywords)
     syncDeadline(ctx, input.id, input.deadline, before)
-    if (moved && input.stage !== undefined) settleDeadline(ctx, input.id, current.props.stage, input.stage)
+    if (moved && input.stage !== undefined)
+      settleDeadline(ctx, input.id, current.props.stage, input.stage)
 
     // Activity only when something moved — see `formStateOf`. An explicit
     // `lastAction` is a field the caller asked for and is written either way.

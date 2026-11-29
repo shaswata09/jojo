@@ -84,12 +84,32 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'STUDIED_AT',
     label: 'studied at',
-    aliases: ['studied at', 'student at', 'educated at', 'graduated from', 'attended', 'read at', 'did a degree at', 'earned a degree from'],
+    aliases: [
+      'studied at',
+      'student at',
+      'educated at',
+      'graduated from',
+      'attended',
+      'read at',
+      'did a degree at',
+      'earned a degree from',
+    ],
   },
   {
     id: 'WORKED_AT',
     label: 'worked at',
-    aliases: ['worked at', 'works at', 'employed at', 'employed by', 'employee of', 'position at', 'post at', 'role at', 'was at', 'joined'],
+    aliases: [
+      'worked at',
+      'works at',
+      'employed at',
+      'employed by',
+      'employee of',
+      'position at',
+      'post at',
+      'role at',
+      'was at',
+      'joined',
+    ],
     inverse: 'EMPLOYED',
   },
   {
@@ -101,7 +121,20 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'LED',
     label: 'led',
-    aliases: ['led', 'leads', 'headed', 'heads', 'ran', 'runs', 'managed', 'manages', 'directed', 'in charge of', 'responsible for', 'oversaw'],
+    aliases: [
+      'led',
+      'leads',
+      'headed',
+      'heads',
+      'ran',
+      'runs',
+      'managed',
+      'manages',
+      'directed',
+      'in charge of',
+      'responsible for',
+      'oversaw',
+    ],
   },
   {
     id: 'BUILT',
@@ -114,17 +147,49 @@ export const PREDICATES: readonly PredicateSpec[] = [
      * wrong relation, wrongly and convincingly. It falls to the open lane,
      * where it is kept verbatim and stays findable.
      */
-    aliases: ['built', 'builds', 'building', 'created', 'developed', 'develops', 'implemented', 'designed', 'engineered', 'worked on', 'contributed to', 'was involved in', 'made'],
+    aliases: [
+      'built',
+      'builds',
+      'building',
+      'created',
+      'developed',
+      'develops',
+      'implemented',
+      'designed',
+      'engineered',
+      'worked on',
+      'contributed to',
+      'was involved in',
+      'made',
+    ],
   },
   {
     id: 'TAUGHT',
     label: 'taught',
-    aliases: ['taught', 'teaches', 'teaching', 'lectured', 'lectures', 'instructed', 'convened', 'delivered'],
+    aliases: [
+      'taught',
+      'teaches',
+      'teaching',
+      'lectured',
+      'lectures',
+      'instructed',
+      'convened',
+      'delivered',
+    ],
   },
   {
     id: 'SUPERVISED',
     label: 'supervised',
-    aliases: ['supervised', 'supervises', 'mentored', 'mentors', 'advised', 'advises', 'co-supervised', 'tutored'],
+    aliases: [
+      'supervised',
+      'supervises',
+      'mentored',
+      'mentors',
+      'advised',
+      'advises',
+      'co-supervised',
+      'tutored',
+    ],
     inverse: 'SUPERVISED_BY',
   },
   {
@@ -138,7 +203,7 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'AUTHORED',
     label: 'authored',
-    aliases: ['authored', 'published', 'co-authored', 'author of', 'first author on'],  // see `BUILT` on why 'wrote' is in neither
+    aliases: ['authored', 'published', 'co-authored', 'author of', 'first author on'], // see `BUILT` on why 'wrote' is in neither
   },
   {
     id: 'AWARDED',
@@ -148,7 +213,14 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'FUNDED_BY',
     label: 'was funded by',
-    aliases: ['funded by', 'financed by', 'supported by', 'sponsored by', 'grant from', 'money from'],
+    aliases: [
+      'funded by',
+      'financed by',
+      'supported by',
+      'sponsored by',
+      'grant from',
+      'money from',
+    ],
     inverse: 'FUNDED',
   },
   {
@@ -168,7 +240,15 @@ export const PREDICATES: readonly PredicateSpec[] = [
      * systems" walks from the requirement to the paper instead of hoping the
      * word appears in its title.
      */
-    aliases: ['evidences', 'demonstrates', 'shows', 'is evidence of', 'proves', 'exemplifies', 'is an example of'],
+    aliases: [
+      'evidences',
+      'demonstrates',
+      'shows',
+      'is evidence of',
+      'proves',
+      'exemplifies',
+      'is an example of',
+    ],
     inverse: 'EVIDENCED_BY',
   },
   {
@@ -180,19 +260,44 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'USES',
     label: 'uses',
-    aliases: ['uses', 'used', 'uses the', 'applies', 'applied', 'employs the method', 'built with', 'written in', 'based on'],
+    aliases: [
+      'uses',
+      'used',
+      'uses the',
+      'applies',
+      'applied',
+      'employs the method',
+      'built with',
+      'written in',
+      'based on',
+    ],
   },
   {
     id: 'ABOUT_SUBJECT',
     label: 'is about',
-    aliases: ['about', 'concerns', 'on the subject of', 'in the area of', 'in the field of', 'topic'],
+    aliases: [
+      'about',
+      'concerns',
+      'on the subject of',
+      'in the area of',
+      'in the field of',
+      'topic',
+    ],
   },
 
   /* ------------------------------ structure ----------------------------- */
   {
     id: 'PART_OF',
     label: 'is part of',
-    aliases: ['part of', 'belongs to', 'within', 'inside', 'a division of', 'a group within', 'sits in'],
+    aliases: [
+      'part of',
+      'belongs to',
+      'within',
+      'inside',
+      'a division of',
+      'a group within',
+      'sits in',
+    ],
     inverse: 'HAS_PART',
   },
   {
@@ -204,7 +309,15 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'SUBFIELD_OF',
     label: 'is a kind of',
-    aliases: ['subfield of', 'a kind of', 'a type of', 'narrower than', 'specialisation of', 'specialization of', 'is a'],
+    aliases: [
+      'subfield of',
+      'a kind of',
+      'a type of',
+      'narrower than',
+      'specialisation of',
+      'specialization of',
+      'is a',
+    ],
     inverse: 'HAS_SUBFIELD',
   },
   {
@@ -216,12 +329,26 @@ export const PREDICATES: readonly PredicateSpec[] = [
   {
     id: 'MEMBER_OF',
     label: 'is a member of',
-    aliases: ['member of', 'belongs to the', 'fellow of', 'affiliated with', 'sits on', 'served on', 'on the committee of'],
+    aliases: [
+      'member of',
+      'belongs to the',
+      'fellow of',
+      'affiliated with',
+      'sits on',
+      'served on',
+      'on the committee of',
+    ],
   },
   {
     id: 'COLLABORATED_WITH',
     label: 'collaborated with',
-    aliases: ['collaborated with', 'worked with', 'co-authored with', 'partnered with', 'joint work with'],
+    aliases: [
+      'collaborated with',
+      'worked with',
+      'co-authored with',
+      'partnered with',
+      'joint work with',
+    ],
     symmetric: true,
   },
   {
@@ -294,7 +421,6 @@ export function normalise(surface: string): string {
   }
   return out
 }
-
 
 const BY_ID: ReadonlyMap<string, PredicateSpec> = new Map(PREDICATES.map((p) => [p.id, p]))
 

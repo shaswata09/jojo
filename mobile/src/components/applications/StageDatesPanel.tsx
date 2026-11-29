@@ -4,11 +4,12 @@ import { DateField } from '@/components/common/DateField'
 import { Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
 import { setStageDate, stageDateOf, stagesToDate } from '@jojo/service/core/stage-dates'
-import { displayName } from '@jojo/service/data/seed'
-import type { Application, Stage } from '@jojo/service/data/seed'
+import { displayName } from '@jojo/service/core/model'
+import type { Application, Stage } from '@jojo/service/core/model'
 import { useUndoable } from '@jojo/service/react/undo'
 import { useApplications } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
+import { announceRefusal } from '@/lib/write-result'
 import { space } from '@/theme/tokens'
 import { useDomain } from '@/i18n/domain'
 
@@ -44,10 +45,10 @@ export function StageDatesPanel({ application: a }: { application: Application }
     if (on === stageDateOf(a, stage)) return
 
     const { value, restore } = undoable(() => update(a.id, setStageDate(a, stage, on)))
-    if (!value.ok) {
-      toast({ title: value.errors[0]?.message ?? '', tone: 'danger' })
-      return
-    }
+    // Through the one helper every screen uses. This used to toast the tool's
+    // message as a bare title, which was an EMPTY title when the refusal
+    // carried no message.
+    if (announceRefusal(value, toast)) return
     toast({
       title: on
         ? t('detail.stageDates.dated', { stage: domain.stage(stage), date: domain.shortDate(on) })
@@ -57,9 +58,7 @@ export function StageDatesPanel({ application: a }: { application: Application }
         : t('detail.stageDates.undatedBody', { name: displayName(a) }),
       // Hand-wired: this app's toast action says `onPress`, the service port's
       // `onClick`. `restore` already raises the superseded toast itself.
-      ...(restore
-        ? { action: { label: t('shared.undo'), onPress: () => void restore() } }
-        : {}),
+      ...(restore ? { action: { label: t('shared.undo'), onPress: () => void restore() } } : {}),
     })
   }
 

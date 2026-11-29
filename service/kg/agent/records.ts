@@ -8,28 +8,22 @@
 
 import type { ISODate, NodeId, NodeType, StoredNode } from '../core/model'
 import type { GraphSnapshot } from '../core/snapshot'
+import { recordLabel } from '../tools/support'
 import { derivedFields } from './record-query'
 
 /**
- * The one human-readable field, per type, in the order worth trying.
+ * What a model is told a record is called: its `name`, `title` or `role`, then
+ * its slug, then its id — and an application's role joined to its employer,
+ * 'Assistant professor — Rice'.
  *
- * Not a switch over eleven types: every one of them names itself with `name`,
- * `title` or `role`, and a list rather than a switch is what makes a new type
- * legible for free. `slug` is the last resort and is never nothing.
+ * The rule itself is `recordLabel` in `tools/support.ts`, beside the spelling a
+ * person is shown. It was a second copy of that file's `nameOf` — kept apart
+ * because tools may not import from the agent layer, which never stopped THIS
+ * layer importing that one. Only the name stays here, because every read and
+ * `queries.ts`'s re-export already know it by it.
  */
-const LABEL_KEYS = ['name', 'title', 'role', 'slug'] as const
-
-export function labelOf(node: StoredNode, memory: GraphSnapshot): string {
-  const props = node.props as Record<string, unknown>
-  const own = LABEL_KEYS.map((k) => props[k]).find((v) => typeof v === 'string' && v.length > 0)
-  const label = typeof own === 'string' ? own : node.id
-  // An application's role means little without the organisation — "Assistant
-  // professor" is four of the twelve seeded records. The org is one hop away and
-  // is what a person would have said.
-  if (node.type !== 'application') return label
-  const org = memory.one(node.id, 'AT', 'organisation')
-  return org ? `${label} — ${org.props.name}` : label
-}
+export const labelOf = (node: StoredNode, memory: GraphSnapshot): string =>
+  recordLabel(node, memory)
 
 /**
  * A record, flattened for a model to read.

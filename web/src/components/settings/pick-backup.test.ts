@@ -53,7 +53,10 @@ describe('reading a chosen backup', () => {
     const text = vi.spyOn(file, 'text')
     const picked = await readPickedBackup([file] as unknown as FileList)
     expect(text).not.toHaveBeenCalled()
-    expect(picked).toMatchObject({ kind: 'plan', plan: { documents: [{ data: new Uint8Array([1, 2, 3]) }] } })
+    expect(picked).toMatchObject({
+      kind: 'plan',
+      plan: { documents: [{ data: new Uint8Array([1, 2, 3]) }] },
+    })
   })
 
   it('says nothing when the picker was cancelled', async () => {

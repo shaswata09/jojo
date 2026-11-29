@@ -7,7 +7,7 @@
  * turn state rather than re-derived where each use happens.
  */
 
-import { CATALOG, functionSpecs } from './catalog'
+import { functionSpecs, resolveEntry } from './catalog'
 import { fitsWindow } from './budget'
 import { EVERYTHING_SAFE, inCatalogOrder, offeredFor, select } from './retrieve'
 import { pickTools } from './retrieve-llm'
@@ -29,7 +29,7 @@ const resolveOffered = (only: readonly string[] | undefined): Set<string> | null
   if (!only) return null
   const out = new Set<string>()
   for (const name of only) {
-    const entry = CATALOG.find((e) => e.name === name || e.wireName === name)
+    const entry = resolveEntry(name)
     if (entry) {
       out.add(entry.name)
       out.add(entry.wireName)

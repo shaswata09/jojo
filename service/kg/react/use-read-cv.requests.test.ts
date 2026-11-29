@@ -36,7 +36,12 @@ const CV = [
 
 const ENTRIES = {
   background: [
-    { kind: 'education', title: 'PhD, Computer Science', where: 'University of Illinois', year: 2016 },
+    {
+      kind: 'education',
+      title: 'PhD, Computer Science',
+      where: 'University of Illinois',
+      year: 2016,
+    },
     { kind: 'employment', title: 'Research scientist', where: 'Acme Labs', year: 2021 },
     { kind: 'skill', title: 'Rust' },
   ],
@@ -44,14 +49,12 @@ const ENTRIES = {
 
 /** A model that never calls a tool: it answers every turn with text. */
 function textOnlyModel() {
-  return vi.fn(
-    async (): Promise<Turn> => ({
-      ok: true,
-      text: JSON.stringify(ENTRIES),
-      toolCalls: [],
-      finishReason: 'stop',
-    }),
-  )
+  return vi.fn(async (): Promise<Turn> => ({
+    ok: true,
+    text: JSON.stringify(ENTRIES),
+    toolCalls: [],
+    finishReason: 'stop',
+  }))
 }
 
 describe('Q245 — reading a document into the profile needs no tool calls', () => {

@@ -35,7 +35,9 @@ const answered = (body: unknown): ModelResponse => ({
 
 /** One assistant message, wrapped in the envelope a real endpoint sends. */
 const message = (msg: unknown, finish?: unknown) =>
-  answered({ choices: [{ message: msg, ...(finish === undefined ? {} : { finish_reason: finish }) }] })
+  answered({
+    choices: [{ message: msg, ...(finish === undefined ? {} : { finish_reason: finish }) }],
+  })
 
 const call = (over: Record<string, unknown> = {}) => ({
   id: 'call_abc',

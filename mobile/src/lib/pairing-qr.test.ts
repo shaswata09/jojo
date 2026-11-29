@@ -118,7 +118,11 @@ describe('readPairingQr', () => {
       { at: [0.47, 0.55], seed: 503 },
     ] as const
     const reads = burst.map(({ at, seed }) =>
-      readPairingQr(photograph(offer, { span: 0.5, at: [...at], blur: 1, noise: 8, seed }), SIDE, SIDE),
+      readPairingQr(
+        photograph(offer, { span: 0.5, at: [...at], blur: 1, noise: 8, seed }),
+        SIDE,
+        SIDE,
+      ),
     )
     for (const read of reads) if (read !== null) expect(read).toEqual(offer)
     expect(reads.some((read) => read !== null)).toBe(true)

@@ -70,10 +70,17 @@ describe('which records are worth asking about', () => {
 
   it('shows the closest roles when there are more than it can show', () => {
     const many = [
-      ...Array.from({ length: 12 }, (_, i) => ({ id: `n${String(i)}`, org: 'Stripe', role: `Sales Manager ${String(i)}` })),
+      ...Array.from({ length: 12 }, (_, i) => ({
+        id: `n${String(i)}`,
+        org: 'Stripe',
+        role: `Sales Manager ${String(i)}`,
+      })),
       { id: 'real', org: 'Stripe', role: 'Machine Learning Engineer' },
     ]
-    const ids = duplicateCandidates(many, { org: 'Stripe', role: 'Senior Machine Learning Engineer' }).map((r) => r.id)
+    const ids = duplicateCandidates(many, {
+      org: 'Stripe',
+      role: 'Senior Machine Learning Engineer',
+    }).map((r) => r.id)
     expect(ids[0]).toBe('real')
     expect(ids).toHaveLength(MAX_CANDIDATES)
     // Ties keep the order they arrived in, newest first.

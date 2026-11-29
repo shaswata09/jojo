@@ -70,9 +70,10 @@ describe('what the models did, per case', () => {
     // equality unreachable and this file would assert nothing at all.
     const runs = CONVERSATIONS.flatMap((c) => runsFor(c.id))
     expect(runs.length).toBeGreaterThan(0)
-    expect(runs.some((r) => !r.stale), 'every published run is stale — re-run the benchmark').toBe(
-      true,
-    )
+    expect(
+      runs.some((r) => !r.stale),
+      'every published run is stale — re-run the benchmark',
+    ).toBe(true)
   })
 
   it('says nothing rather than guessing for a case added since the publish', () => {
@@ -92,7 +93,9 @@ describe('what the models did, per case', () => {
   })
 
   it('carries the reason a store check did not pass', () => {
-    const missed = CONVERSATIONS.flatMap((c) => runsFor(c.id).flatMap((r) => r.state.filter((s) => !s.pass)))
+    const missed = CONVERSATIONS.flatMap((c) =>
+      runsFor(c.id).flatMap((r) => r.state.filter((s) => !s.pass)),
+    )
     expect(missed.every((s) => s.why.length > 0)).toBe(true)
   })
 })
@@ -134,7 +137,11 @@ const FULL: Payload = {
   runs: 3,
   noise: {
     m: {
-      full: { clean: { mean: 81.3, sd: 1.2 }, nodeF1: { mean: 0.76, sd: 0.01 }, unstable: ['flippy'] },
+      full: {
+        clean: { mean: 81.3, sd: 1.2 },
+        nodeF1: { mean: 0.76, sd: 0.01 },
+        unstable: ['flippy'],
+      },
     },
   },
   report: [
@@ -230,7 +237,11 @@ describe('what a model row cost', () => {
   it('has no noise when the scorer had nothing to spread', () => {
     // `spread([])` is `{ mean: null, stddev: null }` — every run withheld the
     // figure. That is an absence, not a band around nothing.
-    const empty: Payload = { runs: 3, noise: { m: { full: { clean: { mean: null, sd: null } } } }, report: FULL.report }
+    const empty: Payload = {
+      runs: 3,
+      noise: { m: { full: { clean: { mean: null, sd: null } } } },
+      report: FULL.report,
+    }
     expect(telemetryOf(empty, 'm', 'full').noise).toBeNull()
   })
 
@@ -259,7 +270,11 @@ describe('what a model row cost', () => {
   })
 
   it('withholds the band, not the mean, when the scorer withheld the deviation', () => {
-    const noSd: Payload = { runs: 2, noise: { m: { full: { clean: { mean: 81 } } } }, report: FULL.report }
+    const noSd: Payload = {
+      runs: 2,
+      noise: { m: { full: { clean: { mean: 81 } } } },
+      report: FULL.report,
+    }
     expect(telemetryOf(noSd, 'm', 'full').noise).toEqual({
       runs: 2,
       clean: { mean: 81, sd: null },
@@ -273,7 +288,14 @@ describe('what a model row cost', () => {
     // figure, and the per-conversation prompt size is the row's sum divided by
     // its count. If a republish drops the telemetry this says so by name.
     const rows = (
-      report as { report: { model: string; condition: string; conversations: number; cost: { tokens: { prompt: number } } }[] }
+      report as {
+        report: {
+          model: string
+          condition: string
+          conversations: number
+          cost: { tokens: { prompt: number } }
+        }[]
+      }
     ).report
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
@@ -303,15 +325,17 @@ describe('how the table says it', () => {
   })
 
   it('rounds cost to what a reader can compare', () => {
-    expect(costText({ rounds: 5.6938, promptPerConversation: 99_884 })).toBe('5.7 rounds · 100k tokens')
+    expect(costText({ rounds: 5.6938, promptPerConversation: 99_884 })).toBe(
+      '5.7 rounds · 100k tokens',
+    )
     // Below ten thousand the "k" would lose the digit that matters.
     expect(costText({ rounds: 4, promptPerConversation: 850.4 })).toBe('4.0 rounds · 850 tokens')
   })
 
   it('prints the band and the count of cases that made it wide', () => {
-    expect(noiseText({ runs: 3, clean: { mean: 81.3, sd: 1.247 }, nodeF1: null, unstable: ['a', 'b'] })).toBe(
-      '81.3 ± 1.2 · 2 unstable',
-    )
+    expect(
+      noiseText({ runs: 3, clean: { mean: 81.3, sd: 1.247 }, nodeF1: null, unstable: ['a', 'b'] }),
+    ).toBe('81.3 ± 1.2 · 2 unstable')
     // No deviation: no "±", and not "± 0" either.
     expect(noiseText({ runs: 2, clean: { mean: 81, sd: null }, nodeF1: null, unstable: [] })).toBe(
       '81.0 · 0 unstable',

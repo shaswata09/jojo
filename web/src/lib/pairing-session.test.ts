@@ -42,4 +42,3 @@ describe('armRefresh', () => {
     expect(refresh).not.toHaveBeenCalled()
   })
 })
-

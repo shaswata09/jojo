@@ -36,13 +36,17 @@ body {
   padding: 0 0 6px;
   background: var(--page);
   color: var(--text-1);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   font-size: 13px;
   line-height: 1.45;
 }
 
 .mono {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .sr {
@@ -137,7 +141,9 @@ button {
   font: inherit;
   cursor: pointer;
   border-radius: 7px;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 button:disabled {
   cursor: default;

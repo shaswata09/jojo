@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ScoutReading } from '@jojo/service/core/proposal'
 import { usePipelinesState } from '@jojo/service/react/pipelines-context'
-import { listedByBoard } from '@jojo/service/react/use-pipelines'
+import { listedByBoard } from '@jojo/service/react/pipeline-round'
 import { useRun } from '@jojo/service/react/use-tool'
 import { staleExtension } from '@/lib/capture-bridge'
 import { unshout } from '@/lib/fill-from-posting'

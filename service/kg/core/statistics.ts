@@ -224,13 +224,7 @@ function kpisFor(all: readonly Application[], funnel: FunnelStep[]): Kpi[] {
 
   // The headline and the caption under it are now the same division, so a tile
   // can no longer read "11%" above "1 of 12".
-  const rate = (
-    id: KpiId,
-    label: string,
-    step: number,
-    verb: string,
-    typical: number,
-  ): Kpi => ({
+  const rate = (id: KpiId, label: string, step: number, verb: string, typical: number): Kpi => ({
     id,
     facts: { count: countAt(funnel, step), of: sent, typical, median: null },
     label,
@@ -265,10 +259,11 @@ function kpisFor(all: readonly Application[], funnel: FunnelStep[]): Kpi[] {
  *
  * Named `OutcomeBand`, not `Outcome`. `Outcome` is already a type in this
  * directory: the five-value union on a record (`rejected`, `withdrawn`,
- * `accepted`, `declined`, `ghosted`) declared in `kg/core/model.ts` and
- * re-exported by the sibling `seed.ts`. Two unrelated types under one name in
- * one folder is a mis-import the compiler cannot help with, because both are
- * plausible in an outcomes function's signature. It pairs with `OUTCOME_BANDS`
+ * `accepted`, `declined`, `ghosted`) declared in `kg/core/model.ts` (and, while
+ * this file sat in `src/data`, re-exported by its sibling `seed.ts`). Two
+ * unrelated types under one name in one folder is a mis-import the compiler
+ * cannot help with, because both are plausible in an outcomes function's
+ * signature. It pairs with `OUTCOME_BANDS`
  * below, which is where the labels come from.
  */
 export type OutcomeBand = { label: string; count: number }
@@ -400,7 +395,8 @@ export function statsFor(all: readonly Application[]): Stats {
  * demoralising enough already.
  */
 /** Which radar axis, so an app can say it in its own language. */
-export type HealthAxisId = 'sent' | 'replies' | 'interviews' | 'referrals' | 'followUps' | 'keptMoving'
+export type HealthAxisId =
+  'sent' | 'replies' | 'interviews' | 'referrals' | 'followUps' | 'keptMoving'
 
 /**
  * The counts every axis's sentences are made of — the same object on each

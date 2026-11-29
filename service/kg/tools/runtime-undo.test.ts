@@ -23,8 +23,14 @@ type Op = { kind: string; store: string; key: string | null }
 function world() {
   const ops: Op[] = []
   const driver = {
-    open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
-    readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
+    open: async () => ({
+      ok: true as const,
+      value: { version: 1, from: 0, migrated: [], crossTab: false },
+    }),
+    readAll: async () => ({
+      ok: true as const,
+      value: { nodes: [], edges: [], meta: [], ops: [] },
+    }),
     commit: async (batch: readonly Op[]) => {
       ops.push(...batch)
       return { ok: true as const, value: undefined }
@@ -41,7 +47,14 @@ function world() {
   const repo = createRepository({
     driver: driver as unknown as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
@@ -61,7 +74,15 @@ function world() {
     )[0]!
   const reading = (fileId: NodeId) =>
     run('fit.reading.set', { fileId, requirements: [{ text: 'PhD', essential: true }], model: 'm' })
-  return { repo, runtime, run, app, file, reading, ops, node: (id: NodeId) => repo.getSnapshot().node(id),
+  return {
+    repo,
+    runtime,
+    run,
+    app,
+    file,
+    reading,
+    ops,
+    node: (id: NodeId) => repo.getSnapshot().node(id),
     /** Read loosely: these checks span four record types. */
     props: (id: NodeId) => (repo.getSnapshot().node(id)?.props ?? {}) as Record<string, unknown>,
   }
@@ -149,7 +170,8 @@ describe("a step's own Undo", () => {
   it('never puts back an edge whose other end has since been deleted', async () => {
     const w = world()
     const app = w.app()
-    const person = w.run('vault.person.create', { name: 'Ann', applicationIds: [app] }).output as NodeId
+    const person = w.run('vault.person.create', { name: 'Ann', applicationIds: [app] })
+      .output as NodeId
     const gone = w.run('vault.person.delete', { id: person })
     w.run('application.delete', { id: app })
 
@@ -185,7 +207,10 @@ describe('the journal', () => {
     const id = w.run('assistant.thread.create', { title: 't' }).output as NodeId
     const entries: { kind: string; text: string }[] = []
     for (let i = 0; i < 40; i += 1) {
-      entries.push({ kind: 'you', text: 'q'.repeat(300) }, { kind: 'agent', text: 'a'.repeat(1500) })
+      entries.push(
+        { kind: 'you', text: 'q'.repeat(300) },
+        { kind: 'agent', text: 'a'.repeat(1500) },
+      )
       w.run('assistant.thread.set', { id, entries: [...entries] })
     }
     await w.repo.flush()
@@ -214,7 +239,14 @@ describe('writes that change nothing, and text that changes under its formatting
     const ring = w.repo.undoable.length
     const activity = w.props(id)['lastActionAt']
 
-    w.run('application.update', { id, org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'draft', note: 'real edit' })
+    w.run('application.update', {
+      id,
+      org: 'Rice',
+      role: 'AP',
+      roleTag: 'Faculty',
+      stage: 'draft',
+      note: 'real edit',
+    })
 
     expect(w.repo.undoable.length).toBe(ring)
     expect(w.props(id)['lastActionAt']).toBe(activity)
@@ -235,7 +267,11 @@ describe('writes that change nothing, and text that changes under its formatting
     w.run('vault.file.update', { id: f, note: 'URGENT send by Friday', noteFormat: '0-6:b::' })
     w.run('vault.file.note.set', { id: f, note: 'Note: URGENT send by Friday' })
     const p = w.props(f) as { note: string; noteFormat?: never }
-    expect(runsOf(p.note, p.noteFormat).filter((r) => r.bold).map((r) => r.text)).toEqual(['URGENT'])
+    expect(
+      runsOf(p.note, p.noteFormat)
+        .filter((r) => r.bold)
+        .map((r) => r.text),
+    ).toEqual(['URGENT'])
   })
 
   it('a duplicated tailored snippet keeps its bold on the same words', () => {
@@ -257,7 +293,11 @@ describe('writes that change nothing, and text that changes under its formatting
     const copy = w.run('vault.snippet.duplicate', { id }).output as NodeId
 
     const p = w.props(copy) as { body: string; bodyFormat?: never }
-    expect(runsOf(p.body, p.bodyFormat).filter((r) => r.bold).map((r) => r.text)).toEqual(['ML'])
+    expect(
+      runsOf(p.body, p.bodyFormat)
+        .filter((r) => r.bold)
+        .map((r) => r.text),
+    ).toEqual(['ML'])
   })
 })
 
@@ -266,7 +306,12 @@ describe('writes that change nothing, and text that changes under its formatting
 describe('a revert that would reach past a later write', () => {
   it("R10a: a step's Undo of the first job at an employer keeps the employer a later job is at", () => {
     const w = world()
-    const first = w.run('application.create', { org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'draft' })
+    const first = w.run('application.create', {
+      org: 'Rice',
+      role: 'AP',
+      roleTag: 'Faculty',
+      stage: 'draft',
+    })
     const second = w.app()
     const s = () => w.repo.getSnapshot()
     const org = s().one(second, 'AT', 'organisation')
@@ -276,7 +321,11 @@ describe('a revert that would reach past a later write', () => {
 
     expect(s().node(first.output as NodeId)).toBeUndefined()
     // Was 0: the org went with the first job and took the second job's AT edge.
-    expect(s().out(second, 'AT').map((e) => e.to)).toEqual([org!.id])
+    expect(
+      s()
+        .out(second, 'AT')
+        .map((e) => e.to),
+    ).toEqual([org!.id])
     expect(s().in(org!.id, 'AT')).toHaveLength(1)
   })
 
@@ -320,7 +369,12 @@ describe('a revert that would reach past a later write', () => {
 
   it('R10a: tagging a new job does not pin it — its Undo still takes it back', () => {
     const w = world()
-    const create = w.run('application.create', { org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'draft' })
+    const create = w.run('application.create', {
+      org: 'Rice',
+      role: 'AP',
+      roleTag: 'Faculty',
+      stage: 'draft',
+    })
     const id = create.output as NodeId
     const other = w.app()
     const kw = w.run('keyword.create', { name: 'ml' }).output as NodeId
@@ -390,7 +444,8 @@ describe('a revert that would reach past a later write', () => {
       ],
     }).output as { ids: NodeId[] }
     const [a, b] = ids as [NodeId, NodeId]
-    const claim = w.run('claim.add', { subject: a, predicate: 'used in', object: b }).output as NodeId
+    const claim = w.run('claim.add', { subject: a, predicate: 'used in', object: b })
+      .output as NodeId
     const delA = w.run('profile.background.delete', { id: a })
     w.run('profile.background.delete', { id: b })
 
@@ -412,7 +467,11 @@ describe('an undo with nothing left to take back', () => {
     const w = world()
     const f = w.file()
     const read = (t: string) =>
-      w.run('fit.reading.set', { fileId: f, requirements: [{ text: t, essential: true }], model: 'm' })
+      w.run('fit.reading.set', {
+        fileId: f,
+        requirements: [{ text: t, essential: true }],
+        model: 'm',
+      })
     read('PhD')
     w.run('fit.reading.clear', { fileId: f })
     read('MSc')
@@ -428,6 +487,54 @@ describe('an undo with nothing left to take back', () => {
     expect(w.repo.audit.length).toBe(audited)
     expect(JSON.stringify(w.props(f)['reading'])).toContain('MSc')
   })
+
+  /**
+   * The two refusals of ⌘Z, whole. `reason` is what the toast branches on
+   * (`undoShortcutToast` in `react/undo.ts`); the message is what the
+   * assistant and the benchmark read, so it is written out here in full —
+   * rewording it is a change to what a model is told, and should fail a test
+   * that says so rather than pass as a copy edit.
+   */
+  it('names each refusal with a reason beside the sentence the assistant reads', () => {
+    const w = world()
+    expect(w.runtime.undo()).toStrictEqual({
+      ok: false,
+      errors: [{ message: 'Nothing to undo.', code: 'tool/refused' }],
+      reason: 'nothing',
+    })
+    expect(w.runtime.redo()).toStrictEqual({
+      ok: false,
+      errors: [{ message: 'Nothing to redo.', code: 'tool/refused' }],
+      reason: 'nothing',
+    })
+
+    const f = w.file()
+    const read = (t: string) =>
+      w.run('fit.reading.set', {
+        fileId: f,
+        requirements: [{ text: t, essential: true }],
+        model: 'm',
+      })
+    read('PhD')
+    w.run('fit.reading.clear', { fileId: f })
+    read('MSc')
+    expect(w.runtime.undo()).toStrictEqual({
+      ok: false,
+      errors: [{ message: 'Nothing to undo — it has changed since', code: 'tool/refused' }],
+      reason: 'changed',
+    })
+
+    // The redo side: the clear is undone, and the reading it would clear
+    // again has been replaced since.
+    w.run('fit.reading.clear', { fileId: f })
+    expect(w.runtime.undo().ok).toBe(true)
+    read('DPhil')
+    expect(w.runtime.redo()).toStrictEqual({
+      ok: false,
+      errors: [{ message: 'Nothing to redo — it has changed since', code: 'tool/refused' }],
+      reason: 'changed',
+    })
+  })
 })
 
 describe("a step's Undo after the audit ring has turned over", () => {
@@ -439,7 +546,11 @@ describe("a step's Undo after the audit ring has turned over", () => {
     w.runtime.undo()
     w.runtime.redo()
     for (let i = 0; i < 205; i += 1) {
-      w.run('fit.reading.set', { fileId: f, requirements: [{ text: `R${String(i)}`, essential: true }], model: 'm' })
+      w.run('fit.reading.set', {
+        fileId: f,
+        requirements: [{ text: `R${String(i)}`, essential: true }],
+        model: 'm',
+      })
     }
 
     step.undo?.()
@@ -465,7 +576,9 @@ describe('application.delete', () => {
       applicationIds: [id],
     }).output as NodeId
     const s = () => w.repo.getSnapshot()
-    const deadline = s().many(id, 'ABOUT', 'in', 'timelineItem').find((i) => i.id !== other)!
+    const deadline = s()
+      .many(id, 'ABOUT', 'in', 'timelineItem')
+      .find((i) => i.id !== other)!
     const org = s().one(id, 'AT', 'organisation')!
 
     w.run('application.delete', { id })
@@ -501,8 +614,12 @@ describe('R3: deletes undone out of order', () => {
       stage: 'draft',
       deadline: '2026-09-30',
     }).output as NodeId
-    const second = w.run('application.create', { org: 'Rice', role: 'Lecturer', roleTag: 'Faculty', stage: 'draft' })
-      .output as NodeId
+    const second = w.run('application.create', {
+      org: 'Rice',
+      role: 'Lecturer',
+      roleTag: 'Faculty',
+      stage: 'draft',
+    }).output as NodeId
     const org = w.repo.getSnapshot().one(first, 'AT', 'organisation')!
     const d1 = w.run('application.delete', { id: first })
     w.run('application.delete', { id: second })
@@ -545,7 +662,8 @@ describe('R3: deletes undone out of order', () => {
     const w = world()
     const ann = w.run('vault.person.create', { name: 'Ann' }).output as NodeId
     const bob = w.run('vault.person.create', { name: 'Bob' }).output as NodeId
-    const claim = w.run('claim.add', { subject: ann, predicate: 'supervised', object: bob }).output as NodeId
+    const claim = w.run('claim.add', { subject: ann, predicate: 'supervised', object: bob })
+      .output as NodeId
     const delAnn = w.run('vault.person.delete', { id: ann })
     w.run('vault.person.delete', { id: bob })
 
@@ -601,8 +719,12 @@ describe('R3: an Undo after the employer was stood up again', () => {
 describe('R3: the stage group', () => {
   it('pins a move to Offer once the offer is edited, rather than keeping an offer at Interview', () => {
     const w = world()
-    const id = w.run('application.create', { org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'interview' })
-      .output as NodeId
+    const id = w.run('application.create', {
+      org: 'Rice',
+      role: 'AP',
+      roleTag: 'Faculty',
+      stage: 'interview',
+    }).output as NodeId
     const move = w.run('application.stage.advance', {
       id,
       stage: 'offer',
@@ -612,13 +734,20 @@ describe('R3: the stage group', () => {
 
     expect(move.undo?.()).toBe('nothing')
 
-    expect(w.props(id)).toMatchObject({ stage: 'offer', offer: { respondBy: '2026-09-12', note: 'y' } })
+    expect(w.props(id)).toMatchObject({
+      stage: 'offer',
+      offer: { respondBy: '2026-09-12', note: 'y' },
+    })
   })
 
   it('pins a close once its outcome is edited, rather than reopening with a closing outcome', () => {
     const w = world()
-    const id = w.run('application.create', { org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'interview' })
-      .output as NodeId
+    const id = w.run('application.create', {
+      org: 'Rice',
+      role: 'AP',
+      roleTag: 'Faculty',
+      stage: 'interview',
+    }).output as NodeId
     const close = w.run('application.stage.advance', { id, stage: 'closed', outcome: 'rejected' })
     w.run('application.update', { id, outcome: 'withdrawn' })
 
@@ -630,12 +759,20 @@ describe('R3: the stage group', () => {
   it('pins a move to Submitted once a reply date is added', () => {
     const w = world()
     const id = w.app()
-    const move = w.run('application.stage.advance', { id, stage: 'submitted', submittedOn: '2026-08-20' })
+    const move = w.run('application.stage.advance', {
+      id,
+      stage: 'submitted',
+      submittedOn: '2026-08-20',
+    })
     w.run('application.update', { id, firstReplyOn: '2026-08-24' })
 
     expect(move.undo?.()).toBe('nothing')
 
-    expect(w.props(id)).toMatchObject({ stage: 'submitted', submittedOn: '2026-08-20', firstReplyOn: '2026-08-24' })
+    expect(w.props(id)).toMatchObject({
+      stage: 'submitted',
+      submittedOn: '2026-08-20',
+      firstReplyOn: '2026-08-24',
+    })
   })
 })
 

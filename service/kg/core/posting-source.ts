@@ -35,7 +35,7 @@
  * the listing is the failure that would otherwise be invisible.
  */
 
-import { postingIdentity } from './capture'
+import { postingIdentity } from './posting-url'
 import type { GraphSnapshot } from './snapshot'
 import type { NodeId, StoredNode } from './model'
 

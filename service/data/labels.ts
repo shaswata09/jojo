@@ -12,8 +12,6 @@
  */
 import type { Label } from '../kg/core/model'
 
-export type { Label, LabelTone } from '../kg/core/model'
-
 export const seedLabels: Label[] = [
   { id: 'developer', name: 'Developer', tone: 'teal' },
   { id: 'research', name: 'Research', tone: 'teal' },
@@ -90,18 +88,4 @@ export const seedLabelsByRecord: Record<string, string[]> = {
   's-followup': ['waiting'],
   's-thanks': ['research', 'developer'],
   's-decline': ['negotiating'],
-}
-
-/**
- * Seeds an id from a name, at creation only.
- *
- * It used to be the whole identity rule — same name, same id, so a label typed
- * twice was one label. That is no longer true, and reading it as though it were
- * will mislead you: `addLabel` in src/lib/labels.tsx dedupes on the folded NAME
- * and mints the id through `uniqueId`, because renaming has to leave the id
- * alone or every `byRecord` edge pointing at it would break. So an id and its
- * name can legitimately disagree — several seeded ones already do.
- */
-export function toLabelId(name: string) {
-  return name.trim().toLowerCase().replace(/\s+/g, '-')
 }

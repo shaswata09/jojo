@@ -118,7 +118,10 @@ describe('scoring a run against the gold graph', () => {
       ],
       links: [{ source: 's1', target: 's2' }],
     }
-    const s = scoreWorkflow(runtime, [call('keyword.create', { name: 'systems' }), call('keyword.attach')])
+    const s = scoreWorkflow(runtime, [
+      call('keyword.create', { name: 'systems' }),
+      call('keyword.attach'),
+    ])
     expect(s.args).toEqual({ checked: 1, matched: 1 })
   })
 
@@ -166,8 +169,16 @@ describe('scoring a run against the gold graph', () => {
         { source: 'b', target: 'c' },
       ],
     }
-    const forwards = scoreWorkflow(join, [call('stats.stages'), call('stats.sources'), call('timeline.item.create')])
-    const backwards = scoreWorkflow(join, [call('stats.sources'), call('stats.stages'), call('timeline.item.create')])
+    const forwards = scoreWorkflow(join, [
+      call('stats.stages'),
+      call('stats.sources'),
+      call('timeline.item.create'),
+    ])
+    const backwards = scoreWorkflow(join, [
+      call('stats.sources'),
+      call('stats.stages'),
+      call('timeline.item.create'),
+    ])
     expect(forwards.links.f1).toBe(1)
     expect(backwards.links.f1).toBe(1)
   })

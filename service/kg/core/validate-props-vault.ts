@@ -67,9 +67,7 @@ export const fileProps = s.object({
    * rule as an application's — one module decides what a span is, and one
    * bound decides how much formatting a field may carry.
    */
-  noteFormat: s.optional(
-    s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' }),
-  ),
+  noteFormat: s.optional(s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' })),
   // Declared rather than left to unknown-key passthrough, so a wrong value is
   // caught at the trust boundary instead of reaching `sizeLabel`. The cost is
   // that a bad value fails the whole node — which is why the restore path,
@@ -134,9 +132,7 @@ export const snippetProps = s.object({
   tag: s.enum(SNIPPET_TAG_VALUES, { label: 'Tag' }),
   body: s.string({ label: 'Body', multiline: true }),
   /* The formatting over that body. See the application's, which it mirrors. */
-  bodyFormat: s.optional(
-    s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Body formatting' }),
-  ),
+  bodyFormat: s.optional(s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Body formatting' })),
   /*
    * Where a model-tailored snippet came from. See `TailoredFrom`. Declared
    * exactly, as `reading` is above; `source` is a string and not `s.id`, for
@@ -173,9 +169,7 @@ export const personProps = s.object({
   phone: s.optional(s.string({ label: 'Phone' })),
   note: s.optional(s.string({ label: 'Note', multiline: true })),
   // Formatting over `note`, as on an application. Optional, salvageable.
-  noteFormat: s.optional(
-    s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' }),
-  ),
+  noteFormat: s.optional(s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' })),
   /*
    * What the person is asked to highlight for each application. See
    * `RefereeBrief`. Declared rather than passed through, with the bounds

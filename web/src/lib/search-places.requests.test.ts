@@ -37,7 +37,11 @@ const raw = (files: Record<string, unknown>) =>
   )
 
 const SETTINGS_SOURCES = raw({
-  ...import.meta.glob('/src/routes/Settings.tsx', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('/src/routes/Settings.tsx', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
   ...import.meta.glob('/src/components/settings/*.tsx', {
     query: '?raw',
     import: 'default',
@@ -55,7 +59,11 @@ const PROFILE_SOURCES = raw({
 })
 
 const SCOUT_SOURCES = raw(
-  import.meta.glob('/src/components/scout/*.tsx', { query: '?raw', import: 'default', eager: true }),
+  import.meta.glob('/src/components/scout/*.tsx', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
 )
 
 const STATISTICS_SOURCES = raw({

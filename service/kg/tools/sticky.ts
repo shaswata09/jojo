@@ -12,6 +12,7 @@
 import type { NodeId } from '../core/model'
 import { DEFAULT_STICKY_TONE, LABEL_TONE_VALUES, MAX_STICKY_TEXT } from '../core/model'
 import { s } from '../core/schema'
+import { clamp } from './support'
 import { defineTool } from './tool'
 
 const stickyId = s.id('stickyNote', { label: 'Sticky note' })
@@ -19,10 +20,7 @@ const text = s.string({ min: 1, max: MAX_STICKY_TEXT, label: 'Note', multiline: 
 const tone = s.enum(LABEL_TONE_VALUES, { label: 'Colour' })
 
 /** A note's first few words, for the toast and the slug. */
-const gist = (note: string) => {
-  const line = note.trim().replace(/\s+/g, ' ')
-  return line.length > 48 ? `${line.slice(0, 47)}…` : line
-}
+const gist = (note: string) => clamp(note, 48)
 
 export const stickyNoteCreate = defineTool({
   name: 'sticky.note.create',

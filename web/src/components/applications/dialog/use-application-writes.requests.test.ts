@@ -26,7 +26,9 @@ describe('Q185 — creating an application starts its fit assessment', () => {
 
   it('reads the posting the record came from, or the one at its URL', () => {
     expect(prewarm).toMatch(/: postingSourceForUrl\(graph, form\.url\.trim\(\) \|\| undefined\)/)
-    expect(prewarm).toMatch(/void readFit\(\{ fileId: source\.fileId, name: source\.name, settings \}\)/)
+    expect(prewarm).toMatch(
+      /void readFit\(\{ fileId: source\.fileId, name: source\.name, settings \}\)/,
+    )
   })
 
   it('skips only what could not be measured: no posting, no model, no background', () => {

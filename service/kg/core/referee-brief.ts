@@ -29,7 +29,10 @@ const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
  * other eleven.
  */
 export function parseHighlights(input: string | readonly string[]): string[] {
-  const parts = typeof input === 'string' ? input.split(/[,;\n\r]+/) : input.flatMap((item) => item.split(/[,;\n\r]+/))
+  const parts =
+    typeof input === 'string'
+      ? input.split(/[,;\n\r]+/)
+      : input.flatMap((item) => item.split(/[,;\n\r]+/))
   const seen = new Set<string>()
   const out: string[] = []
   for (const raw of parts) {

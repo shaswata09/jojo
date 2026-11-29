@@ -118,7 +118,10 @@ describe('the deadline is ticked off when the application goes in (Q349)', () =>
     const moves: [string, (app: NodeId) => Record<string, unknown>][] = [
       ['application.stage.set', (id) => ({ id, stage: 'submitted' })],
       ['application.update', (id) => ({ id, stage: 'submitted' })],
-      ['application.stage.advance', (id) => ({ id, stage: 'submitted', submittedOn: '2026-10-10' })],
+      [
+        'application.stage.advance',
+        (id) => ({ id, stage: 'submitted', submittedOn: '2026-10-10' }),
+      ],
       // Straight past Submitted: an interview booked off the back of it meets the deadline too.
       ['application.stage.set', (id) => ({ id, stage: 'interview' })],
       // Withdrawn before it went in: nothing is owed by that date any more.

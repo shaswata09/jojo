@@ -4,7 +4,7 @@ import { Kbd } from '@/components/guide/Kbd'
 import { Go } from '@/components/guide/overview/Go'
 import { StageRail } from '@/components/guide/overview/StageRail'
 import { STAGE_ASKS } from '@/components/guide/overview/stage-asks'
-import { STAGES } from '@/data/seed'
+import { STAGES } from '@/lib/stage-visuals'
 import { applicationsPath, statisticsPath } from '@/lib/links'
 import { useDomain } from '@/i18n/domain'
 

@@ -20,7 +20,7 @@
  * failure the `FieldMeta` header in `kg/core/schema.ts` names.
  */
 
-import { displayName } from '@/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import type { NodeType, StoredNode } from '@jojo/service/core/model'
 import type { FieldMeta } from '@jojo/service/core/schema'
 import { labelOf } from '@jojo/service/core/ontology'

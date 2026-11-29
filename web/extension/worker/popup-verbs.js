@@ -60,7 +60,13 @@ export async function onGetCapture(message, sendResponse) {
   const found = (await read()).find((c) => c.id === id)
   sendResponse(
     found
-      ? { ok: true, url: found.url, title: found.title, capturedAt: found.capturedAt, html: found.html }
+      ? {
+          ok: true,
+          url: found.url,
+          title: found.title,
+          capturedAt: found.capturedAt,
+          html: found.html,
+        }
       : { ok: false, reason: 'That page is no longer kept.' },
   )
 }
@@ -99,9 +105,7 @@ export async function onSetRouting(message, sendResponse) {
     models: Object.fromEntries(
       MODEL_HOSTS.map((host) => [
         host,
-        typeof message.models?.[host] === 'boolean'
-          ? message.models[host]
-          : current.models[host],
+        typeof message.models?.[host] === 'boolean' ? message.models[host] : current.models[host],
       ]),
     ),
     network: typeof message.network === 'boolean' ? message.network : current.network,

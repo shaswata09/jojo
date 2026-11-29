@@ -221,19 +221,24 @@ describe('an application checklist', () => {
     const h = harness()
     const id = anApplication(h)
 
-    roundTrip(h, 'application.checklist.draft.add', {
-      id,
-      items: [{ text: 'Order an official transcript' }, { text: 'Ask Dr. Rao for a letter' }],
-      model: 'gemma_4_31b',
-    }, (added: number) => {
-      expect(added).toBe(2)
-      const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
-      expect(list.map((i) => i.text)).toEqual([
-        'Order an official transcript',
-        'Ask Dr. Rao for a letter',
-      ])
-      expect(list[0]?.by?.model).toBe('gemma_4_31b')
-    })
+    roundTrip(
+      h,
+      'application.checklist.draft.add',
+      {
+        id,
+        items: [{ text: 'Order an official transcript' }, { text: 'Ask Dr. Rao for a letter' }],
+        model: 'gemma_4_31b',
+      },
+      (added: number) => {
+        expect(added).toBe(2)
+        const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
+        expect(list.map((i) => i.text)).toEqual([
+          'Order an official transcript',
+          'Ask Dr. Rao for a letter',
+        ])
+        expect(list[0]?.by?.model).toBe('gemma_4_31b')
+      },
+    )
 
     roundTrip(h, 'application.checklist.item.add', { id, text: 'Register for the portal' }, () => {
       const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
@@ -253,10 +258,15 @@ describe('an application checklist', () => {
       const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
       expect(list[0]?.doneOn).toBeDefined()
     })
-    roundTrip(h, 'application.checklist.item.set', { id, itemId, text: 'Order two transcripts' }, () => {
-      const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
-      expect(list[0]).toMatchObject({ id: itemId, text: 'Order two transcripts' })
-    })
+    roundTrip(
+      h,
+      'application.checklist.item.set',
+      { id, itemId, text: 'Order two transcripts' },
+      () => {
+        const list = h.repo.getSnapshot().node(id, 'application')?.props.checklist ?? []
+        expect(list[0]).toMatchObject({ id: itemId, text: 'Order two transcripts' })
+      },
+    )
     roundTrip(h, 'application.checklist.item.remove', { id, itemId }, () => {
       const application = h.repo.getSnapshot().node(id, 'application')
       // The KEY leaves the props, not an empty array: an application that never
@@ -343,18 +353,30 @@ describe('vault snippets', () => {
 describe('sticky notes', () => {
   it('writes, edits and removes one, each undoably', () => {
     const h = harness()
-    roundTrip<string>(h, 'sticky.note.create', { text: '  Ask Maria about the visa letter ' }, (id) => {
-      const stored = h.repo.getSnapshot().node(id as never, 'stickyNote')
-      expect(stored?.props.text).toBe('Ask Maria about the visa letter')
-      // The colour of a paper sticky when none was picked.
-      expect(stored?.props.tone).toBe('amber')
-    })
+    roundTrip<string>(
+      h,
+      'sticky.note.create',
+      { text: '  Ask Maria about the visa letter ' },
+      (id) => {
+        const stored = h.repo.getSnapshot().node(id as never, 'stickyNote')
+        expect(stored?.props.text).toBe('Ask Maria about the visa letter')
+        // The colour of a paper sticky when none was picked.
+        expect(stored?.props.tone).toBe('amber')
+      },
+    )
 
-    const note = okOr(h.runtime.run('sticky.note.create', { text: 'Call the registrar', tone: 'pink' })) as never
-    roundTrip(h, 'sticky.note.update', { id: note, text: 'Call the registrar before 4', tone: 'green' }, () => {
-      const stored = h.repo.getSnapshot().node(note, 'stickyNote')
-      expect(stored?.props).toMatchObject({ text: 'Call the registrar before 4', tone: 'green' })
-    })
+    const note = okOr(
+      h.runtime.run('sticky.note.create', { text: 'Call the registrar', tone: 'pink' }),
+    ) as never
+    roundTrip(
+      h,
+      'sticky.note.update',
+      { id: note, text: 'Call the registrar before 4', tone: 'green' },
+      () => {
+        const stored = h.repo.getSnapshot().node(note, 'stickyNote')
+        expect(stored?.props).toMatchObject({ text: 'Call the registrar before 4', tone: 'green' })
+      },
+    )
     roundTrip(h, 'sticky.note.delete', { id: note }, () => {
       expect(h.repo.getSnapshot().node(note)).toBeUndefined()
     })
@@ -568,7 +590,15 @@ describe('conversations', () => {
   const TURNS = [
     { kind: 'you', text: 'What am I waiting on?' },
     { kind: 'note', text: 'Let me look.' },
-    { kind: 'step', tool: 'memory.list', title: 'List records', effect: 'read', args: {}, status: 'done', detail: '[]' },
+    {
+      kind: 'step',
+      tool: 'memory.list',
+      title: 'List records',
+      effect: 'read',
+      args: {},
+      status: 'done',
+      detail: '[]',
+    },
     { kind: 'answer', text: 'Nothing yet.' },
     { kind: 'error', text: 'Nothing answered.' },
   ]

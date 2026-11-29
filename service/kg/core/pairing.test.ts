@@ -125,8 +125,12 @@ describe('a pairing that works', () => {
     expect(completed.ok).toBe(true)
     if (!completed.ok) return
 
-    expect([...completed.value.offererToAnswerer]).toEqual([...accepted.value.keys.offererToAnswerer])
-    expect([...completed.value.answererToOfferer]).toEqual([...accepted.value.keys.answererToOfferer])
+    expect([...completed.value.offererToAnswerer]).toEqual([
+      ...accepted.value.keys.offererToAnswerer,
+    ])
+    expect([...completed.value.answererToOfferer]).toEqual([
+      ...accepted.value.keys.answererToOfferer,
+    ])
   })
 
   it('gives each direction its own key', async () => {

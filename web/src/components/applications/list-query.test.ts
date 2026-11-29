@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Application } from '@/data/seed'
+import type { Application } from '@jojo/service/core/model'
 import { compareApplications, countByStage, emptyReason, filterApplications } from './list-query'
 
 const yes = () => true

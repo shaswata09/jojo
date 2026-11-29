@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { useOrganisations } from '@jojo/service/react/use-organisations'
 import { orgPath } from '@/lib/links'
 import { Panel, PanelTitle } from '@/components/common/Panel'
-import { hostOf } from '@/components/vault/links/url'
-import type { Application } from '@/data/seed'
+import { hostOf } from '@jojo/service/core/url'
+import type { Application } from '@jojo/service/core/model'
 import { useDomain } from '@/i18n/domain'
 
 /** The record's flat fields, two columns wide when there is room for two. */

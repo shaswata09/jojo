@@ -4,8 +4,8 @@ import { Link } from 'react-router'
 import { Trans, useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Panel } from '@/components/common/Panel'
-import { WEEKDAYS, buildMonth, stepMonth } from '@/data/calendar'
-import { isoOf, partsOf } from '@/data/timeline'
+import { WEEKDAYS, buildMonth, stepMonth } from '@jojo/service/core/calendar'
+import { isoOf, partsOf } from '@jojo/service/core/dates'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useDialogs } from '@/lib/dialogs-context'
@@ -64,7 +64,7 @@ export function GlancePanel() {
   const { t, i18n } = useTranslation('dashboard')
   const lang = i18n.language
   // Day names come from the reader's locale rather than from the English
-  // tables in `data/calendar`; the month heading from `domain.monthYearParts`.
+  // tables in `core/calendar`; the month heading from `domain.monthYearParts`.
   const dayName = (year: number, month: number, day: number) =>
     new Intl.DateTimeFormat(intlLocale(lang), { month: 'long', day: 'numeric' }).format(
       new Date(year, month - 1, day),

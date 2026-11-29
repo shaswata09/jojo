@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Feather } from '@react-native-vector-icons/feather/static'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import type { RouteProp } from '@react-navigation/native'
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { MonthPickerSheet } from '@/components/common/DateField'
 import { ItemMenu, SnoozeMenu } from '@/components/common/ItemMenus'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -14,8 +15,8 @@ import { Divider, Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
 import { WEEKDAYS, buildMonth, stepMonth } from '@jojo/service/core/calendar'
 import { TODAY_PARTS } from '@/lib/today'
-import { compareItems, isoOf, partsOf, timeLabel } from '@jojo/service/data/timeline'
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import { compareItems, isoOf, partsOf, timeLabel } from '@jojo/service/core/dates'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { markColor, markOf } from '@/lib/marks'
 import type { Mark } from '@/lib/marks'
 import { exportCalendar } from '@/lib/calendar-export'
@@ -73,14 +74,14 @@ export function CalendarScreen() {
   // even when this screen was already mounted on another month.
   // Cleared once applied, so following the same link again after paging away
   // still moves the calendar — keyed on the value, a repeat changed nothing.
-  const navigation = useNavigation()
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList, 'Calendar'>>()
   const linkDate = route.params?.date
   useEffect(() => {
     if (!linkDate) return
     const { y, m, d } = partsOf(linkDate)
     setView({ year: y, month: m })
     setSelected(d)
-    navigation.setParams({ date: undefined } as never)
+    navigation.setParams({ date: undefined })
   }, [linkDate, navigation])
 
   /*
@@ -176,7 +177,7 @@ export function CalendarScreen() {
       // `date` picks the day; `focus` then lights the item on it (the graph's
       // Open on an event lands here — an event is not in the Vault's reminders).
       focus={route.params?.focus}
-      onArrived={() => navigation.setParams({ options: undefined, focus: undefined } as never)}
+      onArrived={() => navigation.setParams({ options: undefined, focus: undefined })}
       actions={
         <>
           {/*

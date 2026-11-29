@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
-import { columnName, MAX_CELL_TEXT, safeLink, sheetName, toCsv, toXlsx, type Table } from './spreadsheet'
+import {
+  columnName,
+  MAX_CELL_TEXT,
+  safeLink,
+  sheetName,
+  toCsv,
+  toXlsx,
+  type Table,
+} from './spreadsheet'
 
 const table: Table = {
   headers: ['Employer', 'Posting link', 'Notes'],
   widths: [20, 30, 40],
   rows: [
-    ['Rice', { text: 'https://jobs.rice.edu/1?a=1&b=2', link: 'https://jobs.rice.edu/1?a=1&b=2' }, 'Zürich & <b> "q"'],
+    [
+      'Rice',
+      { text: 'https://jobs.rice.edu/1?a=1&b=2', link: 'https://jobs.rice.edu/1?a=1&b=2' },
+      'Zürich & <b> "q"',
+    ],
     ['=SUM(A1)', { text: 'javascript:alert(1)', link: 'javascript:alert(1)' }, ''],
   ],
 }
@@ -47,7 +59,10 @@ describe('toCsv', () => {
   })
 
   it('writes a link cell as its text, and drops control characters', () => {
-    const out = toCsv({ headers: ['a'], rows: [[{ text: 'https://x.edu', link: 'https://x.edu' }], ['a\u0007b']] })
+    const out = toCsv({
+      headers: ['a'],
+      rows: [[{ text: 'https://x.edu', link: 'https://x.edu' }], ['a\u0007b']],
+    })
     expect(out.split('\r\n').slice(1, 3)).toEqual(['https://x.edu', 'ab'])
   })
 })
@@ -93,7 +108,9 @@ describe('toXlsx', () => {
   })
 
   it('removes characters XML cannot carry, which would corrupt the workbook', () => {
-    const sheet = parts(toXlsx({ headers: ['a'], rows: [['ok\u0000\u000Bstill ok']] }, 's'))['xl/worksheets/sheet1.xml']!
+    const sheet = parts(toXlsx({ headers: ['a'], rows: [['ok\u0000\u000Bstill ok']] }, 's'))[
+      'xl/worksheets/sheet1.xml'
+    ]!
     expect(sheet).toContain('okstill ok')
   })
 
@@ -118,7 +135,15 @@ describe('toXlsx', () => {
 
 describe('columnName and sheetName', () => {
   it('spells columns the way Excel does', () => {
-    expect([0, 25, 26, 51, 52, 701, 702].map(columnName)).toEqual(['A', 'Z', 'AA', 'AZ', 'BA', 'ZZ', 'AAA'])
+    expect([0, 25, 26, 51, 52, 701, 702].map(columnName)).toEqual([
+      'A',
+      'Z',
+      'AA',
+      'AZ',
+      'BA',
+      'ZZ',
+      'AAA',
+    ])
   })
 
   it('keeps a sheet name within 31 characters and falls back when nothing is left', () => {

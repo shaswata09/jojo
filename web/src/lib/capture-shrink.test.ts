@@ -62,7 +62,8 @@ describe('a page over the cap', () => {
   })
 
   it('leaves the text of the posting byte-for-byte alone', () => {
-    const text = '<h1>Staff Engineer — Ümlaut & “quotes” 🚀</h1><p>Requirements: PyTorch, 5+ years.</p>'
+    const text =
+      '<h1>Staff Engineer — Ümlaut & “quotes” 🚀</h1><p>Requirements: PyTorch, 5+ years.</p>'
     const html = `${text}<img src="${uri('p', 9000)}">`
     const r = shrink(html, bytes(text) + 200)
     expect(r.html!.startsWith(text)).toBe(true)

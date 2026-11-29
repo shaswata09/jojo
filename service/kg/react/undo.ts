@@ -38,7 +38,7 @@ import { standingFor } from '../repo/journal'
 import type { JournalEntry } from '../repo/journal'
 import { NothingToRevert } from '../repo/repository'
 import type { Repository } from '../repo/repository'
-import type { ToolResult } from '../tools/runtime'
+import type { StepResult } from '../tools/runtime'
 import { useKg } from './kg-context'
 import { useToast } from './toast'
 import type { ToastOptions } from './toast'
@@ -133,7 +133,13 @@ export type Undoable<T> = {
 function movedOn(journal: UndoJournal, entry: JournalEntry): boolean {
   const ring = journal.undoable
   const touched = new Set([...entry.nodes, ...entry.edges].map((d) => d.id))
-  const since = ring.slice(0, Math.max(0, ring.findIndex((e) => e.id === entry.id)))
+  const since = ring.slice(
+    0,
+    Math.max(
+      0,
+      ring.findIndex((e) => e.id === entry.id),
+    ),
+  )
   return since.some((e) => [...e.nodes, ...e.edges].some((d) => touched.has(d.id)))
 }
 
@@ -277,13 +283,18 @@ export function useUndoable(): <T>(write: () => T) => Undoable<T> {
  * agent reads it. Shown as written, a Japanese screen answered the shortcut
  * in English. So the refusal and the verb are said again through `text`, and
  * the label only where `text` can say it (`DomainText.undo.journal`).
+ *
+ * Which refusal it was comes from the result's `reason`, not from its
+ * message: the message is prose for the assistant, and matching it against
+ * the catalog's English made the "it has changed since" toast depend on two
+ * sentences staying identical.
  */
 export function undoShortcutToast(
-  result: ToolResult<void>,
+  result: StepResult,
   direction: 'undo' | 'redo',
   text: DomainText,
 ): ToastOptions {
-  if (!result.ok) return { title: text.undo.refused(direction, result.errors[0]?.message) }
+  if (!result.ok) return { title: text.undo.refused(direction, result.reason) }
   const label =
     result.announcement.description === undefined
       ? undefined

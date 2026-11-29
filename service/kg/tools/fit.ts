@@ -36,7 +36,7 @@ import { defineTool } from './tool'
 const fileId = s.id('file', { label: 'Posting' })
 
 /** The document's name, for a toast that has to say which posting. */
-const nameOf = (m: GraphSnapshot, id: NodeId): string => m.node(id, 'file')?.props.name ?? ''
+const fileNameOf = (m: GraphSnapshot, id: NodeId): string => m.node(id, 'file')?.props.name ?? ''
 
 export const fitReadingSet = defineTool({
   name: 'fit.reading.set',
@@ -96,7 +96,7 @@ export const fitReadingSet = defineTool({
 
   describe: (input, _output, m) => ({
     title: 'Posting read',
-    description: nameOf(m, input.fileId),
+    description: fileNameOf(m, input.fileId),
   }),
 })
 
@@ -151,7 +151,7 @@ export const fitReadingClear = defineTool({
 
   describe: (input, _output, m) => ({
     title: 'Fit reading cleared',
-    description: nameOf(m, input.fileId),
+    description: fileNameOf(m, input.fileId),
     tone: 'danger',
   }),
 })

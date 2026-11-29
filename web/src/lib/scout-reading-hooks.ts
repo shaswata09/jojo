@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { postingIdentity } from '@jojo/service/core/capture'
+import { postingIdentity } from '@jojo/service/core/posting-url'
 import type { NodeId } from '@jojo/service/core/model'
 import { postingPreview, scoutReading } from '@jojo/service/core/proposal'
 import type { ScoutReading } from '@jojo/service/core/proposal'

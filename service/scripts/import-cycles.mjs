@@ -31,7 +31,13 @@ import ts from 'typescript'
 
 /** Relative VALUE specifiers in `source`: every top-level import and re-export not erased. */
 export function valueSpecsIn(source) {
-  const file = ts.createSourceFile('x.tsx', source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)
+  const file = ts.createSourceFile(
+    'x.tsx',
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    ts.ScriptKind.TSX,
+  )
   const out = []
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement)) {

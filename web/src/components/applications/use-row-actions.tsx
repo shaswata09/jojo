@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { displayName, type Application, type Stage } from '@/data/seed'
+import { displayName, type Application, type Stage } from '@jojo/service/core/model'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { ACTION_PHRASES } from '@jojo/service/core/domain-text'
 import { useDialogs } from '@/lib/dialogs-context'

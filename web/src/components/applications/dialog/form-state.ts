@@ -1,4 +1,5 @@
-import type { Application, RoleTag, Source, Stage } from '@/data/seed'
+import type { Application, RoleTag, Source, Stage } from '@jojo/service/core/model'
+import { isOpenableUrl } from '@jojo/service/core/url'
 import { i18next } from '@/i18n/i18n'
 import { refKey } from '@/lib/ids'
 
@@ -108,21 +109,6 @@ export function hasUnsaved(
   )
 }
 
-/**
- * A URL a browser can actually open.
- *
- * `new URL` alone is not the test: 'javascript:alert(1)' parses perfectly and
- * would end up behind the posting link on the application's own page.
- */
-function isOpenableUrl(value: string) {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
 export function validate(form: FormState): Errors {
   const errors: Errors = {}
   const t = (key: string) => i18next.t(`applications:validation.${key}`)
@@ -131,6 +117,10 @@ export function validate(form: FormState): Errors {
   if (!form.role.trim()) errors.role = t('role')
   if (!form.roleTag) errors.roleTag = t('roleTag')
 
+  // `isOpenableUrl` is the shared validator (`kg/core/url.ts`), the same one the
+  // phone's sheet asks: `new URL` alone is not the test, because
+  // 'javascript:alert(1)' parses perfectly and would end up behind the posting
+  // link on the application's own page.
   if (form.url.trim() && !isOpenableUrl(form.url.trim())) errors.url = t('url')
 
   // A date field hands back '' or an ISO string, but it degrades to a plain

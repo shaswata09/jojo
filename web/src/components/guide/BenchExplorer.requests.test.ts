@@ -18,7 +18,12 @@ import reasoningSource from './ReasoningTables.tsx?raw'
 
 describe('Q161 — the Tools page shows the benchmark', () => {
   it('renders the results tables, the diagrams and the explorer', () => {
-    for (const tag of ['<ToolBenchTable />', '<ReasoningTables />', '<BenchAxesDiagram />', '<BenchExplorer />']) {
+    for (const tag of [
+      '<ToolBenchTable />',
+      '<ReasoningTables />',
+      '<BenchAxesDiagram />',
+      '<BenchExplorer />',
+    ]) {
       expect(pageSource, tag).toContain(tag)
     }
   })
@@ -32,7 +37,9 @@ describe('Q161 — the Tools page shows the benchmark', () => {
 
 describe('Q222 — one case, opened', () => {
   it('offers the conversation, its workflow and what it expects', () => {
-    expect(explorerSource).toMatch(/const TABS: readonly Tab\[\] = \[[^\]]*'Conversation'[^\]]*'Workflow'[^\]]*'Expected'/)
+    expect(explorerSource).toMatch(
+      /const TABS: readonly Tab\[\] = \[[^\]]*'Conversation'[^\]]*'Workflow'[^\]]*'Expected'/,
+    )
   })
 
   it('shows each turn’s chat input', () => {
@@ -40,13 +47,17 @@ describe('Q222 — one case, opened', () => {
   })
 
   it('draws the ground-truth workflow with React Flow', () => {
-    expect(explorerSource).toMatch(/tab === 'Workflow' \?[\s\S]*?<WorkflowFlow conversation=\{selected\} \/>/)
+    expect(explorerSource).toMatch(
+      /tab === 'Workflow' \?[\s\S]*?<WorkflowFlow conversation=\{selected\} \/>/,
+    )
     expect(flowSource).toMatch(/from '@xyflow\/react'/)
     expect(flowSource).toMatch(/<ReactFlow\b[\s\S]*?edges=\{edges\}/)
   })
 
   it('shows the expected outputs', () => {
-    expect(explorerSource).toContain("{tab === 'Expected' ? <ExpectedView conversation={selected} /> : null}")
+    expect(explorerSource).toContain(
+      "{tab === 'Expected' ? <ExpectedView conversation={selected} /> : null}",
+    )
     expect(explorerSource).toContain('{selected.finalState.map((check, i) => (')
   })
 })

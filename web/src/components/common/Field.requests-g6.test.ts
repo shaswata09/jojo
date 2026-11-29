@@ -5,9 +5,9 @@ import field from '@/components/common/Field.tsx?raw'
  * Q154 — a web-address field shows a go-to icon at its right that opens the
  * link in a new tab.
  *
- * What may be opened is `openHref`'s decision and `vault/links/url.test.ts`
- * pins it. This pins the other half: that a URL field actually draws the
- * button, at its right edge, opening a new tab. Source read (D20).
+ * What may be opened is `openHref`'s decision and `kg/core/url.test.ts` (in the
+ * service package) pins it. This pins the other half: that a URL field actually
+ * draws the button, at its right edge, opening a new tab. Source read (D20).
  */
 const code = field
   .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')

@@ -1,4 +1,4 @@
-import type { Snippet, SnippetTag } from '@/data/vault'
+import type { Snippet, SnippetTag } from '@jojo/service/core/model'
 
 /** The editor's working copy. `id` is null until the snippet has been saved once. */
 export type Draft = {

@@ -115,7 +115,8 @@ export const CLOUD_TERMS_EN = {
   liability: {
     party:
       'You are the account holder and the party to that agreement — jojo ships no key and makes no request of its own.',
-    breach: 'Compliance with {{short}}’s terms is yours, and jojo accepts no liability for any breach of them.',
+    breach:
+      'Compliance with {{short}}’s terms is yours, and jojo accepts no liability for any breach of them.',
   },
 } as const
 

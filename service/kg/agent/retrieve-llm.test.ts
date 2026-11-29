@@ -110,14 +110,20 @@ describe('pickTools', () => {
   it('returns null when the chooser is unreachable, refuses, or rambles', async () => {
     // Every one of these means "fall back to the lexicon", which is offline and
     // cannot fail — so a chooser that is down costs latency, never capability.
-    const thrown = await pickTools({
-      ask: () => Promise.reject(new Error('ECONNREFUSED')),
-    }, 'x')
+    const thrown = await pickTools(
+      {
+        ask: () => Promise.reject(new Error('ECONNREFUSED')),
+      },
+      'x',
+    )
     expect(thrown).toBeNull()
 
-    const refused = await pickTools({
-      ask: async (): Promise<Turn> => ({ ok: false, kind: 'refused', reason: '429' }),
-    }, 'x')
+    const refused = await pickTools(
+      {
+        ask: async (): Promise<Turn> => ({ ok: false, kind: 'refused', reason: '429' }),
+      },
+      'x',
+    )
     expect(refused).toBeNull()
 
     expect(await pickTools({ ask: answering('sure, use the list tool') }, 'x')).toBeNull()

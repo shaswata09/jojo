@@ -36,7 +36,11 @@ export const fields = {
   roleTag: s.optional(s.string({ min: 1, label: 'Role type' })),
   stage: s.optional(s.enum(STAGE_VALUES, { label: 'Stage' })),
   note: s.optional(
-    s.string({ label: 'Note', multiline: true, description: 'The whole note. An empty string deletes it.' }),
+    s.string({
+      label: 'Note',
+      multiline: true,
+      description: 'The whole note. An empty string deletes it.',
+    }),
   ),
   /*
    * The note editor's formatting, sent with the text it belongs to — so the
@@ -83,7 +87,10 @@ export function offerWrite(
   current: ApplicationProps,
   offer: Offer | null | undefined,
   wire: string | undefined,
-): { offer?: Offer | undefined; offerNoteFormat?: ApplicationProps['offerNoteFormat'] | undefined } {
+): {
+  offer?: Offer | undefined
+  offerNoteFormat?: ApplicationProps['offerNoteFormat'] | undefined
+} {
   if (offer === null) return { offer: undefined, offerNoteFormat: undefined }
   if (offer === undefined) {
     if (wire === undefined || current.offer === undefined) return {}
@@ -93,18 +100,6 @@ export function offerWrite(
   const moved = formatWrite(current.offer?.note ?? '', offer.note, current.offerNoteFormat, wire)
   return { offer, offerNoteFormat: moved?.value }
 }
-
-/**
- * A blank string clears the field rather than storing one.
- *
- * The form hands back `form.location.trim() || undefined`, and under
- * `exactOptionalPropertyTypes` an explicit `undefined` cannot cross a parsed
- * schema at all — `s.optional` drops the key. So emptiness arrives as `''`, and
- * the difference between "left blank" and "cleared" is settled here, once,
- * rather than in each of the nine fields.
- */
-export const cleared = (value: string | undefined) =>
-  value === undefined ? undefined : value.trim() || undefined
 
 /* --------------------------------- helpers -------------------------------- */
 

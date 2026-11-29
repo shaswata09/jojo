@@ -138,7 +138,10 @@ describe('reading the reply', () => {
    * lines are not in its source would be read, correctly, as all new.
    */
   const DOC_BASE = `## Summary\nI build distributed systems.\n\n## Publications\n${'A paper about things.\n'.repeat(12)}`
-  const DOC = DOC_BASE.replace('I build distributed systems.', 'I build distributed systems **for hiring committees**.')
+  const DOC = DOC_BASE.replace(
+    'I build distributed systems.',
+    'I build distributed systems **for hiring committees**.',
+  )
   const DOC_BRIEF = { ...BRIEF, base: DOC_BASE }
 
   it('keeps a good document and says it is marked', () => {
@@ -199,7 +202,9 @@ describe('reading the reply', () => {
     const out = readTailored(plain, DOC_BRIEF)
     expect(out.ok && out.marked).toBe(true)
     expect(out.ok && out.body).toContain('**for hiring committees**')
-    expect(out.ok && out.notes.join(' ')).toMatch(/1 changed passage the model left unmarked is now marked/)
+    expect(out.ok && out.notes.join(' ')).toMatch(
+      /1 changed passage the model left unmarked is now marked/,
+    )
   })
 
   it('unmarks a passage the model marked but did not change, and says it did', () => {
@@ -214,7 +219,10 @@ describe('reading the reply', () => {
 
   it('refuses a reply whose only marks were on text it did not change', () => {
     // The take that bolded lines and changed none: measured, it is the source.
-    const out = readTailored(DOC_BASE.replace('I build distributed systems.', '**I build distributed systems.**'), DOC_BRIEF)
+    const out = readTailored(
+      DOC_BASE.replace('I build distributed systems.', '**I build distributed systems.**'),
+      DOC_BRIEF,
+    )
     expect(out.ok).toBe(false)
     expect(!out.ok && out.reason).toMatch(/without changing anything/)
   })

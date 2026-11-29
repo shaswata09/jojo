@@ -41,7 +41,7 @@ import { s } from '../core/schema'
 import type { NodeId } from '../core/model'
 import { MAX_PROPOSAL_READING, PIPELINE_KINDS } from '../core/model'
 import type { ToolName } from './index'
-import { nameOf } from './support'
+import { clamp, nameOf } from './support'
 import { defineTool } from './tool'
 
 const proposalId = s.id('proposal', { label: 'Suggestion' })
@@ -49,11 +49,7 @@ const proposalId = s.id('proposal', { label: 'Suggestion' })
 /** One line, in the user's language. Long enough to name a record, not a plan. */
 const TITLE_MAX = 120
 
-const trimTitle = (text: string) => {
-  const clean = text.trim().replace(/\s+/g, ' ')
-  if (clean.length === 0) return 'Suggested change'
-  return clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1)}…` : clean
-}
+const trimTitle = (text: string) => clamp(text, TITLE_MAX, 'Suggested change')
 
 /* --------------------------------- raising -------------------------------- */
 
@@ -276,7 +272,10 @@ export const proposalFail = defineTool({
       error: input.error.trim(),
     })
   },
-  describe: (input, _output, m) => ({ title: 'Could not be applied', description: nameOf(m, input.id) }),
+  describe: (input, _output, m) => ({
+    title: 'Could not be applied',
+    description: nameOf(m, input.id),
+  }),
 })
 
 /**

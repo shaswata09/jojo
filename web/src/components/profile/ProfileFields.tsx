@@ -2,7 +2,7 @@ import type { ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field } from '@/components/common/Field'
 import { Panel, PanelTitle } from '@/components/common/Panel'
-import type { ProfileText } from '@/data/profile'
+import type { ProfileText } from '@jojo/service/core/model'
 
 type Setter = (key: keyof ProfileText) => (event: ChangeEvent<HTMLInputElement>) => void
 

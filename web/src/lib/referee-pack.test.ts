@@ -33,8 +33,16 @@ describe('refereeTable', () => {
   it('reads one row per application, with the brief and the materials', () => {
     const t = refereeTable([
       {
-        application: app({ url: 'https://jobs.rice.edu/42', location: 'Houston', appliedOn: '2026-09-01' }),
-        brief: { applicationId: 'application:1', highlights: ['teaching', 'NSF CAREER'], note: 'Due 15 Oct' },
+        application: app({
+          url: 'https://jobs.rice.edu/42',
+          location: 'Houston',
+          appliedOn: '2026-09-01',
+        }),
+        brief: {
+          applicationId: 'application:1',
+          highlights: ['teaching', 'NSF CAREER'],
+          note: 'Due 15 Oct',
+        },
         materials: ['CV.pdf', 'Research statement.txt'],
       },
     ])
@@ -58,7 +66,9 @@ describe('refereeTable', () => {
   })
 
   it('keeps an unsafe posting URL as text, not a link', () => {
-    const [row] = refereeTable([{ application: app({ url: 'javascript:alert(1)' }), materials: [] }]).rows
+    const [row] = refereeTable([
+      { application: app({ url: 'javascript:alert(1)' }), materials: [] },
+    ]).rows
     expect(row?.[2]).toBe('javascript:alert(1)')
   })
 })
@@ -68,7 +78,9 @@ describe('appliedDate', () => {
     // `submittedOn` is what the Stage dates panel corrects; `appliedOn` is
     // filled once. Reading them the other way round here made the list a
     // referee received disagree with Statistics. See core/sent-on.
-    expect(appliedDate(app({ appliedOn: '2026-09-01', submittedOn: '2026-08-30' }))).toBe('2026-08-30')
+    expect(appliedDate(app({ appliedOn: '2026-09-01', submittedOn: '2026-08-30' }))).toBe(
+      '2026-08-30',
+    )
     expect(appliedDate(app({ appliedOn: '2026-09-01' }))).toBe('2026-09-01')
     expect(appliedDate(app())).toBe('')
   })
@@ -76,7 +88,9 @@ describe('appliedDate', () => {
 
 describe('folders and entries', () => {
   it('names a folder for the job, and keeps two identical jobs apart', () => {
-    expect(folderNames([app(), app({ id: 'application:2' }), app({ org: 'Yale', role: 'Lecturer' })])).toEqual([
+    expect(
+      folderNames([app(), app({ id: 'application:2' }), app({ org: 'Yale', role: 'Lecturer' })]),
+    ).toEqual([
       'Rice University — Assistant Professor of Statistics',
       'Rice University — Assistant Professor of Statistics (2)',
       'Yale — Lecturer',
@@ -91,7 +105,13 @@ describe('folders and entries', () => {
   it('lays documents out per folder, unique within each, and lists what it wrote', () => {
     const bytes = new Uint8Array([1])
     const { entries, listed } = packEntries([
-      { folder: 'Rice', documents: [{ name: 'CV.pdf', bytes }, { name: 'CV.pdf', bytes }] },
+      {
+        folder: 'Rice',
+        documents: [
+          { name: 'CV.pdf', bytes },
+          { name: 'CV.pdf', bytes },
+        ],
+      },
       { folder: 'Yale', documents: [{ name: 'CV.pdf', bytes, modified: 5 }] },
     ])
     expect(entries.map((e) => e.name)).toEqual([
@@ -106,9 +126,15 @@ describe('folders and entries', () => {
 
 describe('file names', () => {
   it('names the sheet and the pack for the person and the day', () => {
-    expect(sheetFileName('Ngozi Okafor', '2026-10-03', 'xlsx')).toBe('Ngozi Okafor — applications 2026-10-03.xlsx')
-    expect(sheetFileName('Ngozi Okafor', '2026-10-03', 'csv')).toBe('Ngozi Okafor — applications 2026-10-03.csv')
-    expect(packFileName('Ngozi Okafor', '2026-10-03')).toBe('Ngozi Okafor — applications 2026-10-03.zip')
+    expect(sheetFileName('Ngozi Okafor', '2026-10-03', 'xlsx')).toBe(
+      'Ngozi Okafor — applications 2026-10-03.xlsx',
+    )
+    expect(sheetFileName('Ngozi Okafor', '2026-10-03', 'csv')).toBe(
+      'Ngozi Okafor — applications 2026-10-03.csv',
+    )
+    expect(packFileName('Ngozi Okafor', '2026-10-03')).toBe(
+      'Ngozi Okafor — applications 2026-10-03.zip',
+    )
   })
 
   it('cannot be turned into a path by the person’s name', () => {

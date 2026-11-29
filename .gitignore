@@ -33,5 +33,10 @@ web/public/jojo-extension.zip
 __rt*.mjs
 .vscode/
 
-# Python bytecode from the model generator (web/scripts/robot)
+# Python bytecode, wherever a script is run: the model generator
+# (web/scripts/robot), the transfer scene, a skill's helper scripts. Two `.pyc`
+# files were tracked for months because they were committed before the first
+# rule was written — an ignore rule does not untrack what is already in the
+# index — so both spellings are here, the directory and the files.
 __pycache__/
+*.pyc

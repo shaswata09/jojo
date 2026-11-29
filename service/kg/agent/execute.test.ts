@@ -40,7 +40,11 @@ describe('reading a step’s result back', () => {
    */
   it('does not choke on a truncated read', () => {
     const long = renderOutcome(
-      { ok: true, entry: { effect: 'read' } as never, result: Array.from({ length: 400 }, (_, i) => ({ n: i })) },
+      {
+        ok: true,
+        entry: { effect: 'read' } as never,
+        result: Array.from({ length: 400 }, (_, i) => ({ n: i })),
+      },
       200,
     )
     const out = readStepDetail({ effect: 'read', status: 'done', detail: long })
@@ -181,7 +185,8 @@ describe('a call that throws', () => {
     const out = await callTool(
       {
         ...base,
-        memory: () => ({ node: () => ({ id: 'file:1', type: 'file', props: { name: 'CV' } }) }) as never,
+        memory: () =>
+          ({ node: () => ({ id: 'file:1', type: 'file', props: { name: 'CV' } }) }) as never,
         run: () => ({ ok: false as const, errors: [] }),
         convert: () => Promise.reject(new Error('reader offline')),
       },

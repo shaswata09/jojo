@@ -517,12 +517,17 @@ export function stubToFit(
     for (let i = lastAssistant + 1; i < working.length; i += 1) {
       const m = working[i]
       if (m?.role !== 'tool') continue
-      if (largest === -1 || m.content.length > (working[largest] as { content: string }).content.length) largest = i
+      if (
+        largest === -1 ||
+        m.content.length > (working[largest] as { content: string }).content.length
+      )
+        largest = i
     }
     const m = largest === -1 ? undefined : working[largest]
     if (m === undefined || m.role !== 'tool' || m.content.length <= FRESH_FLOOR) break
     const tail = tails?.get(m.tool_call_id) ?? ''
-    const body = tail !== '' && m.content.endsWith(tail) ? m.content.slice(0, -tail.length) : m.content
+    const body =
+      tail !== '' && m.content.endsWith(tail) ? m.content.slice(0, -tail.length) : m.content
     if (body.length <= FRESH_FLOOR) break
     const keep = Math.max(FRESH_FLOOR, Math.floor(body.length * 0.6))
     working[largest] = {

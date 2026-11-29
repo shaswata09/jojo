@@ -49,6 +49,7 @@
  * the right answer for a feature whose whole scope is "move this across".
  */
 
+import { ascii, concatBytes } from './bytes'
 import type { Secrets } from './secrets'
 
 /** Marks the payload as a pairing offer. 'jp'. */
@@ -133,8 +134,8 @@ export type PairingFailure =
 
 export type PairingResult<T> = { ok: true; value: T } | { ok: false; error: PairingFailure }
 
-const fail = <T,>(error: PairingFailure): PairingResult<T> => ({ ok: false, error })
-const done = <T,>(value: T): PairingResult<T> => ({ ok: true, value })
+const fail = <T>(error: PairingFailure): PairingResult<T> => ({ ok: false, error })
+const done = <T>(value: T): PairingResult<T> => ({ ok: true, value })
 
 /**
  * Compares two tags without leaking where they differ.
@@ -148,25 +149,6 @@ export function sameTag(a: Uint8Array, b: Uint8Array): boolean {
   let diff = 0
   for (let i = 0; i < a.byteLength; i += 1) diff |= a[i]! ^ b[i]!
   return diff === 0
-}
-
-const concat = (...parts: readonly Uint8Array[]): Uint8Array => {
-  let size = 0
-  for (const part of parts) size += part.byteLength
-  const out = new Uint8Array(size)
-  let at = 0
-  for (const part of parts) {
-    out.set(part, at)
-    at += part.byteLength
-  }
-  return out
-}
-
-/** ASCII only. Every label in this file is written here as a literal. */
-const ascii = (text: string): Uint8Array => {
-  const out = new Uint8Array(text.length)
-  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0x7f
-  return out
 }
 
 /* --- the offer, which travels on the screen -------------------------------- */
@@ -241,7 +223,8 @@ export function decodeResponse(
  * in a file like this one.
  */
 const transcript = (offer: PairingOffer, answererPublicKey: Uint8Array): Uint8Array =>
-  concat(ascii(LABEL), new Uint8Array([PAIRING_VERSION]), offer.publicKey, answererPublicKey)
+  // `ascii` is ASCII only. Every label in this file is written here as a literal.
+  concatBytes([ascii(LABEL), new Uint8Array([PAIRING_VERSION]), offer.publicKey, answererPublicKey])
 
 /**
  * Derives the four values a pairing produces.
@@ -263,7 +246,7 @@ export async function deriveSession(
   keys: SessionKeys
 }> {
   const info = transcript(offer, answererPublicKey)
-  const ikm = concat(shared, offer.secret)
+  const ikm = concatBytes([shared, offer.secret])
   // Three independent 32-byte values from one expansion. The first is SENT, so
   // it must not overlap the two that encrypt — publishing a session key as a
   // handshake tag would hand the transfer to anyone watching the network.

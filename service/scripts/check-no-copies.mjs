@@ -40,39 +40,18 @@
  * cover that case — this one covers the paste.
  */
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const SERVICE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const ROOT = path.resolve(SERVICE, '..')
-
-/**
- * Every app in the workspace, read from `package.json` rather than named here.
- *
- * This used to be the literal `[web/src, mobile/src]`, and so did the adapter
- * lists in `check-layers.mjs` and `check-platform.mjs`. That is the one shape
- * this guard cannot afford: a third app added to the workspace would have been
- * governed by NOTHING — not this file, not the layer rule, not the platform rule
- * — while all three still printed a reassuring green line. The fork this script
- * exists to prevent grew for four months under exactly that condition, and a
- * third platform is the point of `@jojo/service` existing at all, so the
- * condition was scheduled to recur on the day the reason for it arrived.
- *
- * Discovery rather than a third literal, because a literal has to be remembered
- * at precisely the moment nobody is thinking about lint. `service` is excluded —
- * it is what the apps are compared AGAINST — and a workspace with no `src/` is
- * skipped, so a future tooling or docs package is not a failure.
+/*
+ * Shared with `check-layers.mjs` and `check-platform.mjs`, so the three guards
+ * cannot disagree about which apps exist or which files a directory holds.
+ * `workspace.mjs` carries the reason the apps are discovered from the root
+ * `package.json` rather than named: a literal list is how a third app ends up
+ * governed by none of the three.
  */
-function appRoots() {
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  const names = Array.isArray(manifest.workspaces) ? manifest.workspaces : []
-  return names
-    .filter((name) => name !== 'service')
-    .map((name) => path.join(ROOT, ...name.split('/'), 'src'))
-    .filter((dir) => existsSync(dir))
-}
+import { SERVICE, ROOT, appRoots, walk } from './workspace.mjs'
+import { serviceExports } from './exports-map.mjs'
 
 const APPS = appRoots()
 
@@ -130,7 +109,8 @@ const FORBIDDEN_DIRS = [
   {
     dir: path.join(ROOT, 'mobile', 'src', 'data'),
     why:
-      'The demo fixtures are `service/data`, read through `@jojo/service/data/…`. Mobile shipped a ' +
+      'The demo fixtures are `service/data`, compiled by `repo/seed.ts` inside the package; an app ' +
+      'imports the domain from `@jojo/service/core/…` and never the fixtures. Mobile shipped a ' +
       'second copy of them with six names web did not have, and one of those — a `buildMonth` that ' +
       "closed over its own `TODAY` — differed from web's by an ARITY, so every call site compiled " +
       'clean while silently losing the today marker.',
@@ -155,12 +135,13 @@ const FORBIDDEN_DIRS = [
  * again by the guard rather than by nobody.
  *
  * `lib/today.ts` was expected to be the fifth and is not. It reads
- * `partsOf` — from `@/data/timeline` on web and `@jojo/service/data/timeline`
- * on mobile, which canonicalise to the same specifier — but its header comment
- * names the tree it is talking about, and the two trees now have different
- * names. It is a near-twin, not a twin. D26 says the clock is the app shell's
- * decision, so its duplication is intended anyway; the guard simply has nothing
- * to say about it.
+ * `partsOf` from `@jojo/service/core/dates` in both apps (it was `@/data/timeline`
+ * on web and `@jojo/service/data/timeline` on mobile until 2026-11-29, which
+ * canonicalised to the same specifier, so the repoint changed nothing here),
+ * and the two files are not the same code: web's exports an `onDayTurn`
+ * subscription that mobile's does not. It is a near-twin, not a twin. D26 says
+ * the clock is the app shell's decision, so its duplication is intended anyway;
+ * the guard simply has nothing to say about it.
  */
 const KNOWN_TWINS = [
   {
@@ -184,7 +165,7 @@ const KNOWN_TWINS = [
     // `kg/core/domain-text.ts`. This binds it to `@/i18n/i18n`, which is a
     // different i18next instance in each app, and adds the hook that subscribes
     // a component to that instance's language changes.
-    why: 'binds the shared kg/core/domain-text to each app\'s own i18next instance',
+    why: "binds the shared kg/core/domain-text to each app's own i18next instance",
     maxLines: 30,
   },
   {
@@ -192,7 +173,7 @@ const KNOWN_TWINS = [
     // The same seam as `i18n/domain.ts`, for the Statistics advice: the logic
     // and the English are `kg/core/advice-text.ts`, bound here to each app's
     // own i18next instance, with the hook that follows its language changes.
-    why: 'binds the shared kg/core/advice-text to each app\'s own i18next instance',
+    why: "binds the shared kg/core/advice-text to each app's own i18next instance",
     maxLines: 30,
   },
   {
@@ -263,18 +244,6 @@ const KNOWN_TWINS = [
 
 /* -------------------------------------------------------------------------- */
 
-function walk(dir) {
-  if (!existsSync(dir)) return []
-  const out = []
-  for (const entry of readdirSync(dir)) {
-    if (entry === 'node_modules') continue
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) out.push(...walk(full))
-    else if (/\.tsx?$/.test(full)) out.push(full)
-  }
-  return out
-}
-
 const rel = (file) => path.relative(ROOT, file).split(path.sep).join('/')
 
 /**
@@ -314,7 +283,22 @@ const SPECIFIER_LITERAL = /(['"])((?:@jojo\/service|@\/|\.{1,2}\/)[^'"]*)\1/g
  * operator, an opening bracket, a comma, or a keyword such as `return`; after
  * a name, a number or a closing bracket it is division.
  */
-const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await'])
+const REGEX_AFTER_WORD = new Set([
+  'return',
+  'typeof',
+  'instanceof',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'case',
+  'do',
+  'else',
+  'yield',
+  'await',
+])
 
 /** Whether a `/` at `i` (not `//` or `/*`) begins a regex literal, judged from what precedes it in `out`. */
 function regexCanStart(out) {
@@ -455,19 +439,44 @@ for (const app of APPS) {
  * is Metro's: an undeclared or misspelled subpath was measured falling back to
  * file-based resolution with a WARNING rather than an error, so a typo reaches a
  * device as a second module instance instead of as a red build.
+ *
+ * READ from `package.json` (`exports-map.mjs`), not listed here. This was a
+ * literal object, which made the rule below "the specifier is in this script's
+ * list" rather than "the specifier is in the map": a layer renamed in `exports`
+ * and left in the list kept passing here, and the Guide's code graph kept a
+ * third list of its own that nothing compared with either.
+ *
+ * `EXPORTED` is the layer stars, each layer to the directory it lands in
+ * (`core` to `kg/core`). `crypto` is among them and is the one layer whose
+ * implementation is shared rather than adapted per app: both ends of a pairing
+ * must derive byte-identical keys, so two copies is a correctness bug rather
+ * than duplication. See kg/crypto/noble-secrets.ts. `EXACT` is the keys that
+ * name one file, `log` and the `.tsx` files under `react/`.
  */
-const EXPORTED = {
-  core: 'kg/core',
-  // The one layer whose implementation is shared rather than adapted per app:
-  // both ends of a pairing must derive byte-identical keys, so two copies is a
-  // correctness bug rather than duplication. See kg/crypto/noble-secrets.ts.
-  crypto: 'kg/crypto',
-  storage: 'kg/storage',
-  repo: 'kg/repo',
-  tools: 'kg/tools',
-  agent: 'kg/agent',
-  react: 'kg/react',
-  data: 'data',
+const { layers: EXPORTED, exact: EXACT } = serviceExports()
+
+/** The exact keys with no layer in front of them: `@jojo/service/log`. */
+const BARE = Object.keys(EXACT).filter((key) => !key.includes('/'))
+
+/*
+ * The map itself, before any import is read against it: a star whose directory
+ * is gone, or an exact key whose file is, resolves nowhere for every importer
+ * at once, and is cheaper to read here than as that many missing files.
+ */
+for (const [layer, dir] of Object.entries(EXPORTED)) {
+  if (existsSync(path.join(SERVICE, dir))) continue
+  fail(
+    `service/package.json exports './${layer}/*' from '${dir}/', and service/${dir} does not exist.\n` +
+      `      Rename or remove the entry with the directory. Adding or renaming a layer is a manual ` +
+      `edit to that map.`,
+  )
+}
+for (const [key, file] of Object.entries(EXACT)) {
+  if (existsSync(path.join(SERVICE, file))) continue
+  fail(
+    `service/package.json exports './${key}' from '${file}', and service/${file} does not exist.\n` +
+      `      An exact key names ONE file; remove the entry or point it at where the file went.`,
+  )
 }
 
 /**
@@ -571,7 +580,7 @@ for (const app of APPS) {
     }
 
     for (const [, , spec] of text.matchAll(SERVICE_IMPORT)) {
-      if (spec === '@jojo/service/log') continue
+      if (BARE.some((key) => spec === `@jojo/service/${key}`)) continue
       const parts = spec.slice('@jojo/service/'.length).split('/')
       const dir = EXPORTED[parts[0]]
       const name = parts.slice(1).join('/')
@@ -579,7 +588,7 @@ for (const app of APPS) {
         fail(
           `${rel(file)} imports '${spec}', which the exports map does not declare.\n` +
             `      The map is '@jojo/service/<layer>/<name>' for ${Object.keys(EXPORTED).join(', ')} ` +
-            `plus '@jojo/service/log'.\n      There is no root export and no barrel, deliberately: ` +
+            `plus ${BARE.map((key) => `'@jojo/service/${key}'`).join(', ')}.\n      There is no root export and no barrel, deliberately: ` +
             `a barrel blinds layerOf() in check-layers.mjs,\n      and Metro's minifier tree-shakes ` +
             `less than Rollup's, so a core barrel drags statistics.ts into every screen.`,
         )

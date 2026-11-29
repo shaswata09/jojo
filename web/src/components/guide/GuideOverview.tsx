@@ -10,7 +10,7 @@ import {
 } from '@/components/guide/overview/GettingAround'
 import { LadderSection } from '@/components/guide/overview/Ladder'
 import { OnThisPage } from '@/components/guide/OnThisPage'
-import { SECTIONS } from '@/components/guide/overview/sections'
+import { OVERVIEW_SECTIONS as SECTIONS } from '@/lib/guide-sections'
 import { TrackApplicationSection } from '@/components/guide/overview/TrackApplication'
 import { DatesSection, ProfileSection, VaultSection } from '@/components/guide/overview/WhatYouFile'
 import { BrowserIsTheDatabase, DataSection } from '@/components/guide/overview/YourData'
@@ -34,7 +34,8 @@ import { useTitle } from '@/lib/links'
  * That order is the reason the sections sit in the files they do: what you
  * track, what you file beside it, how you get around it, where it is kept, and
  * what is not connected yet. The `id` on each panel is what the jump list in
- * `overview/sections.ts` lists and the shared `OnThisPage` links to.
+ * `OVERVIEW_SECTIONS` (`lib/guide-sections.ts`) lists and the shared
+ * `OnThisPage` links to.
  */
 export function GuideOverview() {
   const { t } = useTranslation('guide')

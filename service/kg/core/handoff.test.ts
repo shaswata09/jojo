@@ -264,9 +264,7 @@ describe('a phone that is sending (the pull direction)', () => {
     // Smaller is a request it cannot read. Both are refused on the declared
     // length, before the body is waited for.
     for (const size of [0, PULL_REQUEST_BYTES - 1, PULL_REQUEST_BYTES + 1, MAX_BODY_BYTES]) {
-      const head = request(
-        `POST ${pullPath(TOKEN)} HTTP/1.1${NL}Content-Length: ${size}${NL}${NL}`,
-      )
+      const head = request(`POST ${pullPath(TOKEN)} HTTP/1.1${NL}Content-Length: ${size}${NL}${NL}`)
       expect(readRequest(head, TOKEN, 'pull'), String(size)).toBe('refused')
     }
   })

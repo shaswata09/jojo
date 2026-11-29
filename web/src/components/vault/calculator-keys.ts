@@ -1,4 +1,4 @@
-import { isTypingTarget } from '@/components/common/typing-target'
+import { isTypingTarget } from '@/lib/typing-target'
 import type { Op } from '@jojo/service/core/calculator'
 
 /**
@@ -106,7 +106,10 @@ export function isActivationTarget(target: EventTarget | null): boolean {
  * contains it — and when the caller cannot say where the calculator is, the old
  * tag-name rule stands in, so this is never LESS careful than it was.
  */
-function ownedElsewhere(target: EventTarget | null, within: HTMLElement | null | undefined): boolean {
+function ownedElsewhere(
+  target: EventTarget | null,
+  within: HTMLElement | null | undefined,
+): boolean {
   if (!(target instanceof HTMLElement)) return false
   // By tag, not by `=== ownerDocument.body`: this runs against a keydown whose
   // target may come from a shadow root or another document, and the question is

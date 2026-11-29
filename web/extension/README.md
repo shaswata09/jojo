@@ -292,7 +292,7 @@ kept, so a file found a year later can still say where it was from. Saving uses
 the browser's ordinary download, so the extension needs no `downloads`
 permission and asks for nothing new.
 
-**Why the file has no scripts.** A page is captured *after* its JavaScript has
+**Why the file has no scripts.** A page is captured _after_ its JavaScript has
 run, so what the scripts built — the job description a board loads after the
 page opens, the list it fills in — is already in the file as ordinary HTML.
 Verified on a page whose requirements list is written entirely by script: every
@@ -315,20 +315,20 @@ uploaded", and why the Firefox manifest declares `websiteContent` and
 
 ## The files
 
-| File            | What it is                                                                        |
-| --------------- | --------------------------------------------------------------------------------- |
-| `manifest.json` | MV3. `host_permissions` is what lets the worker fetch subresources without CORS.  |
-| `serialise.js`  | The DOM walk. Injected into the tab; collects addresses, never fetches them.      |
-| `background.js` | The service worker's entry point: registers its listeners, nothing else.          |
-| `worker/`       | The service worker itself, one ES module per job — fetches those addresses, inlines them, sweeps anything left, queues the result, and relays. `background.js` lists the modules. |
-| `bridge.js`     | Runs on jojo's own origin and relays between the page and the worker.             |
-| `policy.js`     | What may be kept. A transcription of `service/kg/core/capture.ts`, checked below. |
-| `shrink.js`     | Fits a capture over the size cap by leaving out its heaviest embedded images and fonts, instead of discarding the page. Checked by `web/src/lib/capture-shrink.test.ts`. |
-| `save.html`, `save.js` | The tab Save opens to download a kept page. A tab rather than the popup, because a popup closes on blur and takes its download with it. |
-| `save-file.js`  | A kept page as one file: doctype, provenance comment, filename. No side effects, so it is checked by `web/src/lib/capture-save.test.ts`. |
-| `harvest.js`    | The link sweep on a job board. Injected into a background tab; judges nothing.    |
+| File                    | What it is                                                                                                                                                                                                                 |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`         | MV3. `host_permissions` is what lets the worker fetch subresources without CORS.                                                                                                                                           |
+| `serialise.js`          | The DOM walk. Injected into the tab; collects addresses, never fetches them.                                                                                                                                               |
+| `background.js`         | The service worker's entry point: registers its listeners, nothing else.                                                                                                                                                   |
+| `worker/`               | The service worker itself, one ES module per job — fetches those addresses, inlines them, sweeps anything left, queues the result, and relays. `background.js` lists the modules.                                          |
+| `bridge.js`             | Runs on jojo's own origin and relays between the page and the worker.                                                                                                                                                      |
+| `policy.js`             | What may be kept. A transcription of `service/kg/core/capture.ts`, checked below.                                                                                                                                          |
+| `shrink.js`             | Fits a capture over the size cap by leaving out its heaviest embedded images and fonts, instead of discarding the page. Checked by `web/src/lib/capture-shrink.test.ts`.                                                   |
+| `save.html`, `save.js`  | The tab Save opens to download a kept page. A tab rather than the popup, because a popup closes on blur and takes its download with it.                                                                                    |
+| `save-file.js`          | A kept page as one file: doctype, provenance comment, filename. No side effects, so it is checked by `web/src/lib/capture-save.test.ts`.                                                                                   |
+| `harvest.js`            | The link sweep on a job board. Injected into a background tab; judges nothing.                                                                                                                                             |
 | `worker/crawl-rules.js` | The crawler's manners: sites never read on a schedule, robots.txt, pacing, bot checks. A transcription of `service/kg/core/robots.ts` and part of `core/board.ts`, checked by `web/src/lib/extension-crawl-rules.test.ts`. |
-| `icons/`        | Four PNGs, 16 to 128. Generated — see below — never edited by hand.               |
+| `icons/`                | Four PNGs, 16 to 128. Generated — see below — never edited by hand.                                                                                                                                                        |
 
 The icons are drawn by `web/scripts/make-extension-icons.mjs`, which runs before
 every pack. They are jojo's robot head — the same mark as the browser tab's

@@ -25,9 +25,6 @@
 import { DEFAULT_ROLES } from '../kg/core/model'
 import type { Profile } from '../kg/core/model'
 
-export type { Profile, ProfileText } from '../kg/core/model'
-export { emptyProfile, profileIsBlank } from '../kg/core/profile'
-
 /**
  * Fresh objects on every call rather than exported constants.
  *
@@ -44,7 +41,7 @@ export { emptyProfile, profileIsBlank } from '../kg/core/profile'
  * This used to be the maintainer's own name, city and live Google Scholar,
  * GitHub and LinkedIn URLs — seeded into every fresh install and every fork.
  * Two things were wrong with that. A stranger's first launch showed somebody
- * else's identity as though it were theirs; and `draft/template.ts` substitutes
+ * else's identity as though it were theirs; and `kg/core/template.ts` substitutes
  * `fullName` into every cover letter, so a demo draft signed off as a real
  * person who had not written it.
  *

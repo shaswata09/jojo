@@ -6,39 +6,17 @@
  * you saved, filed under a bucket, to come back to.
  */
 
-import { FILE_BUCKET_VALUES, LINK_CATEGORY_VALUES, SNIPPET_TAG_VALUES } from '../kg/core/model'
-import type {
-  FileBucket,
-  LinkCategory,
-  Person,
-  Snippet,
-  SnippetTag,
-  VaultFile,
-  VaultLink,
-} from '../kg/core/model'
+import type { Person, Snippet, VaultFile, VaultLink } from '../kg/core/model'
 
-export type {
-  FileBucket,
-  FileKind,
-  LinkCategory,
-  Person,
-  Snippet,
-  SnippetTag,
-  VaultFile,
-  VaultLink,
-} from '../kg/core/model'
+/*
+ * `LINK_CATEGORIES`, `FILE_BUCKETS` and `SNIPPET_TAGS` — the orderings the
+ * filters and pickers render — were declared in this file, one above each
+ * fixture array. They are in `kg/core/model-vault.ts` now, beside the value
+ * tuples they are spread from, and the record types this file used to
+ * re-export are imported from `core/model` by their callers.
+ */
 
 /* --------------------------------- links --------------------------------- */
-
-/**
- * Spread from the model's value tuple rather than written out again.
- *
- * The list here is the UI's ordering — it is what the category filter renders
- * left to right — and the tuple in the model is what `validate.ts` checks a
- * stored row against. They were the same four strings written twice, which is
- * one deploy away from a category that saves and never appears.
- */
-export const LINK_CATEGORIES: LinkCategory[] = [...LINK_CATEGORY_VALUES]
 
 /**
  * The fixtures write `applicationIds` only when there are some.
@@ -120,8 +98,6 @@ const vaultLinksRaw: (Omit<VaultLink, 'applicationIds'> & { applicationIds?: str
 ]
 
 /* --------------------------------- files --------------------------------- */
-
-export const FILE_BUCKETS: FileBucket[] = [...FILE_BUCKET_VALUES]
 
 const vaultFilesRaw: (Omit<VaultFile, 'applicationIds'> & { applicationIds?: string[] })[] = [
   {
@@ -213,8 +189,6 @@ const vaultFilesRaw: (Omit<VaultFile, 'applicationIds'> & { applicationIds?: str
 ]
 
 /* -------------------------------- snippets -------------------------------- */
-
-export const SNIPPET_TAGS: SnippetTag[] = [...SNIPPET_TAG_VALUES]
 
 /**
  * The answers you retype every time.

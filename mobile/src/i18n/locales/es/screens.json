@@ -919,6 +919,7 @@
       "apiKeyHint": "Se guarda solo en este dispositivo. Nunca se incluye en una copia de seguridad ni se envía a nadie salvo al proveedor.",
       "modelPlaceholder": "Se detecta al probar la conexión",
       "modelHint": "Lo que informó el servidor. Cámbialo si sirves más de uno.",
+      "modelHintUntested": "Prueba la conexión para que el servidor lo rellene, o escribe el id tú mismo.",
       "savedAs": "Guardado como",
       "savedAsHint": "Cómo se llama este servidor en la lista. Por defecto, el modelo.",
       "context": "Ventana de contexto",

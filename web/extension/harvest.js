@@ -87,7 +87,8 @@ export function harvest(limit) {
      * wherever there is one.
      */
     const heading = anchor.querySelector('h1,h2,h3,h4,strong')
-    const title = clean(heading ? heading.textContent : anchor.textContent) ||
+    const title =
+      clean(heading ? heading.textContent : anchor.textContent) ||
       clean(anchor.getAttribute('aria-label')) ||
       clean(anchor.getAttribute('title'))
     // Marked seen only once it is KEPT. AcademicCareers opens every card with
@@ -133,7 +134,8 @@ export function harvest(limit) {
  * "listings" allowed after it) is pressed — never a link that leads anywhere.
  */
 export async function expandListing(rounds, waitMs, budgetMs) {
-  const MORE = /^(?:load|show|view|see)\s+more(?:\s+(?:jobs|results|listings|positions|postings))?\.{0,3}$/i
+  const MORE =
+    /^(?:load|show|view|see)\s+more(?:\s+(?:jobs|results|listings|positions|postings))?\.{0,3}$/i
   const clean = (text) => (text || '').replace(/\s+/g, ' ').trim()
   const visible = (el) => {
     const box = el.getBoundingClientRect()

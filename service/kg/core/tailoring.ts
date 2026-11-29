@@ -123,22 +123,24 @@ export function candidatesFor(
   hasBytes?: HasBytes,
 ): TailorCandidate[] {
   const done = new Set(tailoredFor(memory, applicationId).map((n) => n.props.tailored?.source))
-  return readableDocuments(memory, hasBytes)
-    // The person's own statement of what they send with an application. See
-    // the header for why this is narrower than what the twin reads.
-    .filter((doc) => memory.node(doc.id as NodeId, 'file')?.props.bucket === TAILORABLE_BUCKET)
-    .map((doc): TailorCandidate => {
-      const kind = documentKindOf(doc.name, '')
-      return {
-        id: doc.id,
-        name: doc.name,
-        kind,
-        label: DOCUMENT_LABEL[kind],
-        already: done.has(doc.id),
-      }
-    })
-    .sort((a, b) => {
-      const byKind = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
-      return byKind !== 0 ? byKind : a.name.localeCompare(b.name)
-    })
+  return (
+    readableDocuments(memory, hasBytes)
+      // The person's own statement of what they send with an application. See
+      // the header for why this is narrower than what the twin reads.
+      .filter((doc) => memory.node(doc.id as NodeId, 'file')?.props.bucket === TAILORABLE_BUCKET)
+      .map((doc): TailorCandidate => {
+        const kind = documentKindOf(doc.name, '')
+        return {
+          id: doc.id,
+          name: doc.name,
+          kind,
+          label: DOCUMENT_LABEL[kind],
+          already: done.has(doc.id),
+        }
+      })
+      .sort((a, b) => {
+        const byKind = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)
+        return byKind !== 0 ? byKind : a.name.localeCompare(b.name)
+      })
+  )
 }

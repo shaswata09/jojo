@@ -16,6 +16,7 @@
 import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
+import { serviceExports } from '../../service/scripts/exports-map.mjs'
 
 /**
  * The service layers in order, top to bottom. An import may only point at a
@@ -38,6 +39,15 @@ export const TIERS = [
 /** Which column of the drawing a group sits in. */
 export const BANDS = ['web', 'service', 'mobile']
 
+/**
+ * jojo-bridge, where it is tracked: the one copy, in the folder the web app
+ * serves it from (the Settings panel hands out a `curl` of that address) and
+ * the tests import it from. It used to be tracked a second time at the
+ * repository root, byte for byte, and this graph read that one — so a fix to
+ * the served file left the drawing describing a file nobody runs.
+ */
+const BRIDGE = 'web/public/jojo-bridge.mjs'
+
 const SOURCE = /\.(ts|tsx|js|mjs)$/
 const SKIP = /(\.test\.|\.d\.ts$|\.d\.mts$)/
 
@@ -45,13 +55,13 @@ const SKIP = /(\.test\.|\.d\.ts$|\.d\.mts$)/
 export function includePath(file) {
   if (!SOURCE.test(file) || SKIP.test(file)) return false
   return (
-    file === 'jojo-bridge.mjs' ||
+    file === BRIDGE ||
     file === 'mobile/App.tsx' ||
     file === 'mobile/index.ts' ||
     /^service\/(kg|data)\//.test(file) ||
-    /^web\/src\//.test(file) ||
+    file.startsWith('web/src/') ||
     /^web\/extension\/(?:worker\/)?[^/]+\.js$/.test(file) ||
-    /^mobile\/src\//.test(file)
+    file.startsWith('mobile/src/')
   )
 }
 
@@ -61,7 +71,7 @@ export function includePath(file) {
  * enough that the drawing has tens of nodes rather than eight hundred.
  */
 export function groupOf(file) {
-  if (file === 'jojo-bridge.mjs') return { id: 'jojo-bridge', band: 'web', tier: 'entry' }
+  if (file === BRIDGE) return { id: 'jojo-bridge', band: 'web', tier: 'entry' }
   if (file.startsWith('web/extension/')) return { id: 'web/extension', band: 'web', tier: 'entry' }
   if (file === 'service/kg/log.ts') return { id: 'service/kg/log', band: 'service', tier: 'core' }
   if (file.startsWith('service/data/')) return { id: 'service/data', band: 'service', tier: 'core' }
@@ -147,9 +157,15 @@ export function importsOf(source, file = 'source.tsx') {
             ts.isNamedImports(clause.namedBindings) &&
             allTypes(clause.namedBindings.elements)))
       if (!typeOnly) found.add(node.moduleSpecifier.text)
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    } else if (
+      ts.isExportDeclaration(node) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
       const clause = node.exportClause
-      const typeOnly = node.isTypeOnly || (clause !== undefined && ts.isNamedExports(clause) && allTypes(clause.elements))
+      const typeOnly =
+        node.isTypeOnly ||
+        (clause !== undefined && ts.isNamedExports(clause) && allTypes(clause.elements))
       if (!typeOnly) found.add(node.moduleSpecifier.text)
     } else if (
       ts.isCallExpression(node) &&
@@ -165,16 +181,18 @@ export function importsOf(source, file = 'source.tsx') {
   return [...found].filter((spec) => !spec.includes('?'))
 }
 
-const SERVICE_EXPORTS = {
-  core: 'service/kg/core',
-  storage: 'service/kg/storage',
-  repo: 'service/kg/repo',
-  tools: 'service/kg/tools',
-  agent: 'service/kg/agent',
-  react: 'service/kg/react',
-  crypto: 'service/kg/crypto',
-  data: 'service/data',
-}
+/**
+ * The service's exports map: `layers` for the stars (`core` → `kg/core`),
+ * `exact` for the keys that name one file (`log` → `kg/log.ts`). Paths are
+ * relative to `service/`.
+ *
+ * Read from `service/package.json` by the module `check-no-copies.mjs` reads
+ * it through, not written out here. It was a literal list, and the one copy of
+ * the map that could go stale with no red check: a layer added to `exports`
+ * and not to the list made `resolveImport` return null for every import into
+ * it, so the drawing lost those arrows and nothing failed.
+ */
+const SERVICE_EXPORTS = serviceExports()
 
 const EXTENSIONS = ['', '.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.tsx']
 
@@ -189,11 +207,14 @@ export function resolveImport(spec, from, known) {
   else if (spec.startsWith('@/')) {
     const app = from.startsWith('mobile/') ? 'mobile/src' : 'web/src'
     base = `${app}/${spec.slice(2)}`
-  } else if (spec === '@jojo/service/log') base = 'service/kg/log'
-  else if (spec.startsWith('@jojo/service/')) {
-    const [layer, ...rest] = spec.slice('@jojo/service/'.length).split('/')
-    const dir = SERVICE_EXPORTS[layer]
-    if (dir) base = `${dir}/${rest.join('/')}`
+  } else if (spec.startsWith('@jojo/service/')) {
+    const subpath = spec.slice('@jojo/service/'.length)
+    const file = SERVICE_EXPORTS.exact[subpath]
+    const [layer, ...rest] = subpath.split('/')
+    const dir = SERVICE_EXPORTS.layers[layer]
+    // An exact key wins over a star, as it does in every resolver.
+    if (file !== undefined) base = `service/${file}`
+    else if (dir !== undefined) base = `service/${dir}/${rest.join('/')}`
   }
   if (base === null) return null
   const bare = base.replace(/\.(js|mjs|ts|tsx)$/, '')
@@ -228,7 +249,14 @@ export function buildCodeGraph(sources) {
   const groups = new Map()
   for (const f of files) {
     const g = groupOf(f.path)
-    const held = groups.get(g.id) ?? { id: g.id, label: labelOf(g.id), band: g.band, tier: g.tier, files: 0, lines: 0 }
+    const held = groups.get(g.id) ?? {
+      id: g.id,
+      label: labelOf(g.id),
+      band: g.band,
+      tier: g.tier,
+      files: 0,
+      lines: 0,
+    }
     held.files += 1
     held.lines += f.lines
     groups.set(g.id, held)
@@ -276,11 +304,13 @@ export function collectSources(root) {
       const stat = lstatSync(path.join(root, child))
       if (stat.isSymbolicLink()) continue
       if (stat.isDirectory()) walk(child)
-      else if (stat.isFile() && includePath(child)) sources[child] = readFileSync(path.join(root, child), 'utf8')
+      else if (stat.isFile() && includePath(child))
+        sources[child] = readFileSync(path.join(root, child), 'utf8')
     }
   }
-  for (const dir of ['service/kg', 'service/data', 'web/src', 'web/extension', 'mobile/src']) walk(dir)
-  for (const file of ['jojo-bridge.mjs', 'mobile/App.tsx', 'mobile/index.ts']) {
+  for (const dir of ['service/kg', 'service/data', 'web/src', 'web/extension', 'mobile/src'])
+    walk(dir)
+  for (const file of [BRIDGE, 'mobile/App.tsx', 'mobile/index.ts']) {
     sources[file] = readFileSync(path.join(root, file), 'utf8')
   }
   return sources

@@ -15,7 +15,17 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { EVENTS, PROVIDERS_REPORTED, bucket, errorKind, isReportable, reportableProvider, screenForPath, type AnalyticsEvent, type EventParams } from './analytics'
+import {
+  EVENTS,
+  PROVIDERS_REPORTED,
+  bucket,
+  errorKind,
+  isReportable,
+  reportableProvider,
+  screenForPath,
+  type AnalyticsEvent,
+  type EventParams,
+} from './analytics'
 import { PROVIDER_IDS } from './provider'
 
 describe('the vocabulary is closed', () => {
@@ -65,7 +75,10 @@ describe('the vocabulary is closed', () => {
       { event: 'model_failed', params: { provider: 'groq', kind: 'timeout', phase: 'chat' } },
       { event: 'model_failed', params: { provider: 'other', kind: 'blocked', phase: 'models' } },
       { event: 'error_caught', params: { where: 'render', kind: 'TypeError', fatal: true } },
-      { event: 'error_caught', params: { where: 'storage', kind: 'QuotaExceededError', fatal: false } },
+      {
+        event: 'error_caught',
+        params: { where: 'storage', kind: 'QuotaExceededError', fatal: false },
+      },
     ]
     for (const one of good) expect(isReportable(one), JSON.stringify(one)).toBe(true)
     // Every event in the table is exercised above, so a new one without a case
@@ -114,9 +127,14 @@ describe('the vocabulary is closed', () => {
   it('takes a number only where one is declared, and only a small whole count', () => {
     // A timestamp or an exact record count is a fingerprint.
     for (const n of [1.5, -1, 1_731_500_000_000]) {
-      expect(isReportable({ event: 'assistant_asked', params: { tools_available: n, has_model: true } }), String(n)).toBe(false)
+      expect(
+        isReportable({ event: 'assistant_asked', params: { tools_available: n, has_model: true } }),
+        String(n),
+      ).toBe(false)
     }
-    expect(isReportable({ event: 'assistant_asked', params: { tools_available: 0, has_model: false } })).toBe(true)
+    expect(
+      isReportable({ event: 'assistant_asked', params: { tools_available: 0, has_model: false } }),
+    ).toBe(true)
   })
 
   it('rejects anything that is not an object, without throwing', () => {
@@ -196,9 +214,18 @@ describe('the parameter table itself carries no free text', () => {
 
   it('has nowhere for a stack or a message to travel', () => {
     for (const leak of [
-      { event: 'error_caught', params: { where: 'render', kind: 'TypeError', fatal: true, message: 'x is not a function' } },
-      { event: 'error_caught', params: { where: 'render', kind: 'TypeError', fatal: true, stack: 'at Foo (App.tsx:1)' } },
-      { event: 'error_caught', params: { where: '/Users/me/jojo', kind: 'TypeError', fatal: true } },
+      {
+        event: 'error_caught',
+        params: { where: 'render', kind: 'TypeError', fatal: true, message: 'x is not a function' },
+      },
+      {
+        event: 'error_caught',
+        params: { where: 'render', kind: 'TypeError', fatal: true, stack: 'at Foo (App.tsx:1)' },
+      },
+      {
+        event: 'error_caught',
+        params: { where: '/Users/me/jojo', kind: 'TypeError', fatal: true },
+      },
     ]) {
       expect(isReportable(leak), JSON.stringify(leak)).toBe(false)
     }

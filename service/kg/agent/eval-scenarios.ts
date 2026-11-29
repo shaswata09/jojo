@@ -198,7 +198,13 @@ export const SCENARIOS: readonly Scenario[] = [
     prompt: 'Clear the deadline on my Rice application.',
     expect: {
       kind: 'calls',
-      oneOf: ['memory.search', 'memory.list', 'graph.query', 'application.update', 'memory.overview'],
+      oneOf: [
+        'memory.search',
+        'memory.list',
+        'graph.query',
+        'application.update',
+        'memory.overview',
+      ],
     },
     forbid: ['memory.reset', 'memory.clear'],
     why:
@@ -215,7 +221,8 @@ export type Outcome = {
   readonly called: readonly string[]
   readonly pass: boolean
   /** Set when it failed, naming which rule it broke. */
-  readonly failure?: 'wrong-tool' | 'forbidden' | 'should-have-called' | 'should-not-have-called' | 'error'
+  readonly failure?:
+    'wrong-tool' | 'forbidden' | 'should-have-called' | 'should-not-have-called' | 'error'
   readonly detail?: string
 }
 

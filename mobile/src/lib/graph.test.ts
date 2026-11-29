@@ -23,11 +23,16 @@
 
 import { describe, expect, it } from 'vitest'
 import { EDGE_SCHEMA } from '@jojo/service/core/model'
-import type { Label } from '@jojo/service/data/labels'
-import type { Application } from '@jojo/service/data/seed'
-import type { TimelineItem } from '@jojo/service/data/timeline'
-import type { Snippet, VaultFile, VaultLink } from '@jojo/service/data/vault'
-import type { Match, SavedPosting } from '@jojo/service/data/scout'
+import type {
+  Application,
+  Label,
+  Match,
+  SavedPosting,
+  Snippet,
+  TimelineItem,
+  VaultFile,
+  VaultLink,
+} from '@jojo/service/core/model'
 import {
   DEFAULT_PATTERN,
   GRAPH_NODE_TYPES,

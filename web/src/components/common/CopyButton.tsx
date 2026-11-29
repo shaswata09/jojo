@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CopyFeedback } from '@/components/common/CopyFeedback'
+import { COPIED_MS, CopyFeedback } from '@/components/common/CopyFeedback'
 import { Button } from '@/components/ui/button'
-
-/** How long the confirmation stays up. Matches every other copy in the app. */
-const COPIED_MS = 1600
 
 /**
  * A button that copies one string, and says whether it worked.

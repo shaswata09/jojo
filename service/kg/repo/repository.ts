@@ -20,6 +20,7 @@
  * pressing redo will put it back.
  */
 
+import { DOMAIN_EN } from '../core/domain-text'
 import type { EdgeId, Instant, NodeId, NodeType, Rel, StoredEdge, StoredNode } from '../core/model'
 import { edgeId, foldName, uuidv7 } from '../core/ref'
 import { fail, ok } from '../core/result'
@@ -216,6 +217,18 @@ function reading(s: MutableSnapshot): GraphSnapshot {
 export const rowOf = (record: StoredNode | StoredEdge): StoredRow => record as unknown as StoredRow
 
 /**
+ * A journal entry on its way out to the `ops` store, as an opaque row.
+ *
+ * `rowOf`'s sibling, and here for the reason `rowOf` is: this cast was spelled
+ * three times — once in `opsFor` below and twice in the prune in
+ * `boot-ready.ts` — which is the third spelling that comment predicted.
+ *
+ * The same widening and the same safety: the entry was built by `commit` or
+ * read back through `readJournalRows`, and nothing is asserted about its shape.
+ */
+export const journalRowOf = (entry: JournalEntry): StoredRow => entry as unknown as StoredRow
+
+/**
  * One durable op per delta, in the same order.
  *
  * This is D19 made concrete: the delta log IS the op list. An `effectsOf(action,
@@ -247,7 +260,7 @@ function opsFor(entry: JournalEntry, row: JournalEntry = entry): DurableOp[] {
   // exists to be. `schema.ts` has had `autoIncrement: true` on this store all
   // along, described there as the backstop for a caller that forgets its key.
   // The caller did not forget — it insisted — and the backstop is the fix.
-  ops.push({ kind: 'put', store: 'ops', key: null, value: row as unknown as StoredRow })
+  ops.push({ kind: 'put', store: 'ops', key: null, value: journalRowOf(row) })
   return ops
 }
 
@@ -358,7 +371,9 @@ function withoutDanglingEdges<E extends Pick<JournalEntry, 'nodes' | 'edges'>>(
     })
     const heldIds = new Set<string>(heldNodes.map((n) => n.id))
     const heldEdges = entry.edges.flatMap((d) =>
-      d.after !== null && heldIds.has(d.after.from) && (d.after.rel === 'SUBJECT' || d.after.rel === 'OBJECT')
+      d.after !== null &&
+      heldIds.has(d.after.from) &&
+      (d.after.rel === 'SUBJECT' || d.after.rel === 'OBJECT')
         ? [d.after]
         : [],
     )
@@ -382,8 +397,14 @@ function withoutDanglingEdges<E extends Pick<JournalEntry, 'nodes' | 'edges'>>(
  * is never in `held`, because only a revert that wanted to restore it writes
  * one there.
  */
-function withHeldClaims(s: MutableSnapshot, draft: JournalDraft, audit: readonly JournalEntry[]): JournalDraft {
-  const restoring = new Set(draft.nodes.filter((d) => d.before === null && d.after !== null).map((d) => d.id))
+function withHeldClaims(
+  s: MutableSnapshot,
+  draft: JournalDraft,
+  audit: readonly JournalEntry[],
+): JournalDraft {
+  const restoring = new Set(
+    draft.nodes.filter((d) => d.before === null && d.after !== null).map((d) => d.id),
+  )
   if (restoring.size === 0) return draft
   const inDraft = new Map(draft.nodes.map((d) => [d.id, d.after !== null]))
   const present = (id: string) => inDraft.get(id) ?? s.node(id as NodeId) !== undefined
@@ -398,7 +419,8 @@ function withHeldClaims(s: MutableSnapshot, draft: JournalDraft, audit: readonly
       if (!ends.some((e) => restoring.has(e.to)) || !ends.every((e) => present(e.to))) continue
       taken.add(claim.id)
       nodes.push({ id: claim.id, before: null, after: claim })
-      for (const e of ends) if (s.edge(e.id) === undefined) edges.push({ id: e.id, before: null, after: e })
+      for (const e of ends)
+        if (s.edge(e.id) === undefined) edges.push({ id: e.id, before: null, after: e })
     }
   }
   if (nodes.length === 0) return draft
@@ -427,7 +449,11 @@ function withHeldClaims(s: MutableSnapshot, draft: JournalDraft, audit: readonly
  * what the user asked for. A person or a document someone deleted is not
  * brought back because a revert would like to link to it.
  */
-function withLiveEmployers(s: MutableSnapshot, draft: JournalDraft, audit: readonly JournalEntry[]): JournalDraft {
+function withLiveEmployers(
+  s: MutableSnapshot,
+  draft: JournalDraft,
+  audit: readonly JournalEntry[],
+): JournalDraft {
   const inDraft = new Map(draft.nodes.map((d) => [d.id, d.after !== null]))
   const present = (id: string) => inDraft.get(id) ?? s.node(id as NodeId) !== undefined
   let nodes = [...draft.nodes]
@@ -490,10 +516,16 @@ function deletedImage(id: string, audit: readonly JournalEntry[]): StoredNode | 
  * empty entry onto redo, whose ⇧⌘Z then did nothing either. Thrown, like the
  * other two refusals here, so every caller's existing catch reports it; `revert`
  * has already taken the entry off its ring, because it will never revert.
+ *
+ * Callers know it by its class, never by its message. The sentence is the
+ * English catalog's own (`DOMAIN_EN.undo.changed`) rather than a second copy
+ * written here: the assistant reads it off the tool result and the ⌘Z toast
+ * says the same key in the language on screen, and two copies of it had no
+ * test holding them equal.
  */
 export class NothingToRevert extends Error {
   constructor(dir: 'undo' | 'redo') {
-    super(`Nothing to ${dir} — it has changed since`)
+    super(DOMAIN_EN.undo.changed[dir])
     this.name = 'NothingToRevert'
   }
 }
@@ -633,7 +665,13 @@ export function createRepository(options: RepositoryOptions): Repository {
   const draftOf = (target: JournalEntry): JournalDraft => {
     const undone = target.reverts?.undone !== true
     const of = target.reverts?.of ?? target.label
-    const draft = revertDraft(target, current, `${undone ? 'Undo' : 'Redo'} ${of}`, undone, audit.entries)
+    const draft = revertDraft(
+      target,
+      current,
+      `${undone ? 'Undo' : 'Redo'} ${of}`,
+      undone,
+      audit.entries,
+    )
     const employed = withLiveEmployers(snapshot, draft, audit.entries)
     return withoutDanglingEdges(snapshot, withHeldClaims(snapshot, employed, audit.entries))
   }
@@ -646,7 +684,8 @@ export function createRepository(options: RepositoryOptions): Repository {
    */
   const revertible = (target: JournalEntry): JournalDraft => {
     const draft = draftOf(target)
-    if (changesNothing(draft)) throw new NothingToRevert(target.reverts?.undone === true ? 'redo' : 'undo')
+    if (changesNothing(draft))
+      throw new NothingToRevert(target.reverts?.undone === true ? 'redo' : 'undo')
     return draft
   }
 
@@ -870,62 +909,62 @@ export function createRepository(options: RepositoryOptions): Repository {
       }
 
       async function replaceNow(): Promise<Result<void>> {
-      // Flushed FIRST, and the ANSWER is read. The queued ops describe rows that
-      // are about to stop existing, and draining them after the replace would
-      // write a deleted record back into a store that had just been emptied.
-      //
-      // `flush()` alone was not enough, and the gap was silent: it settles on a
-      // failed attempt by design so `pagehide` can never hang, so awaiting it
-      // while the disk was failing resolved with the stale batch still pending.
-      // The audit drove it — a write failing at the moment the user pressed
-      // Settings -> Empty reported success, blanked the screen, and then the
-      // next successful retry put the deleted record and its journal row back on
-      // disk under an empty graph, with health reporting `idle`. On a store
-      // still holding the demo fixtures the pending meta flip went back with it
-      // and D24's first-run signal read 'user' over a store the user had emptied.
-      //
-      // So it fails closed rather than dropping `pending`: those ops are the
-      // user's unsaved work, and discarding them to make a wipe succeed would
-      // trade a visible refusal for a silent loss.
-      if ((await queue.flushAndReport()) !== 'drained') {
-        const health = queue.health
-        return fail(stalledCode(health), stalledMessage(health), {
-          context: { at: 'replaceAll', health },
-        })
-      }
+        // Flushed FIRST, and the ANSWER is read. The queued ops describe rows that
+        // are about to stop existing, and draining them after the replace would
+        // write a deleted record back into a store that had just been emptied.
+        //
+        // `flush()` alone was not enough, and the gap was silent: it settles on a
+        // failed attempt by design so `pagehide` can never hang, so awaiting it
+        // while the disk was failing resolved with the stale batch still pending.
+        // The audit drove it — a write failing at the moment the user pressed
+        // Settings -> Empty reported success, blanked the screen, and then the
+        // next successful retry put the deleted record and its journal row back on
+        // disk under an empty graph, with health reporting `idle`. On a store
+        // still holding the demo fixtures the pending meta flip went back with it
+        // and D24's first-run signal read 'user' over a store the user had emptied.
+        //
+        // So it fails closed rather than dropping `pending`: those ops are the
+        // user's unsaved work, and discarding them to make a wipe succeed would
+        // trade a visible refusal for a silent loss.
+        if ((await queue.flushAndReport()) !== 'drained') {
+          const health = queue.health
+          return fail(stalledCode(health), stalledMessage(health), {
+            context: { at: 'replaceAll', health },
+          })
+        }
 
-      const written = await driver.replace({
-        nodes: graph.nodes.map(rowOf),
-        edges: graph.edges.map(rowOf),
-        meta: [metaRow(nextMeta)],
-        // The journal describes writes against records that no longer exist.
-        // Keeping it would leave an audit log whose every row names a missing id.
-        ops: [],
-      })
-      if (!written.ok) {
-        return fail(written.error.code, undefined, {
-          context: { ...written.error.context, driverMessage: written.error.message },
+        const written = await driver.replace({
+          nodes: graph.nodes.map(rowOf),
+          edges: graph.edges.map(rowOf),
+          meta: [metaRow(nextMeta)],
+          // The journal describes writes against records that no longer exist.
+          // Keeping it would leave an audit log whose every row names a missing id.
+          ops: [],
         })
-      }
+        if (!written.ok) {
+          return fail(written.error.code, undefined, {
+            context: { ...written.error.context, driverMessage: written.error.message },
+          })
+        }
 
-      // Swapped in place rather than rebuilt. Every other write is incremental
-      // and a wholesale replace has no delta to apply, so a fresh snapshot read
-      // as the obvious move — but it restarted `version` at 0 and published a
-      // number the projections had already seen, and they served the records
-      // that had just been deleted. `reset` is the same swap with the counters
-      // carried over; see the comment on it in `snapshot.ts`.
-      snapshot.reset(graph.nodes, graph.edges)
-      snapshot.commit()
-      current = reading(snapshot)
-      meta = nextMeta
-      // Every before-image in the rings was captured against records that are
-      // gone. Undoing one would put a record back that this store has never
-      // held, which is worse than having no undo at all.
-      undo.clear()
-      redo.clear()
-      audit.clear()
-      notify()
-      return ok(undefined)
+        // Swapped in place rather than rebuilt. Every other write is incremental
+        // and a wholesale replace has no delta to apply, so a fresh snapshot read
+        // as the obvious move — but it restarted `version` at 0 and published a
+        // number the projections had already seen, and they served the records
+        // that had just been deleted. `reset` is the same swap with the counters
+        // carried over; see the comment on it in `snapshot.ts`.
+        snapshot.reset(graph.nodes, graph.edges)
+        snapshot.commit()
+        current = reading(snapshot)
+        meta = nextMeta
+        // Every before-image in the rings was captured against records that are
+        // gone. Undoing one would put a record back that this store has never
+        // held, which is worse than having no undo at all.
+        undo.clear()
+        redo.clear()
+        audit.clear()
+        notify()
+        return ok(undefined)
       }
     },
 

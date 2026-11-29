@@ -139,7 +139,8 @@ export function useChecklist<S extends Cancellation>({
   const blockerFor = useCallback((text: string) => addBlocker(items, text), [items])
 
   const add = useCallback(
-    (text: string) => runTool('application.checklist.item.add', { id: applicationId as NodeId, text }),
+    (text: string) =>
+      runTool('application.checklist.item.add', { id: applicationId as NodeId, text }),
     [runTool, applicationId],
   )
 

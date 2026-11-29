@@ -35,7 +35,9 @@
  */
 
 import type { Assessment, Evidence } from './assess'
-import { gapAdvice } from './assess'
+import { assess, gapAdvice } from './assess'
+import { answered } from './fit-reading'
+import type { PostingReading } from './model'
 
 export type Verdict = 'strong' | 'worth-tailoring' | 'a-stretch' | 'not-measured'
 
@@ -167,6 +169,46 @@ export function guidanceFrom(assessment: Assessment): Guidance {
     tailor,
     prepare,
   }
+}
+
+/**
+ * What a stored reading gives a model that is about to write for the posting:
+ * the requirements read off it, and the guidance, when there is any to give.
+ *
+ * Both are free — the reading is stored and the score is arithmetic — which is
+ * why the jobs that write for a posting (`tailorWith`, `draftChecklistWith` in
+ * `kg/react`) both start from them. They each carried these four lines; this is
+ * the one copy.
+ *
+ * ## An empty background yields `null`, on purpose
+ *
+ * `guidanceFrom` has an answer for that case — `not-measured`, with a sentence
+ * telling the person to add a CV — and the fit panel shows it: `use-fit.ts`
+ * calls `guidanceFrom(assess(…))` directly, for any reading that is an answer,
+ * and is deliberately NOT a caller of this.
+ *
+ * A prompt is a different reader. That sentence is addressed to the person and
+ * would be handed to a model as the "verdict" on their fit (`fitLines` in
+ * `agent/tailor-material.ts` prints the summary when the two lists are empty),
+ * where the honest line is the one it writes for `null`: no background, so no
+ * fit was measured. So nothing to measure with — no requirements, or nothing
+ * recorded about the person — is `null` here rather than a `Guidance` that says
+ * so. The same holds for a reading that is not an answer: a cleared one, or
+ * none at all, contributes no requirements.
+ */
+export function guidanceFor(
+  reading: PostingReading | undefined,
+  background: readonly Evidence[],
+): {
+  readonly requirements: PostingReading['requirements']
+  readonly guidance: Guidance | null
+} {
+  const requirements = answered(reading) && reading !== undefined ? reading.requirements : []
+  const guidance =
+    requirements.length > 0 && background.length > 0
+      ? guidanceFrom(assess(requirements, background))
+      : null
+  return { requirements, guidance }
 }
 
 /**

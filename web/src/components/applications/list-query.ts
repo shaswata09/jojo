@@ -12,29 +12,38 @@
  * filtered pool, so a search that emptied the table left the board showing
  * every record. That class of bug is a second reader of the rule, and there is
  * now exactly one. It also puts `localeCompare` (see the note on
- * `compareApplications`) in one greppable place instead of inside a route.
+ * `compareApplications`, which is in core now) in one greppable place instead
+ * of inside a route.
  *
  * WHERE THIS SHOULD END UP: the service layer — `kg/react` as a projection, or
  * `kg/core` as a pure filter the projection calls. Everything here is domain
  * vocabulary a second front end restates verbatim; nothing in it is web.
+ *
+ * THE SORT IS THERE NOW: `compareApplications` is `kg/core/application-sort`,
+ * shared with the phone, and re-exported below so this module's importers did
+ * not move. The search, the counts and the empty reason are still here — the
+ * phone's search folds accents and this one joins fields, so those are not yet
+ * one rule to share.
  */
 
 import { intlLocale } from '@jojo/service/core/intl-locale'
 import { listJoin } from '@/components/common/text'
 import { i18next } from '@/i18n/i18n'
 import { domain } from '@/i18n/domain'
-import { STAGES, STAGE_LABEL, displayName } from '@/data/seed'
-import type { Application, Stage } from '@/data/seed'
+import { STAGE_LABEL } from '@jojo/service/core/model'
+import type { Application, Stage } from '@jojo/service/core/model'
 
 /**
- * The sort keys the table header offers.
+ * The sort keys the table header offers, and the comparator for them.
  *
- * Spelled out rather than imported from `lib/links`, which owns the URL codec
- * for them: that module pulls in react-router, and this one has no business
- * knowing the app has routes. The three strings have to match, and they are
- * three strings.
+ * Both are core's (`kg/core/application-sort`), passed through under the names
+ * this module always exported. The type is spelled out there rather than
+ * imported from `lib/links`, which owns the URL codec for the same three
+ * strings — that module pulls in react-router — and the HERMES note about
+ * `localeCompare` went down with the comparator, as it asked to.
  */
-export type ApplicationSort = { key: 'daysAgo' | 'stage' | 'role'; dir: 'asc' | 'desc' }
+export type { ApplicationSort } from '@jojo/service/core/application-sort'
+export { compareApplications } from '@jojo/service/core/application-sort'
 
 /**
  * Everything the page filters by *except* the stage — the pool both views draw
@@ -86,26 +95,6 @@ export function countByStage(pool: readonly Application[]): Record<string, numbe
   const map: Record<string, number> = {}
   for (const a of pool) map[a.stage] = (map[a.stage] ?? 0) + 1
   return map
-}
-
-/**
- * HERMES NOTE, carry it if this moves below the seam: `localeCompare` without
- * full ICU does not throw — it silently sorts differently. A name sort that
- * disagrees between two clients on the same data is the failure that never gets
- * a bug report.
- */
-export function compareApplications(sort: ApplicationSort) {
-  const dir = sort.dir === 'asc' ? 1 : -1
-  const stageRank = (stage: Stage) => STAGES.findIndex((s) => s.id === stage)
-
-  return (a: Application, b: Application) => {
-    if (sort.key === 'daysAgo') return (a.daysAgo - b.daysAgo) * dir
-    if (sort.key === 'stage') return (stageRank(a.stage) - stageRank(b.stage)) * dir
-    // 'role' sorts by the record's display name — employer first, then role —
-    // because that is the column's text, and sorting a column by something
-    // other than what it prints is the sort nobody trusts twice.
-    return displayName(a).localeCompare(displayName(b)) * dir
-  }
 }
 
 /**

@@ -5,8 +5,9 @@
  */
 
 import { ANTHROPIC_VERSION, anthropicChatRequest } from './anthropic'
+import { parseJson } from './json-reply'
 import type { ChatMessage, ModelRequest } from './model-server-protocol'
-import { chatUrl, modelsUrl, normaliseEndpoint, safeParse } from './model-server-protocol'
+import { chatUrl, modelsUrl, normaliseEndpoint } from './model-server-protocol'
 import type { ChatOptions, Thinking } from './model-server-thinking'
 import { DEFAULT_THINKING, thinkingFields } from './model-server-thinking'
 import type { ModelSettings } from './provider'
@@ -232,7 +233,7 @@ function toOllamaMessages(messages: readonly ChatMessage[]): readonly unknown[] 
 
 /** The arguments as an object, whatever the wire string turned out to hold. */
 function objectArguments(raw: string): Record<string, unknown> {
-  const parsed = safeParse(raw)
+  const parsed = parseJson(raw)
   return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
     ? (parsed as Record<string, unknown>)
     : {}

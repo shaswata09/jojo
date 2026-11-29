@@ -54,3 +54,29 @@ export function matchesQuery(query: string, ...fields: (string | undefined | nul
   if (!needle) return true
   return fields.some((field) => field && fold(field).includes(needle))
 }
+
+/**
+ * One line of at most `max` characters: whitespace collapsed, and the end
+ * swapped for an ellipsis when it runs over. `fallback` is what a blank text
+ * becomes.
+ *
+ * A thread's title, a proposal's and a sticky note's gist each spelled these
+ * three lines out with a limit and a fallback of its own; the limits and the
+ * fallbacks are still theirs, and only the arithmetic is here. The ellipsis
+ * takes the last place rather than a place of its own, so the result is never
+ * longer than `max`.
+ *
+ * In core, and not in `tools/support.ts` where it was first gathered, because
+ * `board.ts` spelled the same three lines twice more for a listing's title and
+ * its fields, and core may not import a tool module. `support.ts` re-exports
+ * it, so the tools read it from where they always did.
+ *
+ * NOT every cut in core is this one. `reminderFromNote` (`sticky.ts`) and
+ * `proposalDetail` (`proposal.ts`) keep the whitespace inside the text as it
+ * was written, and each says so where it cuts.
+ */
+export function clamp(text: string, max: number, fallback = ''): string {
+  const clean = text.trim().replace(/\s+/g, ' ')
+  if (clean.length === 0) return fallback
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean
+}

@@ -134,7 +134,11 @@ function buildEntry(tool: AnyTool | ReadTool<any>, effect: Effect): CatalogEntry
     destructive,
     undoable,
     alwaysAsks: destructive && !undoable,
-    parameters: modelParameters(toJsonSchema(tool.input.meta), effect, (tool as AnyTool).appOnlyFields ?? []),
+    parameters: modelParameters(
+      toJsonSchema(tool.input.meta),
+      effect,
+      (tool as AnyTool).appOnlyFields ?? [],
+    ),
     ...confirmsOf(tool),
   }
 }
@@ -144,7 +148,11 @@ function buildEntry(tool: AnyTool | ReadTool<any>, effect: Effect): CatalogEntry
  * app-only fields (see `Tool.appOnlyFields`), with each list on an update
  * saying that it replaces the set.
  */
-function modelParameters(schema: JsonSchema, effect: Effect, appOnly: readonly string[]): JsonSchema {
+function modelParameters(
+  schema: JsonSchema,
+  effect: Effect,
+  appOnly: readonly string[],
+): JsonSchema {
   const props = schema.properties
   if (props === undefined) return schema
   const properties: Record<string, JsonSchema> = {}
@@ -152,7 +160,12 @@ function modelParameters(schema: JsonSchema, effect: Effect, appOnly: readonly s
     if (appOnly.includes(key)) continue
     properties[key] =
       effect === 'update' && field.type === 'array'
-        ? { ...field, description: field.description ? `${field.description} ${REPLACES_LIST}` : REPLACES_LIST }
+        ? {
+            ...field,
+            description: field.description
+              ? `${field.description} ${REPLACES_LIST}`
+              : REPLACES_LIST,
+          }
         : field
   }
   const out: JsonSchema = { ...schema, properties }
@@ -164,7 +177,9 @@ function modelParameters(schema: JsonSchema, effect: Effect, appOnly: readonly s
 
 /** `Tool.confirms`, lifted onto the entry. A read never has it. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function confirmsOf(tool: AnyTool | ReadTool<any>): Pick<CatalogEntry, 'confirmsFor' | 'confirmsBecause'> {
+function confirmsOf(
+  tool: AnyTool | ReadTool<any>,
+): Pick<CatalogEntry, 'confirmsFor' | 'confirmsBecause'> {
   const confirms = (tool as AnyTool).confirms
   if (confirms === undefined) return {}
   return {
@@ -197,8 +212,11 @@ function confirmsOf(tool: AnyTool | ReadTool<any>): Pick<CatalogEntry, 'confirms
  * widening for the fields that need it. The one predicate the loop's approval
  * gate asks.
  */
-export const needsConfirming = (entry: CatalogEntry, input: unknown, memory: GraphSnapshot): boolean =>
-  entry.destructive || (entry.confirmsFor?.(input, memory) ?? false)
+export const needsConfirming = (
+  entry: CatalogEntry,
+  input: unknown,
+  memory: GraphSnapshot,
+): boolean => entry.destructive || (entry.confirmsFor?.(input, memory) ?? false)
 
 /**
  * Reads first, deliberately.
@@ -225,6 +243,35 @@ if (BY_WIRE.size !== CATALOG.length) {
 
 export const entryForWire = (wireName: string) => BY_WIRE.get(wireName)
 export const entryFor = (name: string) => BY_NAME.get(name)
+
+/**
+ * Either spelling, resolved once: `application_create` or `application.create`.
+ *
+ * Callers write the registry name and the wire carries the other, and every
+ * door has to accept both — the loop's executor, the offered-list resolver, the
+ * retriever's carried set and MCP's `tools/call`. Each of them used to spell
+ * this as its own `CATALOG.find((e) => e.name === x || e.wireName === x)`, five
+ * ways in five files. The two Maps answer the same question: a name that is
+ * both one tool's wire name and another's registry name cannot exist, because
+ * the assertion above throws on it at module load.
+ */
+export const resolveEntry = (name: string) => BY_WIRE.get(name) ?? BY_NAME.get(name)
+
+/**
+ * The registry names of the tools that destroy and cannot be undone.
+ *
+ * `alwaysAsks`, as a list. The retriever strips these unless the person's own
+ * words asked (`NEVER_IMPLICIT`), the executor refuses one that was never
+ * offered, and the MCP door withholds them (`MCP_WITHHELD`) — three doors
+ * applying one judgement, which used to be the same two names written out at
+ * two of them. Derived here so a third tool with both properties is behind all
+ * three the day it is written, exactly as it is behind the approval floor.
+ *
+ * In catalog order: `memory.reset`, then `memory.clear`.
+ */
+export const IRREVERSIBLE: readonly string[] = CATALOG.filter((e) => e.alwaysAsks).map(
+  (e) => e.name,
+)
 
 /* ------------------------------- envelopes -------------------------------- */
 
@@ -254,7 +301,9 @@ export function describeEntry(entry: CatalogEntry): string {
    * Guarded anyway, so a title that ever does end in punctuation is not given
    * a second full stop.
    */
-  const title = /[.!?:—-]$/u.test(entry.title.trim()) ? entry.title.trim() : `${entry.title.trim()}.`
+  const title = /[.!?:—-]$/u.test(entry.title.trim())
+    ? entry.title.trim()
+    : `${entry.title.trim()}.`
   const parts = [title, entry.summary]
   if (entry.destructive) {
     /*

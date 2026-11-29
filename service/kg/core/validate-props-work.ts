@@ -80,9 +80,7 @@ export const applicationProps = s.object({
    * and `runsOf` applies them again at render, so an inconsistent restore
    * reads correctly with less formatting rather than wrongly.
    */
-  noteFormat: s.optional(
-    s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' }),
-  ),
+  noteFormat: s.optional(s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' })),
   outcome: s.optional(s.enum(OUTCOME_VALUES, { label: 'Outcome' })),
   offer: s.optional(offerSchema),
   /*
@@ -134,9 +132,7 @@ export const timelineItemProps = s.object({
   detail: s.optional(s.string({ label: 'Detail' })),
   note: s.optional(s.string({ label: 'Note', multiline: true })),
   // Formatting over `note`, as on an application. Optional, salvageable.
-  noteFormat: s.optional(
-    s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' }),
-  ),
+  noteFormat: s.optional(s.array(noteSpanShape, { max: MAX_NOTE_SPANS, label: 'Note formatting' })),
   date: s.isoDate({ label: 'Date' }),
   startMins: s.optional(s.number({ min: 0, max: 1439, int: true, label: 'Starts at' })),
   durationMins: s.optional(s.number({ min: 0, int: true, label: 'Lasts' })),

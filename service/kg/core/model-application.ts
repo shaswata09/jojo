@@ -45,7 +45,8 @@ export type StageDates = { readonly [S in Stage]?: ISODate }
  *
  * IN CORE rather than in `data/seed.ts` where it started: `core/stage-policy.ts`
  * builds record labels with it and core may not read `data/`. `data/seed.ts`
- * re-exports it, so every existing importer is unaffected.
+ * re-exported it for as long as that file existed; both apps import it from
+ * `core/model` now, and the fixtures package re-exports nothing.
  */
 export function displayName(a: Pick<Application, 'org' | 'role'>) {
   return a.role.trim() ? `${a.org} — ${a.role}` : a.org
@@ -65,12 +66,14 @@ export function displayName(a: Pick<Application, 'org' | 'role'>) {
  * belongs where the stage is added. And `kg/tools/support.ts` had to re-export
  * it so `kg/react/use-applications.ts` could read a six-word lookup without
  * importing a 348-line demo fixture — a hop that only existed because the model's
- * own prose was filed under demo data. `src/data/seed.ts` re-exports it, so the
- * 52 modules that import it from there did not move.
+ * own prose was filed under demo data. `src/data/seed.ts` re-exported it so the
+ * 52 modules that imported it from there did not have to move; they have since
+ * moved to `core/model`, and that file is gone.
  *
- * A colour per stage is NOT here. `STAGE_DOT` stays in `src/data/seed.ts`
- * because its values are Tailwind class names, and a CSS class is the one thing
- * this layer must never hand a React Native renderer.
+ * A colour per stage is NOT here. `STAGE_DOT` is web's, in
+ * `web/src/lib/stage-visuals.ts`, because its values are Tailwind class names,
+ * and a CSS class is the one thing this layer must never hand a React Native
+ * renderer.
  */
 
 export const STAGE_LABEL: Record<Stage, string> = {
@@ -82,6 +85,31 @@ export const STAGE_LABEL: Record<Stage, string> = {
   closed: 'Closed',
 }
 
+/**
+ * The six stages in funnel order, which is the order the board columns, the
+ * pipeline bar and the stage menu all read in.
+ *
+ * Derived from `STAGE_VALUES` rather than listed again, so the order is the
+ * model's and the lookup above is the only place a stage's prose lives.
+ * `STAGE_VALUES` is where a stage is added; the compiler then asks for its
+ * label before this file will build.
+ *
+ * NO `dot`. It carried one, whose value was a Tailwind class — so every mobile
+ * screen importing this list compiled a field it cannot use, and the portable
+ * package described a stage in a language only one of its two apps speaks.
+ * `web/src/lib/stage-visuals.ts` adds it back for web, where it means something.
+ *
+ * HERE rather than in `data/seed.ts`, where it was declared until 2026-11-29.
+ * That file's header said "fixtures only" while it was the import path for this
+ * list in both apps, so a screen that wanted six stage names reached them
+ * through the demo dataset. It is vocabulary, and it sits beside the union and
+ * the labels it is built from.
+ */
+export const STAGES: { id: Stage; label: string }[] = STAGE_VALUES.map((id) => ({
+  id,
+  label: STAGE_LABEL[id],
+}))
+
 /** The same four the sources donut splits by, so the two can't drift apart. */
 export const SOURCES = ['Job scout', 'Job board', 'Referral', 'Careers page'] as const
 export type Source = (typeof SOURCES)[number]
@@ -91,12 +119,33 @@ export type Source = (typeof SOURCES)[number]
  *
  * Here rather than in `data/seed.ts`, where it was declared, because
  * `core/frequency.ts` is keyed by it and `core` may not read the fixtures — the
- * same reason every other value union in `core/model.ts` moved down. `data/seed.ts`
- * re-exports it beside `PERIODS`, which is the labelled list a segmented control
- * renders and stays app-facing.
+ * same reason every other value union in `core/model.ts` moved down. `PERIODS`,
+ * the labelled list a segmented control renders, followed it here later and is
+ * just below.
  */
 export const PERIOD_VALUES = ['week', 'month', 'quarter'] as const
 export type Period = (typeof PERIOD_VALUES)[number]
+
+/**
+ * The labelled list a segmented control renders, in the order it renders them.
+ *
+ * The VALUES came down to this file as `PERIOD_VALUES` when `core/frequency.ts`
+ * arrived, and this list stayed behind in `data/seed.ts` with the reason "the
+ * copy is app-facing and belongs beside the rest of the demo content". That
+ * reason did not hold: the labels are the English for a closed union, exactly
+ * as `STAGE_LABEL` is, and neither app's period control is demo content. So it
+ * is here, beside the tuple it annotates (2026-11-29), and the fixtures package
+ * holds fixtures.
+ *
+ * Written out rather than mapped from `PERIOD_VALUES`, as it always was. The
+ * order and the values are pinned against the tuple in
+ * `model-vocabulary.test.ts`.
+ */
+export const PERIODS: { value: Period; label: string }[] = [
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+  { value: 'quarter', label: 'Quarter' },
+]
 
 /** How a closed application ended. Absent while it is still live. */
 export const OUTCOME_VALUES = ['rejected', 'withdrawn', 'accepted', 'declined', 'ghosted'] as const
@@ -181,8 +230,9 @@ export type Application = {
  * Every `Partial<Application>` is assignable to this, so widening a parameter
  * to it costs no caller anything.
  */
-export type ApplicationPatch = { [K in keyof Application]?: Application[K] | undefined } &
-  ApplicationFormatWrites
+export type ApplicationPatch = {
+  [K in keyof Application]?: Application[K] | undefined
+} & ApplicationFormatWrites
 
 /**
  * The formatting a form may send with the text it belongs to, ENCODED —

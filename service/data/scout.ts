@@ -1,11 +1,10 @@
 /**
- * Scout fixtures. The three record types moved down to `kg/core/model` and
- * are re-exported here so every existing import still resolves.
+ * Scout fixtures. The three record types are `kg/core/model`'s and are
+ * imported from there by everything that names them; this file re-exported
+ * them until 2026-11-29 and now exports the demo rows and nothing else.
  */
 
 import type { Match, Pipeline, SavedPosting } from '../kg/core/model'
-
-export type { Match, Pipeline, SavedPosting } from '../kg/core/model'
 
 /*
  * The two academic boards are real sites, so they are seeded SWITCHED OFF.

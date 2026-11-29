@@ -11,7 +11,8 @@
  * (Q259): the owner asked for gestures that fit the action (2026-11-15) —
  * a draft sent off dances, an interview powers up, an offer hop-spins.
  */
-import { STAGES, type Outcome, type Stage } from '@/data/seed'
+import { STAGES } from '@/lib/stage-visuals'
+import type { Outcome, Stage } from '@jojo/service/core/model'
 import type { MascotPose } from '@/lib/mascot-context'
 
 type Gesture = Exclude<MascotPose, 'idle'>

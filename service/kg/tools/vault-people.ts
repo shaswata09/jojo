@@ -16,15 +16,16 @@ import { briefsWithin, normaliseBriefs } from '../core/referee-brief'
 import { decodeFormat, formatWire, formatWrite, normaliseFormat } from '../core/note-format'
 import { s } from '../core/schema'
 import type { GraphSnapshot } from '../core/snapshot'
+import { cleared } from './support'
 import { defineTool } from './tool'
-import { applicationIds, cleared, fileUnder } from './vault-shared'
+import { applicationIds, fileUnder } from './vault-shared'
 
 const personId = s.id('person', { label: 'Person' })
 
 /**
  * The optional half of a person, in one place.
  *
- * Everything except the name is optional, and `cleared` in `vault-shared.ts` is what makes an
+ * Everything except the name is optional, and `cleared` in `support.ts` is what makes an
  * emptied field actually empty rather than a stored `''` — a note wiped in the
  * form has to leave the record, or the Vault goes on rendering a blank line
  * under the name forever.
@@ -85,12 +86,18 @@ export const vaultPersonCreate = defineTool({
      * and no role (R12).
      */
     roles: s.optional(
-      s.array(s.object({ applicationId: s.id('application', { label: 'Application' }), role: contactRole }), {
-        max: MAX_BRIEFS,
-        label: 'Roles',
-        description:
-          'What they are on each application. Each one also files the person under that application, so it need not be repeated in applicationIds.',
-      }),
+      s.array(
+        s.object({
+          applicationId: s.id('application', { label: 'Application' }),
+          role: contactRole,
+        }),
+        {
+          max: MAX_BRIEFS,
+          label: 'Roles',
+          description:
+            'What they are on each application. Each one also files the person under that application, so it need not be repeated in applicationIds.',
+        },
+      ),
     ),
   }),
 
@@ -204,7 +211,9 @@ export const vaultPersonUpdate = defineTool({
       ...(input.note === undefined ? {} : { note: cleared(input.note) }),
       ...(noteFormat === undefined ? {} : { noteFormat: noteFormat.value }),
       // `undefined` deletes the key: an empty list is stored as no list.
-      ...(nextBriefs === undefined ? {} : { briefs: nextBriefs.length === 0 ? undefined : nextBriefs }),
+      ...(nextBriefs === undefined
+        ? {}
+        : { briefs: nextBriefs.length === 0 ? undefined : nextBriefs }),
     })
     fileUnder(ctx, input.id, input.applicationIds)
   },
@@ -241,7 +250,8 @@ function dropsBriefOrRole(
   )
   const briefed = new Set<string>(existing.map((b) => b.applicationId))
   const dropsFiling = filing.some(
-    (e) => !kept.has(e.to) && (briefed.has(e.to) || (e.props as { role?: unknown }).role !== undefined),
+    (e) =>
+      !kept.has(e.to) && (briefed.has(e.to) || (e.props as { role?: unknown }).role !== undefined),
   )
   if (dropsFiling) return true
   if (input.briefs === undefined) return false
@@ -256,7 +266,10 @@ function filedRole(input: { id: NodeId; applicationId: NodeId }, memory: GraphSn
 }
 
 /** Whether taking this person off this one job deletes their brief or role for it. */
-function unfileDropsBriefOrRole(input: { id: NodeId; applicationId: NodeId }, memory: GraphSnapshot): boolean {
+function unfileDropsBriefOrRole(
+  input: { id: NodeId; applicationId: NodeId },
+  memory: GraphSnapshot,
+): boolean {
   const briefed = (memory.node(input.id, 'person')?.props.briefs ?? []).some(
     (b) => b.applicationId === input.applicationId,
   )
@@ -314,7 +327,8 @@ export const vaultPersonFile = defineTool({
    */
   confirms: {
     when: (input, memory) => input.role === null && filedRole(input, memory) !== undefined,
-    because: 'Asks first when this clears the role this person already has on that application: it is deleted.',
+    because:
+      'Asks first when this clears the role this person already has on that application: it is deleted.',
   },
   input: s.object({
     id: personId,
@@ -358,7 +372,8 @@ export const vaultPersonUnfile = defineTool({
    */
   confirms: {
     when: (input, memory) => unfileDropsBriefOrRole(input, memory),
-    because: 'Asks first when this person has a brief or a role on that application: those are deleted with it.',
+    because:
+      'Asks first when this person has a brief or a role on that application: those are deleted with it.',
   },
   input: s.object({
     id: personId,
@@ -371,10 +386,13 @@ export const vaultPersonUnfile = defineTool({
     // Not named there is a refusal, not a quiet success the verify gate then
     // counts as landed (R11c).
     if (!ctx.memory.out(input.id, 'FILED_UNDER').some((e) => e.to === input.applicationId)) {
-      ctx.fail(`${person.props.name} is not named on that application, so there was nothing to take off.`, {
-        field: 'applicationId',
-        code: 'graph/not-found',
-      })
+      ctx.fail(
+        `${person.props.name} is not named on that application, so there was nothing to take off.`,
+        {
+          field: 'applicationId',
+          code: 'graph/not-found',
+        },
+      )
     }
     ctx.tx.unlink(input.id, 'FILED_UNDER', input.applicationId)
     const filed = new Set<string>(

@@ -46,7 +46,10 @@ export function dropStrayTokens(html, prefix) {
   // text, and a surviving http(s) address would be the one thing this must not
   // ship — so both are swept here rather than hoped about. THIS capture's
   // tokens only: see `captureNonce` for why a page's look-alikes stay.
-  return html.split(prefix).map((part, n) => (n === 0 ? part : part.replace(/^\d+__/, ''))).join('')
+  return html
+    .split(prefix)
+    .map((part, n) => (n === 0 ? part : part.replace(/^\d+__/, '')))
+    .join('')
 }
 
 /**

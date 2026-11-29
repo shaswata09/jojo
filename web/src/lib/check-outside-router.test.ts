@@ -35,7 +35,7 @@ describe('the check, on this app', () => {
     expect(out.offenders).toEqual([])
     // Derived from main.tsx, not listed: the dialog host and the approval host
     // are among the roots, and App — where the router starts — is not.
-    expect(out.roots).toContain('lib/dialogs.tsx')
+    expect(out.roots).toContain('components/layout/DialogHost.tsx')
     expect(out.roots).toContain('components/assistant/ApprovalHost.tsx')
     expect(out.roots).not.toContain('App.tsx')
   })
@@ -46,7 +46,7 @@ describe('the check, on this app', () => {
       [DIALOG]: `import { useNavigate } from 'react-router'\n${APP_SOURCES[DIALOG] ?? ''}`,
     }
     expect(walk(planted).offenders).toEqual([
-      { file: DIALOG, root: 'lib/dialogs.tsx', names: ['useNavigate'] },
+      { file: DIALOG, root: 'components/layout/DialogHost.tsx', names: ['useNavigate'] },
     ])
   })
 

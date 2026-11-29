@@ -174,10 +174,21 @@ describe('Russian on the phone (i18n-3, i18n-4)', () => {
     const rows = ru.rowActions as Record<string, string>
     for (const key of ['confirmTitle', 'deletedTitle'])
       expect(rows[key], key).not.toMatch(/[Мм]етк/)
-    const settings = read('screens/SettingsScreen.tsx')
+    // The keyword list moved out of `screens/SettingsScreen.tsx` into its own
+    // file (review mob-5); "no row-action words" is still said of the whole
+    // screen — it and every panel it draws from `components/settings`.
+    const settings = read('components/settings/KeywordManager.tsx')
     expect(settings).toMatch(/t\('settings\.keywords\.deletedTitle', \{ name: target\.name \}\)/)
     expect(settings).toMatch(/t\('settings\.keywords\.confirmTitle', \{ name: deleting\.name \}\)/)
-    expect(settings).not.toMatch(/rowActions\./)
+    expect(read('screens/SettingsScreen.tsx')).toMatch(/<KeywordManager \/>/)
+    for (const file of [
+      'screens/SettingsScreen.tsx',
+      ...readdirSync(path.join(SRC, 'components/settings'))
+        .filter((f) => f.endsWith('.tsx'))
+        .map((f) => `components/settings/${f}`),
+    ]) {
+      expect(read(file), file).not.toMatch(/rowActions\./)
+    }
     for (const locale of LOCALES) {
       const keywords = (
         catalog(locale, 'screens').settings as Record<string, Record<string, string>>

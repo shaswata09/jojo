@@ -29,7 +29,8 @@ const sources = import.meta.glob(
 const glance = sources['/src/components/dashboard/GlancePanel.tsx'] ?? ''
 
 /** The `stats` memo's array. */
-const stats = /const stats = useMemo\(\(\) => \{[\s\S]*?return \[([\s\S]*?)\n {4}\]\n/.exec(glance)?.[1] ?? ''
+const stats =
+  /const stats = useMemo\(\(\) => \{[\s\S]*?return \[([\s\S]*?)\n {4}\]\n/.exec(glance)?.[1] ?? ''
 
 describe('the glance stats (Q006, Q014)', () => {
   it('are four', () => {
@@ -81,8 +82,12 @@ describe('the glance calendar (Q038)', () => {
   it('keeps today and the next day apart', () => {
     // Columns with a gap between them, and a marker that can never be wider
     // than its column.
-    expect(glance).toContain('<div className="grid grid-cols-7 gap-x-0.5 gap-y-1" role="presentation">')
-    expect(glance).toMatch(/'tabular grid aspect-square w-full max-w-5 place-items-center rounded-full/)
+    expect(glance).toContain(
+      '<div className="grid grid-cols-7 gap-x-0.5 gap-y-1" role="presentation">',
+    )
+    expect(glance).toMatch(
+      /'tabular grid aspect-square w-full max-w-5 place-items-center rounded-full/,
+    )
     // The selection ring is not drawn around today's filled circle.
     expect(glance).toMatch(/isSelected &&\s*!isToday &&\s*'ring-2/)
   })

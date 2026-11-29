@@ -3,7 +3,13 @@
  */
 
 import { onCrashReporting, recordCrash } from './crash.js'
-import { onAckCaptures, onCaptureUrl, onPeekCaptures, onScanBoard, onTakeCaptures } from './page-verbs.js'
+import {
+  onAckCaptures,
+  onCaptureUrl,
+  onPeekCaptures,
+  onScanBoard,
+  onTakeCaptures,
+} from './page-verbs.js'
 import {
   onCaptureTab,
   onClearCaptures,
@@ -96,7 +102,8 @@ export function onMessage(message, sender, sendResponse) {
     return true
   }
 
-  const verb = (fromOwnPage ? OWN_PAGE_VERBS.get(message?.type) : undefined) ?? PAGE_VERBS.get(message?.type)
+  const verb =
+    (fromOwnPage ? OWN_PAGE_VERBS.get(message?.type) : undefined) ?? PAGE_VERBS.get(message?.type)
   if (verb === undefined) return false
   return guarded(() => verb(message, sendResponse))
 }

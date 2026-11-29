@@ -23,7 +23,9 @@
  * every board would be the search page it had just read, filed as a job.
  */
 
-import { canonicalPostingUrl, onBoard, pageIdentity } from './capture'
+import { canonicalPostingUrl, onBoard, pageIdentity } from './posting-url'
+import { clamp } from './text'
+import { bareHostname, withScheme } from './url'
 
 /** One row of a search-results page, after this module has vetted it. */
 export type BoardListing = {
@@ -72,7 +74,8 @@ const NOT_AN_ID = new Set([
 ])
 
 /** A query parameter that names one job: `JobCode`, `jobId`, `job_id`, `postingId`, `jid`… */
-const JOB_PARAM = /^(?:jid|(?:job|posting|vacancy|position|opening|req|requisition)[-_]?(?:code|id|no|num|number)?)$/i
+const JOB_PARAM =
+  /^(?:jid|(?:job|posting|vacancy|position|opening|req|requisition)[-_]?(?:code|id|no|num|number)?)$/i
 
 /**
  * The name/value pairs of a query string, decoded.
@@ -223,7 +226,7 @@ export const NO_AUTOMATED_ACCESS: readonly string[] = [
 export function noAutomatedAccess(url: string): string | null {
   let host: string
   try {
-    host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).hostname.toLowerCase()
+    host = new URL(withScheme(url)).hostname.toLowerCase()
   } catch {
     return null
   }
@@ -334,7 +337,7 @@ export function listingAddress(url: string): string {
     return url
   }
   if (parsed.search !== '') return url
-  const host = parsed.hostname.toLowerCase().replace(/^www\./, '')
+  const host = bareHostname(parsed.hostname)
   const path = parsed.pathname.replace(/\/+$/, '')
   return MOVED_BOARDS.find((m) => m.host === host && m.path === path)?.to ?? url
 }
@@ -356,15 +359,21 @@ export function listingAddress(url: string): string {
  * refusal is the right answer to a string this cannot parse.
  */
 export function onOneOf(url: string, allowed: readonly string[]): boolean {
-  const host = hostOf(url)
+  const host = lowerHost(url)
   if (host === null) return false
   return allowed.some((entry) => {
-    const named = hostOf(entry)
+    const named = lowerHost(entry)
     return named !== null && sameSite(host, named)
   })
 }
 
-const hostOf = (value: string): string | null => {
+/*
+ * The host as written apart from its case — `www.` KEPT, which is why this is
+ * not `bareHost`: `sameSite` below has to see it to admit a subdomain of the
+ * named host and nothing wider. (It was called `hostOf`, one of five functions
+ * of that name; `url.ts` owns the name now.)
+ */
+const lowerHost = (value: string): string | null => {
   try {
     return new URL(value).hostname.toLowerCase()
   } catch {
@@ -387,8 +396,7 @@ const hostOf = (value: string): string | null => {
  * `jobs.acme.com` did not name the rest of acme.com.
  */
 export function sameSite(host: string, named: string): boolean {
-  const bare = (h: string) => h.replace(/^www\./, '')
-  return bare(host) === bare(named) || host.endsWith(`.${bare(named)}`)
+  return bareHostname(host) === bareHostname(named) || host.endsWith(`.${bareHostname(named)}`)
 }
 
 /* ------------------------------ the trust boundary ------------------------ */
@@ -405,7 +413,11 @@ export function sameSite(host: string, named: string): boolean {
  * dropped — most boards link their rows relatively, so dropping them would
  * return nothing from exactly the boards that work best.
  */
-export function readListings(raw: unknown, from: string, limit = BOARD_MAX_RESULTS): BoardListing[] {
+export function readListings(
+  raw: unknown,
+  from: string,
+  limit = BOARD_MAX_RESULTS,
+): BoardListing[] {
   if (!Array.isArray(raw)) return []
 
   const out: BoardListing[] = []
@@ -432,12 +444,12 @@ export function readListings(raw: unknown, from: string, limit = BOARD_MAX_RESUL
     if (seen.has(url)) continue
     seen.add(url)
 
-    const clean = title.trim().replace(/\s+/g, ' ')
+    const clean = clamp(title, TITLE_MAX)
     if (clean.length === 0) continue
 
     out.push({
       url,
-      title: clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1)}…` : clean,
+      title: clean,
       ...text(fields['org'], 'org'),
       ...text(fields['location'], 'location'),
     })
@@ -452,9 +464,9 @@ const FIELD_MAX = 80
 /** An optional string field, present only when it says something. */
 function text(value: unknown, key: 'org' | 'location'): Record<string, string> {
   if (typeof value !== 'string') return {}
-  const clean = value.trim().replace(/\s+/g, ' ')
+  const clean = clamp(value, FIELD_MAX)
   if (clean.length === 0) return {}
-  return { [key]: clean.length > FIELD_MAX ? `${clean.slice(0, FIELD_MAX - 1)}…` : clean }
+  return { [key]: clean }
 }
 
 /* ---------------------------------- pages --------------------------------- */
@@ -561,7 +573,8 @@ export function pageLinks(raw: unknown, from: string): string[] {
     const fields = row as Record<string, unknown>
     const href = fields['url']
     if (typeof href !== 'string') continue
-    const text = typeof fields['title'] === 'string' ? fields['title'].trim().replace(/\s+/g, ' ') : ''
+    const text =
+      typeof fields['title'] === 'string' ? fields['title'].trim().replace(/\s+/g, ' ') : ''
     const rel = typeof fields['rel'] === 'string' ? fields['rel'].toLowerCase() : ''
 
     let target: URL
@@ -571,7 +584,11 @@ export function pageLinks(raw: unknown, from: string): string[] {
       continue
     }
     if (target.protocol !== 'https:' && target.protocol !== 'http:') continue
-    if (!sameSite(target.hostname.toLowerCase(), host) && !sameSite(host, target.hostname.toLowerCase())) continue
+    if (
+      !sameSite(target.hostname.toLowerCase(), host) &&
+      !sameSite(host, target.hostname.toLowerCase())
+    )
+      continue
     const url = target.href.split('#')[0] ?? target.href
     if (pageKey(url) === self) continue
     if (isJobPostingUrl(url)) continue

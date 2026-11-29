@@ -7,13 +7,12 @@
  */
 
 import type { ToolCall } from '../core/model-server'
-import { CATALOG, needsConfirming } from './catalog'
+import { IRREVERSIBLE, needsConfirming, resolveEntry } from './catalog'
 import type { CatalogEntry } from './catalog'
 import { callTool, renderOutcome } from './execute'
 import type { CallOutcome } from './execute'
 import { repairArgs, summarizeRepairs } from './repair'
 import type { Repair, RepairResult } from './repair'
-import { NEVER_IMPLICIT } from './retrieve'
 import type { AgentOptions, AgentStep } from './types'
 
 /** What a call needs to know about the run it belongs to. */
@@ -77,8 +76,12 @@ function refuseUnoffered(
    * model asked for a name that was never offered, and `auto` still runs
    * everything that WAS. A person who says "wipe everything" gets `asksToWipe`,
    * the tool in `offered`, and no refusal here.
+   *
+   * Read from the catalog's `IRREVERSIBLE` — the list `NEVER_IMPLICIT` is — so
+   * the executor's refusal does not depend on the retriever for a fact that is
+   * the catalog's.
    */
-  const neverImplicit = entry !== undefined && NEVER_IMPLICIT.includes(entry.name)
+  const neverImplicit = entry !== undefined && IRREVERSIBLE.includes(entry.name)
   if (entry && offered && (enforced || neverImplicit) && !offered.has(entry.name)) {
     const step: AgentStep = {
       id,
@@ -97,7 +100,11 @@ function refuseUnoffered(
 }
 
 /** The call's arguments repaired against the tool's schema, or `null` when not attempted. */
-function repairFor(entry: CatalogEntry | undefined, call: ToolCall, truncated: boolean): RepairResult | null {
+function repairFor(
+  entry: CatalogEntry | undefined,
+  call: ToolCall,
+  truncated: boolean,
+): RepairResult | null {
   /*
    * The arguments repaired against the tool's own schema, BEFORE anything is
    * shown, gated or run.
@@ -182,7 +189,12 @@ function refusePartialList(base: AgentStep, repaired: RepairResult | null): Agen
 }
 
 /** Arguments that did not parse, quoted back with the right diagnosis. */
-function refuseUnparsed(base: AgentStep, args: unknown, call: ToolCall, truncated: boolean): AgentStep | null {
+function refuseUnparsed(
+  base: AgentStep,
+  args: unknown,
+  call: ToolCall,
+  truncated: boolean,
+): AgentStep | null {
   /*
    * Arguments that were not JSON. Quoted back rather than guessed at: the model
    * is the only thing that knows what it meant, and a repair here would be a
@@ -253,7 +265,11 @@ function isGated(options: AgentOptions, entry: CatalogEntry | undefined, base: A
 }
 
 /** The tool's outcome, as the settled step. */
-function outcomeStep(base: AgentStep, outcome: CallOutcome, resultChars: number | undefined): AgentStep {
+function outcomeStep(
+  base: AgentStep,
+  outcome: CallOutcome,
+  resultChars: number | undefined,
+): AgentStep {
   const detail = renderOutcome(outcome, resultChars)
   if (!outcome.ok) return { ...base, status: 'failed', detail }
   // Spread conditionally: under `exactOptionalPropertyTypes` an explicit
@@ -275,10 +291,14 @@ function outcomeStep(base: AgentStep, outcome: CallOutcome, resultChars: number 
  * Emits twice — `running` then settled — so the UI can show a row appear and
  * then resolve. Both carry the same id.
  */
-export async function performCall(options: AgentOptions, call: ToolCall, ctx: CallContext): Promise<AgentStep> {
+export async function performCall(
+  options: AgentOptions,
+  call: ToolCall,
+  ctx: CallContext,
+): Promise<AgentStep> {
   const { host, onEvent, approve } = options
   const { id, truncated, resultChars } = ctx
-  const entry = CATALOG.find((e) => e.wireName === call.name || e.name === call.name)
+  const entry = resolveEntry(call.name)
 
   const refused = refuseUnoffered(onEvent, call, entry, ctx)
   if (refused !== null) return refused

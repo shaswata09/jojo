@@ -40,7 +40,9 @@ describe('Q279 — tag a person as point of contact or recommender from the deta
 
   it('changes or clears the role of someone already on it', () => {
     expect(panel).toContain('const changed = filePerson(p.id, applicationId, next)')
-    expect(panel).toMatch(/\{CONTACT_ROLE_VALUES\.map\(\(v\) => \(\s*<option key=\{v\} value=\{v\}>/)
+    expect(panel).toMatch(
+      /\{CONTACT_ROLE_VALUES\.map\(\(v\) => \(\s*<option key=\{v\} value=\{v\}>/,
+    )
   })
 })
 
@@ -49,7 +51,9 @@ describe('Q283 — the name keeps its room and the affiliation gives way', () =>
 
   it('caps the name at a fixed character width, never shrinking it below that', () => {
     expect(panel).toMatch(/const NAME_ROOM = 'max-w-\[min\(\d+ch,100%\)\]'/)
-    expect(row).toContain("<span className={cn(NAME_ROOM, 'shrink-0 truncate', nameClass)}>{name}</span>")
+    expect(row).toContain(
+      "<span className={cn(NAME_ROOM, 'shrink-0 truncate', nameClass)}>{name}</span>",
+    )
   })
 
   it('lets the affiliation take what is left and truncate first', () => {

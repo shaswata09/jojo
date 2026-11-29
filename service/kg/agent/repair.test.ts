@@ -101,10 +101,12 @@ describe('double-JSON encoding', () => {
       offer: '{"respond_by":"2026-09-30","note":"verbal"}',
     })
     expect(args['offer']).toEqual({ respondBy: '2026-09-30', note: 'verbal' })
-    expect(kinds('application.update', { id: APP, offer: '{"respond_by":"2026-09-30","note":"verbal"}' })).toEqual([
-      'unwrapped-json',
-      'renamed-key',
-    ])
+    expect(
+      kinds('application.update', {
+        id: APP,
+        offer: '{"respond_by":"2026-09-30","note":"verbal"}',
+      }),
+    ).toEqual(['unwrapped-json', 'renamed-key'])
   })
 
   it('survives a double encoding', () => {
@@ -159,7 +161,9 @@ describe('garbage around the JSON', () => {
       type: 'application',
     })
     expect(repaired('memory.list', 'Sure! {"type":"application"}')).toEqual({ type: 'application' })
-    expect(kinds('memory.list', '{"type":"application"} hope that helps')).toEqual(['trimmed-garbage'])
+    expect(kinds('memory.list', '{"type":"application"} hope that helps')).toEqual([
+      'trimmed-garbage',
+    ])
   })
 
   it('does not close a brace that is inside a string', () => {
@@ -251,7 +255,9 @@ describe('a string where a list belongs', () => {
   it('will not split a list of enum values when a piece is not a member', () => {
     const stages: JsonSchema = {
       type: 'object',
-      properties: { stages: { type: 'array', items: { type: 'string', enum: ['draft', 'offer'] } } },
+      properties: {
+        stages: { type: 'array', items: { type: 'string', enum: ['draft', 'offer'] } },
+      },
     }
     expect(repairArgs(stages, { stages: 'draft, offer' })).toMatchObject({
       ok: true,
@@ -369,7 +375,10 @@ describe('key aliases', () => {
      */
     const both: JsonSchema = {
       type: 'object',
-      properties: { keyword: { type: 'string' }, keywords: { type: 'array', items: { type: 'string' } } },
+      properties: {
+        keyword: { type: 'string' },
+        keywords: { type: 'array', items: { type: 'string' } },
+      },
     }
     const out = repairArgs(both, { Keywords: KW1 })
     expect(out.repairs).toEqual([])
@@ -389,7 +398,11 @@ describe('key aliases', () => {
   it('refuses when two stray keys claim the same property', () => {
     // The model sent the field twice under two wrong names. Picking one is a coin
     // toss with a user's record on the other side of it.
-    const out = repairArgs(schemaOf('keyword.rename'), { keyword: KW1, record: KW2, name: 'Systems' })
+    const out = repairArgs(schemaOf('keyword.rename'), {
+      keyword: KW1,
+      record: KW2,
+      name: 'Systems',
+    })
     expect(out.repairs).toEqual([])
     expect(out.ok).toBe(false)
   })
@@ -530,7 +543,10 @@ describe('what it refuses to do at all', () => {
      * the attacker's defaults. This module builds a NEW object out of
      * model-controlled keys, which is exactly the shape that bug had.
      */
-    const out = repaired('memory.list', JSON.parse('{"type":"application","__proto__":{"limit":9}}'))
+    const out = repaired(
+      'memory.list',
+      JSON.parse('{"type":"application","__proto__":{"limit":9}}'),
+    )
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype)
     expect((out as { limit?: number }).limit).toBeUndefined()
     expect(Object.keys(out)).toEqual(['type'])
@@ -569,7 +585,9 @@ describe('purity and reporting', () => {
 
   it('is deterministic — no clock, no randomness', () => {
     const raw = { kind: 'Application', limit: '5' }
-    expect(repairArgs(schemaOf('memory.list'), raw)).toEqual(repairArgs(schemaOf('memory.list'), raw))
+    expect(repairArgs(schemaOf('memory.list'), raw)).toEqual(
+      repairArgs(schemaOf('memory.list'), raw),
+    )
   })
 
   it('names every repair, with a path the trace can line up against an issue', () => {
@@ -646,7 +664,11 @@ describe('the repaired call is one the real tool accepts', () => {
   const CASES: readonly [string, string, unknown][] = [
     ['the whole object as a JSON string', 'memory.list', '{"type":"application"}'],
     ['one field as a JSON string', 'application.update', { id: APP, keywords: `["${KW1}"]` }],
-    ['a string where a list belongs', 'application.create', { ...CREATE, keywords: `${KW1}, ${KW2}` }],
+    [
+      'a string where a list belongs',
+      'application.create',
+      { ...CREATE, keywords: `${KW1}, ${KW2}` },
+    ],
     ['a lone id where a list belongs', 'application.create', { ...CREATE, keywords: KW1 }],
     ['a number as a string', 'memory.list', { type: 'application', limit: '5' }],
     ['a boolean as a string', 'application.update', { id: APP, flagged: 'true' }],
@@ -691,32 +713,59 @@ describe('a list that replaces the set', () => {
   }
 
   it('says so in the schema the model reads', () => {
-    for (const tool of ['application.update', 'keyword.record.set', 'vault.file.update', 'timeline.item.update']) {
-      const field = tool === 'application.update' || tool === 'keyword.record.set' ? 'keywords' : 'applicationIds'
-      expect(schemaOf(tool).properties?.[field]?.description, tool).toContain('Replaces the whole list')
+    for (const tool of [
+      'application.update',
+      'keyword.record.set',
+      'vault.file.update',
+      'timeline.item.update',
+    ]) {
+      const field =
+        tool === 'application.update' || tool === 'keyword.record.set'
+          ? 'keywords'
+          : 'applicationIds'
+      expect(schemaOf(tool).properties?.[field]?.description, tool).toContain(
+        'Replaces the whole list',
+      )
     }
     // A create has no set to replace, and is not told it does.
-    expect(schemaOf('application.create').properties?.['keywords']?.description).not.toContain('Replaces')
+    expect(schemaOf('application.create').properties?.['keywords']?.description).not.toContain(
+      'Replaces',
+    )
   })
 
   it('is never wrapped, split or renamed onto', () => {
     expect(refused('application.update', { id: APP, keyword: KW1 })).toEqual(['keywords'])
     expect(refused('application.update', { id: APP, keyword: [KW1] })).toEqual(['keywords'])
     expect(refused('application.update', { id: APP, keywords: KW1 })).toEqual(['keywords'])
-    expect(refused('keyword.record.set', { record: APP, keywords: `${KW1}, ${KW2}` })).toEqual(['keywords'])
-    expect(refused('vault.file.update', { id: 'file:1', applicationId: APP })).toEqual(['applicationIds'])
+    expect(refused('keyword.record.set', { record: APP, keywords: `${KW1}, ${KW2}` })).toEqual([
+      'keywords',
+    ])
+    expect(refused('vault.file.update', { id: 'file:1', applicationId: APP })).toEqual([
+      'applicationIds',
+    ])
   })
 
   it('takes the whole list, a JSON-encoded one, and null, untouched', () => {
-    expect(repaired('keyword.record.set', { record: APP, keywords: [KW1, KW2] })['keywords']).toEqual([KW1, KW2])
-    expect(repaired('application.update', { id: APP, keywords: `["${KW1}"]` })['keywords']).toEqual([KW1])
+    expect(
+      repaired('keyword.record.set', { record: APP, keywords: [KW1, KW2] })['keywords'],
+    ).toEqual([KW1, KW2])
+    expect(repaired('application.update', { id: APP, keywords: `["${KW1}"]` })['keywords']).toEqual(
+      [KW1],
+    )
     expect(repaired('application.update', { id: APP, Keywords: [KW1] })['keywords']).toEqual([KW1])
-    expect(repaired('vault.file.update', { id: 'file:1', applicationIds: null })['applicationIds']).toBeNull()
+    expect(
+      repaired('vault.file.update', { id: 'file:1', applicationIds: null })['applicationIds'],
+    ).toBeNull()
   })
 
   it('renames a list of two or more sent under the singular key, which is a set and not "add this one"', () => {
-    expect(repaired('application.update', { id: APP, keyword: [KW1, KW2] })['keywords']).toEqual([KW1, KW2])
+    expect(repaired('application.update', { id: APP, keyword: [KW1, KW2] })['keywords']).toEqual([
+      KW1,
+      KW2,
+    ])
     // Still refused when the value was split into the list rather than sent as one.
-    expect(refused('application.update', { id: APP, keyword: `${KW1}, ${KW2}` })).toEqual(['keywords'])
+    expect(refused('application.update', { id: APP, keyword: `${KW1}, ${KW2}` })).toEqual([
+      'keywords',
+    ])
   })
 })

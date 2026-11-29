@@ -113,7 +113,11 @@ const capped = (n: number | undefined) => Math.min(n ?? 50, LIMIT_MAX)
  * `total` is the count BEFORE the limit. A model that reads `shown: 1, total: 2`
  * has what it needs; one that reads an array of length 1 has nothing.
  */
-export type Matches<T> = { readonly matches: readonly T[]; readonly shown: number; readonly total: number }
+export type Matches<T> = {
+  readonly matches: readonly T[]
+  readonly shown: number
+  readonly total: number
+}
 
 export const matched = <T>(all: readonly T[], limit: number | undefined): Matches<T> => {
   const matches = all.slice(0, capped(limit))

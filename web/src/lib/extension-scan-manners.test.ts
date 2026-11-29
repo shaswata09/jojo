@@ -45,7 +45,9 @@ async function boot(
       executeScript: async ({ func }: { func: { name: string } }) => {
         // A capture's serialiser is where these tests stop: past every check.
         if (func.name === 'serialise') throw new Error('serialised')
-        return func.name === 'pageSignals' ? [{ result: options.signals ?? null }] : [{ result: [] }]
+        return func.name === 'pageSignals'
+          ? [{ result: options.signals ?? null }]
+          : [{ result: [] }]
       },
     },
   }
@@ -55,7 +57,11 @@ async function boot(
     vi.fn(async (url: string) => {
       fetched.push(url)
       if (options.robots === null) throw new Error('unreachable')
-      return { ok: options.robots !== undefined, status: options.robots === undefined ? 404 : 200, text: async () => options.robots ?? '' }
+      return {
+        ok: options.robots !== undefined,
+        status: options.robots === undefined ? 404 : 200,
+        text: async () => options.robots ?? '',
+      }
     }),
   )
   vi.resetModules()
@@ -125,7 +131,11 @@ describe('what a board scan refuses before opening a tab', () => {
   it('a host that asks for a longer gap than one scan can wait', async () => {
     const { scanBoard, opened } = await boot({
       robots: 'User-agent: *\nCrawl-delay: 60\n',
-      store: { 'jojo.boardPace': { 'a.test': { last: Date.now(), day: new Date().toISOString().slice(0, 10), pages: 1 } } },
+      store: {
+        'jojo.boardPace': {
+          'a.test': { last: Date.now(), day: new Date().toISOString().slice(0, 10), pages: 1 },
+        },
+      },
     })
     const out = await scanBoard('https://a.test/jobs?page=2')
     expect(out.ok).toBe(false)
@@ -140,7 +150,10 @@ describe('a board that answers with a bot check', () => {
       signals: { title: 'Just a moment...', html: '<div id="challenge-form"></div>', links: 0 },
     })
     const out = await scanBoard('https://a.test/jobs')
-    expect(out).toEqual({ ok: false, reason: 'This board is asking for a human check; open it yourself.' })
+    expect(out).toEqual({
+      ok: false,
+      reason: 'This board is asking for a human check; open it yourself.',
+    })
     expect(opened).toEqual(['https://a.test/jobs'])
     // The page load still counts against the host's pace and budget.
     expect((store['jojo.boardPace'] as Record<string, { pages: number }>)['a.test']?.pages).toBe(1)
@@ -179,7 +192,9 @@ describe('a posting the background reader opens', () => {
     expect(disallowed.opened).toEqual([])
 
     const day = new Date().toISOString().slice(0, 10)
-    const spent = await boot({ store: { 'jojo.boardPace': { 'a.test': { last: 0, day, pages: 100 } } } })
+    const spent = await boot({
+      store: { 'jojo.boardPace': { 'a.test': { last: 0, day, pages: 100 } } },
+    })
     const out = await spent.capturePage('https://a.test/jobs/1', { unattended: true })
     expect(out.reason).toContain('100 pages of a.test today')
     expect(spent.opened).toEqual([])
@@ -190,7 +205,10 @@ describe('a posting the background reader opens', () => {
       signals: { title: 'Just a moment...', html: '<div id="challenge-form"></div>', links: 0 },
     })
     const out = await capturePage('https://a.test/jobs/1', { unattended: true })
-    expect(out).toEqual({ ok: false, reason: 'This board is asking for a human check; open it yourself.' })
+    expect(out).toEqual({
+      ok: false,
+      reason: 'This board is asking for a human check; open it yourself.',
+    })
     expect(opened).toEqual(['https://a.test/jobs/1'])
     expect((store['jojo.boardPace'] as Record<string, { pages: number }>)['a.test']?.pages).toBe(1)
   })
@@ -208,13 +226,19 @@ describe('a posting the background reader opens', () => {
     vi.useFakeTimers()
     const { onCaptureUrl, opened, fetched } = await boot()
     const answers: { ok: boolean; reason?: string }[] = []
-    await onCaptureUrl({ url: 'https://www.linkedin.com/jobs/view/42', unattended: true }, (a) => answers.push(a))
+    await onCaptureUrl({ url: 'https://www.linkedin.com/jobs/view/42', unattended: true }, (a) =>
+      answers.push(a),
+    )
     expect(answers[0]?.reason).toContain('does not allow automated reading')
     expect(opened).toEqual([])
 
     // A person's own "From link" is a person reading a page: no robots.txt,
     // no pace, and not refused for the site. It runs on to the serialiser.
-    await past(onCaptureUrl({ url: 'https://www.linkedin.com/jobs/view/42', unattended: 'yes' }, (a) => answers.push(a)))
+    await past(
+      onCaptureUrl({ url: 'https://www.linkedin.com/jobs/view/42', unattended: 'yes' }, (a) =>
+        answers.push(a),
+      ),
+    )
     expect(opened).toEqual(['https://www.linkedin.com/jobs/view/42'])
     expect(fetched).toEqual([])
     expect(answers[1]).toEqual({ ok: false, reason: 'serialised' })

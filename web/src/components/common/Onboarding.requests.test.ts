@@ -32,7 +32,14 @@ function at(source: string, needle: string): number {
 
 describe('Q174: the reporting question and the switch that changes it', () => {
   it('asks on the web as the last setup step, after the others and before the tour', () => {
-    const none = { details: false, model: false, reader: false, extension: false, crash: false, tour: false }
+    const none = {
+      details: false,
+      model: false,
+      reader: false,
+      extension: false,
+      crash: false,
+      tour: false,
+    }
     const gate = (offered: Partial<typeof none>) => ({
       fresh: false,
       isBlank: false,
@@ -45,7 +52,9 @@ describe('Q174: the reporting question and the switch that changes it', () => {
     expect(nextSetupStage(gate({ model: true, extension: true }))).toBe('reader')
     // …then it, and only then the tour.
     expect(nextSetupStage(gate({ model: true, extension: true, reader: true }))).toBe('crash')
-    expect(nextSetupStage(gate({ model: true, extension: true, reader: true, crash: true }))).toBe('tour')
+    expect(nextSetupStage(gate({ model: true, extension: true, reader: true, crash: true }))).toBe(
+      'tour',
+    )
     // And the sequencer shows the reporting step for that stage.
     expect(onboardingSource).toMatch(/return <CrashStep onSkip=\{\(\) => finish\('crash'\)\}/)
   })
@@ -60,7 +69,10 @@ describe('Q174: the reporting question and the switch that changes it', () => {
      * branch is read from source: between the capability test and its
      * `return null`, nothing may mark the stage.
      */
-    const start = at(onboardingSource, "if (CRASH_CAPABILITY === 'off' && ANALYTICS_CAPABILITY === 'off') {")
+    const start = at(
+      onboardingSource,
+      "if (CRASH_CAPABILITY === 'off' && ANALYTICS_CAPABILITY === 'off') {",
+    )
     const branch = onboardingSource.slice(start, onboardingSource.indexOf('return null', start))
     expect(branch).not.toContain("finish('crash')")
     expect(branch).not.toContain('markOffered')

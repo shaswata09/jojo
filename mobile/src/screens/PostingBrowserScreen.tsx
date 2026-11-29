@@ -5,13 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
 import type { WebViewMessageEvent, WebViewNavigation } from 'react-native-webview'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
-import {
-  canonicalPostingUrl,
-  captureFileName,
-  captureNote,
-  hostOf,
-} from '@jojo/service/core/capture'
+import { captureFileName, captureNote, exactHost } from '@jojo/service/core/capture'
 import { sizeLabel } from '@jojo/service/core/files'
+import { canonicalPostingUrl } from '@jojo/service/core/posting-url'
 import { Button } from '@/components/ui/Button'
 import { Txt } from '@/components/ui/Text'
 import { acceptsCapture, captureScript, newCaptureNonce } from '@/lib/capture-script'
@@ -216,7 +212,7 @@ export function PostingBrowserScreen({ route, navigation }: Props) {
       <View style={[styles.bar, { borderBottomColor: c.hairline, backgroundColor: c.panel }]}>
         <View style={styles.address}>
           <Txt size="xs" tone="muted" numberOfLines={1}>
-            {hostOf(current)}
+            {exactHost(current)}
           </Txt>
           <Txt size="sm" numberOfLines={1}>
             {current}

@@ -1,24 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { kindOfFile } from './files'
-import { pageKey } from './board'
-import { postingKey } from './proposal'
 import type { CaptureEnvelope } from './capture'
 import {
   CAPTURE_EXTENSIONS,
   CAPTURE_HREF_ATTR,
   CAPTURE_MAX_BYTES,
   CAPTURE_REJECTION_MESSAGE,
-  canonicalPostingUrl,
   captureFileName,
   captureNote,
-  hostOf,
+  exactHost,
   isCaptureSource,
   isPageArchive,
   lockedCaptureHtml,
   CAPTURE_VIEW_CSP,
-  onBoard,
-  pageIdentity,
-  postingIdentity,
   readCapture,
   remoteRefCount,
 } from './capture'
@@ -232,61 +226,23 @@ describe('captureFileName', () => {
 })
 
 describe('hostOf', () => {
+  // The function is `exactHost` now (this block keeps its old title, which
+  // the ledger cites). `url.ts` owns the `hostOf` a person reads, which strips
+  // `www.` — this one must not, and the last case says so.
   it('names the site', () => {
-    expect(hostOf('https://boards.greenhouse.io/acme/jobs/1')).toBe('boards.greenhouse.io')
+    expect(exactHost('https://boards.greenhouse.io/acme/jobs/1')).toBe('boards.greenhouse.io')
   })
 
   it('answers rather than throwing for something that is not a URL', () => {
-    expect(hostOf('nonsense')).toBe('posting')
+    expect(exactHost('nonsense')).toBe('posting')
   })
-})
 
-describe('canonicalPostingUrl', () => {
-  it('leaves a LinkedIn job URL that already works alone', () => {
-    expect(canonicalPostingUrl('https://www.linkedin.com/jobs/view/4378357766/')).toBe(
-      'https://www.linkedin.com/jobs/view/4378357766/',
+  it('keeps www., because it says where a page was really served from', () => {
+    const page = 'https://www.higheredjobs.com/faculty/details.cfm?JobCode=1'
+    expect(exactHost(page)).toBe('www.higheredjobs.com')
+    expect(captureNote({ url: page, dropped: 0, shadowRoots: 0 } as CaptureEnvelope)).toBe(
+      'Captured from www.higheredjobs.com',
     )
-  })
-
-  it('rewrites the job-alert email shape, which redirects to the login wall', () => {
-    // Measured: /comm/jobs/view/<id> 302s to /uas/login, while /jobs/view/<id>
-    // serves the whole description signed out.
-    expect(canonicalPostingUrl('https://www.linkedin.com/comm/jobs/view/4378357766')).toBe(
-      'https://www.linkedin.com/jobs/view/4378357766/',
-    )
-  })
-
-  it('rewrites the app share shape, which redirects too', () => {
-    expect(
-      canonicalPostingUrl(
-        'https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4378357766',
-      ),
-    ).toBe('https://www.linkedin.com/jobs/view/4378357766/')
-  })
-
-  it('takes the id off a slugged URL rather than being confused by the slug', () => {
-    expect(
-      canonicalPostingUrl(
-        'https://www.linkedin.com/jobs/view/software-engineer-at-nuvo-4378357766',
-      ),
-    ).toBe('https://www.linkedin.com/jobs/view/4378357766/')
-  })
-
-  it('touches nothing on any other board', () => {
-    // Deliberately narrow: Greenhouse and Workday put identity in the path, but
-    // smaller boards use `?id=`, and a generic tracking-param strip would
-    // eventually throw away the posting itself.
-    for (const url of [
-      'https://job-boards.greenhouse.io/anthropic/jobs/5390799008',
-      'https://jobs.lever.co/matchgroup/1deea0b0?lever-source=X',
-      'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/x?currentJobId=9',
-    ]) {
-      expect(canonicalPostingUrl(url)).toBe(url)
-    }
-  })
-
-  it('answers rather than throwing for something that is not a URL', () => {
-    expect(canonicalPostingUrl('nonsense')).toBe('nonsense')
   })
 })
 
@@ -332,90 +288,6 @@ describe('CAPTURE_EXTENSIONS and kindOfFile', () => {
   it('does not claim an extension that means something else', () => {
     expect(kindOfFile('cv.pdf')).toBe('pdf')
     expect(kindOfFile('notes.md')).toBe('note')
-  })
-})
-
-describe('canonicalising the four boards the scout reads', () => {
-  /*
-   * These were added when the scout started reading search-results pages, which
-   * is what makes them load-bearing rather than tidy: a results page attaches
-   * its own tracking to every row, so the same job reached from a search and
-   * from a saved link read as two different jobs and the scout proposed it
-   * twice. Every pair below is one job under two real spellings.
-   */
-  const same = (a: string, b: string) => expect(canonicalPostingUrl(a)).toBe(canonicalPostingUrl(b))
-
-  it('folds Greenhouse’s two live hostnames and its search tracking', () => {
-    same(
-      'https://boards.greenhouse.io/anthropic/jobs/5390799008',
-      'https://job-boards.greenhouse.io/anthropic/jobs/5390799008?gh_src=abc123',
-    )
-    expect(canonicalPostingUrl('https://boards.greenhouse.io/anthropic/jobs/5390799008')).toBe(
-      'https://job-boards.greenhouse.io/anthropic/jobs/5390799008',
-    )
-  })
-
-  it('keeps two different Greenhouse jobs apart', () => {
-    expect(canonicalPostingUrl('https://job-boards.greenhouse.io/acme/jobs/1')).not.toBe(
-      canonicalPostingUrl('https://job-boards.greenhouse.io/acme/jobs/2'),
-    )
-  })
-
-  it('reads Lever’s /apply as the same job with the form open', () => {
-    same(
-      'https://jobs.lever.co/matchgroup/1deea0b0-9f37-4f2a-b8c1-0d4e5f6a7b8c',
-      'https://jobs.lever.co/matchgroup/1deea0b0-9f37-4f2a-b8c1-0d4e5f6a7b8c/apply?lever-source=LinkedIn',
-    )
-  })
-
-  it('reads Ashby’s /application the same way', () => {
-    same(
-      'https://jobs.ashbyhq.com/openai/6ba0a5e0-3a1f-4c2b-9d8e-1f2a3b4c5d6e',
-      'https://jobs.ashbyhq.com/openai/6ba0a5e0-3a1f-4c2b-9d8e-1f2a3b4c5d6e/application?utm_source=x',
-    )
-  })
-
-  /*
-   * Workday's own site structure changes between /job/<location>/<slug>_<REQ>
-   * and /details/<slug>_<REQ> for one posting. The req is unique within a
-   * tenant and the tenant is the hostname, so everything between them is
-   * decoration.
-   */
-  it('reduces Workday to its tenant and its requisition number', () => {
-    same(
-      'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/US-CA-Santa-Clara/Senior-Software-Engineer_JR1988734',
-      'https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/details/Senior-Software-Engineer_JR1988734?source=LinkedIn',
-    )
-    expect(
-      canonicalPostingUrl(
-        'https://nvidia.wd5.myworkdayjobs.com/en-US/Site/job/Loc/Engineer_JR1988734',
-      ),
-    ).toBe('https://nvidia.wd5.myworkdayjobs.com/JR1988734')
-  })
-
-  it('keeps two tenants apart even at the same requisition number', () => {
-    expect(canonicalPostingUrl('https://a.wd5.myworkdayjobs.com/en-US/S/job/L/E_JR1')).not.toBe(
-      canonicalPostingUrl('https://b.wd5.myworkdayjobs.com/en-US/S/job/L/E_JR1'),
-    )
-  })
-
-  /*
-   * The philosophy the file states, held as a test: a board this does not
-   * recognise is returned untouched rather than tidied, because plenty of
-   * smaller boards put the posting's identity in a query parameter.
-   */
-  it('leaves a board it does not recognise exactly as it found it', () => {
-    const odd = 'https://jobs.example.test/listing?id=99&utm_source=x#top'
-    expect(canonicalPostingUrl(odd)).toBe(odd)
-  })
-
-  it('leaves a board’s own index page alone rather than inventing an id', () => {
-    expect(canonicalPostingUrl('https://jobs.lever.co/matchgroup')).toBe(
-      'https://jobs.lever.co/matchgroup',
-    )
-    expect(canonicalPostingUrl('https://job-boards.greenhouse.io/anthropic')).toBe(
-      'https://job-boards.greenhouse.io/anthropic',
-    )
   })
 })
 
@@ -556,116 +428,6 @@ describe('remoteRefCount, image-set', () => {
   })
 })
 
-describe('postingIdentity', () => {
-  /**
-   * The one answer to "are these the same posting", shared by the duplicate
-   * warning, the capture filing and the posting lookup. Each of the three had
-   * its own answer before 2026-09-12 and all three were wrong differently.
-   */
-  const same = (a: string, b: string) => postingIdentity(a) === postingIdentity(b)
-
-  it('keeps what identifies a posting on the boards that key by query', () => {
-    const hej = 'https://www.higheredjobs.com/faculty/details.cfm?JobCode=179545452'
-    expect(same(hej, 'https://www.higheredjobs.com/faculty/details.cfm?JobCode=188000001')).toBe(
-      false,
-    )
-    expect(
-      same(
-        'https://www.indeed.com/viewjob?jk=1111111111',
-        'https://www.indeed.com/viewjob?jk=2222222222',
-      ),
-    ).toBe(false)
-    // `Title` is the one HigherEdJobs parameter that identifies nothing — it
-    // repeats the advert's title and changes when the employer edits it — so
-    // that board's own rule folds it. Any other board keeps an unknown
-    // parameter, which is the safe way to be wrong.
-    expect(same(hej, `${hej}&Title=Assistant%20Professor`)).toBe(true)
-    expect(same('https://boards.test/details.cfm?JobCode=1', 'https://boards.test/details.cfm?JobCode=1&Title=X')).toBe(false)
-  })
-
-  it('drops what a copied link picks up on the way', () => {
-    const hej = 'https://www.higheredjobs.com/faculty/details.cfm?JobCode=179545452'
-    for (const noise of [
-      '&utm_source=email&utm_campaign=weekly',
-      '&gh_src=abc',
-      '&src=digest&ref=mail',
-      '#apply',
-    ]) {
-      expect(same(hej, `${hej}${noise}`), noise).toBe(true)
-    }
-    expect(same('https://boards.test/j?a=1&b=2', 'https://boards.test/j?b=2&a=1')).toBe(true)
-    expect(same('https://www.boards.test/j/', 'http://boards.test/j')).toBe(true)
-  })
-
-  it('folds the boards `canonicalPostingUrl` knows before comparing', () => {
-    expect(
-      same(
-        'https://www.linkedin.com/jobs/view/senior-engineer-4012?trk=x',
-        'https://www.linkedin.com/jobs/view/4012/',
-      ),
-    ).toBe(true)
-    expect(
-      same(
-        'https://boards.greenhouse.io/acme/jobs/4',
-        'https://job-boards.greenhouse.io/acme/jobs/4?gh_src=abc',
-      ),
-    ).toBe(true)
-  })
-
-  it('is undefined for anything that is not an address, so nothing matches it', () => {
-    for (const text of ['', '   ', 'the careers page', 'not a url']) {
-      expect(postingIdentity(text), text).toBeUndefined()
-    }
-  })
-
-  it('is undefined for a scheme that is not the web, which would otherwise collide', () => {
-    // The identity is host and path, and those are the same either side of the
-    // scheme: without the http/https guard `ftp://acme.com/jobs/4` reads as the
-    // same posting as `https://acme.com/jobs/4`, and a `file:///…` page saved
-    // from disk gets one built on an empty host.
-    for (const text of ['ftp://acme.com/jobs/4', 'file:///Users/me/Downloads/posting.html']) {
-      expect(postingIdentity(text), text).toBeUndefined()
-    }
-  })
-})
-
-describe('a host that merely ends with a board’s domain', () => {
-  /*
-   * `host.endsWith('lever.co')` is true of `careers.unilever.co`, and these
-   * are real registrable domains rather than invented ones. A posting on one
-   * of them, with a path shaped like the board's, was canonicalised onto the
-   * BOARD's URL — so it deduplicated against real postings there and was filed
-   * under the wrong employer. The dot is the fix.
-   */
-  it('does not rewrite a lookalike onto the board it resembles', () => {
-    for (const url of [
-      'https://careers.unilever.co/acme/0123456789abcdef01234567',
-      'https://jobs.clever.co/team/0123456789abcdef01234567',
-      'https://evergreenhouse.io/acme/jobs/12345',
-      'https://notlinkedin.com/jobs/view/12345',
-      'https://myworkdayjobs.com.example.net/x/_R12345',
-    ]) {
-      expect(canonicalPostingUrl(url), url).toBe(url)
-    }
-  })
-
-  it('still canonicalises the boards themselves, and their subdomains', () => {
-    expect(canonicalPostingUrl('https://boards.greenhouse.io/acme/jobs/12345')).toContain(
-      'greenhouse.io/acme/jobs/12345',
-    )
-    expect(canonicalPostingUrl('https://www.linkedin.com/jobs/view/4012345678')).toContain(
-      'linkedin.com/jobs/view/4012345678',
-    )
-  })
-
-  it('matches a bare domain as well as a subdomain', () => {
-    expect(onBoard('lever.co', 'lever.co')).toBe(true)
-    expect(onBoard('jobs.lever.co', 'lever.co')).toBe(true)
-    expect(onBoard('unilever.co', 'lever.co')).toBe(false)
-    expect(onBoard('careers.unilever.co', 'lever.co')).toBe(false)
-  })
-})
-
 /**
  * Spellings of a live reference that every pattern used to walk past. Each one
  * was reproduced against the scan before it was fixed — `remoteRefCount` said 0
@@ -676,34 +438,73 @@ describe('remoteRefCount, the spellings the review found', () => {
   const leaks: [string, string][] = [
     // #1 — a quoted url() whose URL carries a `)` or the other quote.
     ['a `)` inside a quoted url()', '<style>.a{background:url("https://x.test/a)b.png")}</style>'],
-    ['the other quote inside a quoted url()', `<style>.a{background:url('https://x.test/a"b.png')}</style>`],
+    [
+      'the other quote inside a quoted url()',
+      `<style>.a{background:url('https://x.test/a"b.png')}</style>`,
+    ],
     // #2 — CSS escapes, in a <style> and in a style attribute.
     ['an escaped url identifier', '<style>.a{background:u\\72 l(https://x.test/a.png)}</style>'],
     ['an escaped @import', '<style>@\\69mport "https://x.test/s.css";</style>'],
-    ['an escaped identifier in a style attribute', '<div style="background:u\\72 l(https://x.test/a.png)"></div>'],
-    ['an escaped identifier pointing somewhere relative', '<style>.a{background:\\75rl(/a.png)}</style>'],
-    ['an escaped scheme inside the string', '<style>.a{background:url("\\68 ttps://x.test/a.png")}</style>'],
-    ['a comment between url( and its string', '<style>.a{background:url( /**/ "https://x.test/a.png")}</style>'],
+    [
+      'an escaped identifier in a style attribute',
+      '<div style="background:u\\72 l(https://x.test/a.png)"></div>',
+    ],
+    [
+      'an escaped identifier pointing somewhere relative',
+      '<style>.a{background:\\75rl(/a.png)}</style>',
+    ],
+    [
+      'an escaped scheme inside the string',
+      '<style>.a{background:url("\\68 ttps://x.test/a.png")}</style>',
+    ],
+    [
+      'a comment between url( and its string',
+      '<style>.a{background:url( /**/ "https://x.test/a.png")}</style>',
+    ],
     ['@import with no space before its string', '<style>@import"https://x.test/s.css";</style>'],
-    ['@import with a comment before its string', '<style>@import/**/"https://x.test/s.css";</style>'],
+    [
+      '@import with a comment before its string',
+      '<style>@import/**/"https://x.test/s.css";</style>',
+    ],
     // #3 — SMIL setting an address at view time.
-    ['a <set> writing href', '<svg><image><set attributeName="href" to="https://x.test/a.png"/></image></svg>'],
-    ['an <animate> values list', '<svg><image><animate attributeName="href" values="#a;https://x.test/b.png"/></image></svg>'],
+    [
+      'a <set> writing href',
+      '<svg><image><set attributeName="href" to="https://x.test/a.png"/></image></svg>',
+    ],
+    [
+      'an <animate> values list',
+      '<svg><image><animate attributeName="href" values="#a;https://x.test/b.png"/></image></svg>',
+    ],
     // #4 — what outerHTML actually writes, and the encodings around it.
-    ['an entity-quoted url() in a style attribute', '<div style="background-image: url(&quot;https://cdn.test/x.png&quot;);"></div>'],
-    ['the second srcset candidate', '<img src="data:image/png;base64,AA" srcset="data:image/png;base64,AA 1x, https://cdn.test/big.png 2x">'],
-    ['a protocol-relative second srcset candidate', '<img srcset="data:image/png;base64,AA 1x, //cdn.test/big.png 2x">'],
+    [
+      'an entity-quoted url() in a style attribute',
+      '<div style="background-image: url(&quot;https://cdn.test/x.png&quot;);"></div>',
+    ],
+    [
+      'the second srcset candidate',
+      '<img src="data:image/png;base64,AA" srcset="data:image/png;base64,AA 1x, https://cdn.test/big.png 2x">',
+    ],
+    [
+      'a protocol-relative second srcset candidate',
+      '<img srcset="data:image/png;base64,AA 1x, //cdn.test/big.png 2x">',
+    ],
     ['xlink:href', '<svg><image xlink:href="https://cdn.test/x.png"></image></svg>'],
     ['an entity-encoded colon', '<img src="https&#58;//cdn.test/x.png">'],
     // A decoded quote must not re-pair the tag's real quotes and hide the next attribute.
-    ['an encoded scheme after an entity quote in the same tag', '<img title="&quot;" src="https&#58;//cdn.test/x.png">'],
+    [
+      'an encoded scheme after an entity quote in the same tag',
+      '<img title="&quot;" src="https&#58;//cdn.test/x.png">',
+    ],
     ['a hex-encoded first letter', '<img src="&#x68;ttps://cdn.test/x.png">'],
     ['a named-entity colon', '<img src="https&colon;//cdn.test/x.png">'],
     ['a tab inside the scheme', '<img src="ht\ttps://cdn.test/x.png">'],
     ['a leading control character', '<img src="\u0001https://cdn.test/x.png">'],
     ['backslashes for slashes', '<img src="\\\\cdn.test/x.png">'],
     ['a meta refresh', '<meta http-equiv="refresh" content="0;url=https://evil.test/">'],
-    ['a meta refresh with content first', '<meta content="0;url=https://evil.test/" http-equiv=refresh>'],
+    [
+      'a meta refresh with content first',
+      '<meta content="0;url=https://evil.test/" http-equiv=refresh>',
+    ],
     ['src() in CSS', '<style>.a{background:src("https://x.test/a.png")}</style>'],
   ]
   it.each(leaks)('counts %s', (_what, html) => {
@@ -712,12 +513,30 @@ describe('remoteRefCount, the spellings the review found', () => {
   })
 
   const clean: [string, string][] = [
-    ['an icon font escape', '<style>.i:before{content:"\\f101"}.q:before{content:"\\201C"}</style>'],
-    ['cssSafe output, which must never decode into a tag', '<style>a{}\\3c /style>\\3c img src=https://x.test/a.png></style>'],
-    ['markup quoted inside an attribute', '<img alt="&lt;img src=&quot;https://x.test/a.png&quot;&gt;" src="data:,">'],
-    ['markup quoted in prose, numerically', '<p>&#60;img src=&#34;https://x.test/a.png&#34;&#62;</p>'],
-    ['a base64 srcset candidate that happens to start with //', '<img srcset="data:image/jpeg;base64,//8AAA 1x">'],
-    ['an entity-quoted data: url()', '<div style="background: url(&quot;data:image/png;base64,AA&quot;)"></div>'],
+    [
+      'an icon font escape',
+      '<style>.i:before{content:"\\f101"}.q:before{content:"\\201C"}</style>',
+    ],
+    [
+      'cssSafe output, which must never decode into a tag',
+      '<style>a{}\\3c /style>\\3c img src=https://x.test/a.png></style>',
+    ],
+    [
+      'markup quoted inside an attribute',
+      '<img alt="&lt;img src=&quot;https://x.test/a.png&quot;&gt;" src="data:,">',
+    ],
+    [
+      'markup quoted in prose, numerically',
+      '<p>&#60;img src=&#34;https://x.test/a.png&#34;&#62;</p>',
+    ],
+    [
+      'a base64 srcset candidate that happens to start with //',
+      '<img srcset="data:image/jpeg;base64,//8AAA 1x">',
+    ],
+    [
+      'an entity-quoted data: url()',
+      '<div style="background: url(&quot;data:image/png;base64,AA&quot;)"></div>',
+    ],
     ['a same-document SMIL value', '<svg><set attributeName="href" to="#icon"/></svg>'],
     ['a meta charset', '<meta charset="utf-8">'],
   ]
@@ -742,7 +561,13 @@ describe('lockedCaptureHtml', () => {
 
   it('refuses every fetch but data:', () => {
     expect(CAPTURE_VIEW_CSP).toContain("default-src 'none'")
-    for (const directive of ['img-src data:', 'font-src data:', 'media-src data:', "base-uri 'none'", "form-action 'none'"]) {
+    for (const directive of [
+      'img-src data:',
+      'font-src data:',
+      'media-src data:',
+      "base-uri 'none'",
+      "form-action 'none'",
+    ]) {
       expect(CAPTURE_VIEW_CSP).toContain(directive)
     }
     expect(CAPTURE_VIEW_CSP).not.toMatch(/https?:|\*/)
@@ -751,8 +576,12 @@ describe('lockedCaptureHtml', () => {
   const HEAD = `<head>${META}<meta http-equiv="x-dns-prefetch-control" content="off">`
 
   it('writes its own doctype and head first, and the page after them', () => {
-    const out = lockedCaptureHtml('<!doctype html><html lang="en"><head><title>t</title></head><body>x</body></html>')
-    expect(out).toBe(`<!doctype html>${HEAD}<html lang="en"><head><title>t</title></head><body>x</body></html>`)
+    const out = lockedCaptureHtml(
+      '<!doctype html><html lang="en"><head><title>t</title></head><body>x</body></html>',
+    )
+    expect(out).toBe(
+      `<!doctype html>${HEAD}<html lang="en"><head><title>t</title></head><body>x</body></html>`,
+    )
   })
 
   it('writes no doctype for a page that had none, so a quirks page stays one', () => {
@@ -765,7 +594,8 @@ describe('lockedCaptureHtml', () => {
   })
 
   it('comes before a hostile early <meta> or <link> the page put first', () => {
-    const hostile = '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src *"><link rel=stylesheet href="https://x.test/s.css">'
+    const hostile =
+      '<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src *"><link rel=stylesheet href="https://x.test/s.css">'
     const out = lockedCaptureHtml(hostile)
     expect(out.indexOf(META)).toBe('<!doctype html><head>'.length)
     expect(out.indexOf(META)).toBeLessThan(out.indexOf('default-src *'))
@@ -788,7 +618,10 @@ describe('lockedCaptureHtml', () => {
       `<!-- a --!>${beacon}<!-- x --><!doctype html><p>posting</p>`,
     ]) {
       const out = lockedCaptureHtml(page)
-      expect(out.startsWith('<!doctype html><head>') || out.startsWith('<head>'), JSON.stringify(page)).toBe(true)
+      expect(
+        out.startsWith('<!doctype html><head>') || out.startsWith('<head>'),
+        JSON.stringify(page),
+      ).toBe(true)
       expect(out.indexOf(META), JSON.stringify(page)).toBeLessThan(out.indexOf(beacon))
       expect(out, JSON.stringify(page)).not.toContain('\uFEFF<')
     }
@@ -835,7 +668,9 @@ describe('lockedCaptureHtml', () => {
   })
 
   it('keeps a script that spells the replacement’s end tag from bringing one back', () => {
-    const out = lockedCaptureHtml('<script>var s="</xmp><script>x</script>";</script><img src="http://evil.test/b">')
+    const out = lockedCaptureHtml(
+      '<script>var s="</xmp><script>x</script>";</script><img src="http://evil.test/b">',
+    )
     expect(out).not.toMatch(TAG('script'))
     // Every `<xmp` it opened is a hidden one; the stray `</xmp>` only ends one early.
     expect(out.match(/<xmp\b/gi)?.length).toBe(out.match(/<xmp hidden/g)?.length)
@@ -852,7 +687,8 @@ describe('lockedCaptureHtml', () => {
     for (const name of ['a', 'area', 'iframe']) expect(out, name).not.toMatch(TAG(name))
     expect(out).toContain('<g href="https://acme.test/apply">Apply</g>')
     // Elements whose names merely start with an "a" are left as they were.
-    for (const kept of ['<abbr>', '<address>', '<aside>', '<audio>', '<article>']) expect(out).toContain(kept)
+    for (const kept of ['<abbr>', '<address>', '<aside>', '<audio>', '<article>'])
+      expect(out).toContain(kept)
   })
 
   it('changes only the string the frame is given', () => {
@@ -864,7 +700,8 @@ describe('lockedCaptureHtml', () => {
 
 describe('isPageArchive', () => {
   it('names the MIME archives the viewer does not render, and nothing else', () => {
-    for (const name of ['posting.mhtml', 'POSTING.MHT', 'a.b.mhtml']) expect(isPageArchive(name), name).toBe(true)
+    for (const name of ['posting.mhtml', 'POSTING.MHT', 'a.b.mhtml'])
+      expect(isPageArchive(name), name).toBe(true)
     for (const name of ['posting.html', 'posting.htm', 'mhtml.html', 'notes.mhtml.txt']) {
       expect(isPageArchive(name), name).toBe(false)
     }
@@ -877,104 +714,22 @@ describe('isPageArchive', () => {
 
 describe('captureFileName, beyond Latin', () => {
   it('keeps the vowel signs of an Indic title', () => {
-    expect(captureFileName('https://x.test/1', 'हिन्दी अनुवादक', '2026-10-12')).toBe('हिन्दी-अनुवादक-2026-10-12.html')
+    expect(captureFileName('https://x.test/1', 'हिन्दी अनुवादक', '2026-10-12')).toBe(
+      'हिन्दी-अनुवादक-2026-10-12.html',
+    )
   })
 
   it('still composes a Latin accent rather than dropping it', () => {
-    expect(captureFileName('https://x.test/1', 'Ingénieur', '2026-10-12')).toBe('Ingénieur-2026-10-12.html')
+    expect(captureFileName('https://x.test/1', 'Ingénieur', '2026-10-12')).toBe(
+      'Ingénieur-2026-10-12.html',
+    )
   })
 
   it('never cuts a character in half', () => {
     const name = captureFileName('https://x.test/1', `${'a'.repeat(59)}𠀀𠀀`, '2026-10-12')
     expect(name).toBe(`${'a'.repeat(59)}𠀀-2026-10-12.html`)
-    expect(name).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
-  })
-})
-
-describe('postingIdentity, the jobs it used to merge', () => {
-  const same = (a: string, b: string) => postingIdentity(a) === postingIdentity(b)
-
-  it('keeps two Indeed jobs opened from one search apart', () => {
-    expect(
-      same(
-        'https://www.indeed.com/jobs?q=engineer&vjk=0123456789abcdef',
-        'https://www.indeed.com/jobs?q=engineer&vjk=fedcba9876543210',
-      ),
-    ).toBe(false)
-  })
-
-  it('reads a search page’s open job as that job', () => {
-    expect(
-      same(
-        'https://www.indeed.com/jobs?q=engineer&l=Remote&vjk=0123456789abcdef',
-        'https://www.indeed.com/viewjob?jk=0123456789abcdef&tk=abc&from=serp',
-      ),
-    ).toBe(true)
-  })
-
-  it('keeps two jobs on a hash-routed board apart', () => {
-    expect(same('https://careers.acme.test/#/job/123', 'https://careers.acme.test/#/job/456')).toBe(false)
-    expect(same('https://acme.test/jobs#!/posting/1', 'https://acme.test/jobs#!/posting/2')).toBe(false)
-    expect(same('https://acme.test/#job-1', 'https://acme.test/#job-2')).toBe(false)
-  })
-
-  it('still folds a fragment that is only a scroll position', () => {
-    expect(same('https://acme.test/jobs/1#apply', 'https://acme.test/jobs/1')).toBe(true)
-  })
-
-  it('folds the Greenhouse embed form onto the job it embeds', () => {
-    expect(canonicalPostingUrl('https://boards.greenhouse.io/embed/job_app?for=acme&token=4012345')).toBe(
-      'https://job-boards.greenhouse.io/acme/jobs/4012345',
+    expect(name).not.toMatch(
+      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/,
     )
-    expect(
-      same('https://boards.greenhouse.io/embed/job_app?for=acme&token=4012345', 'https://job-boards.greenhouse.io/acme/jobs/4012345'),
-    ).toBe(true)
-  })
-})
-
-describe('pageIdentity', () => {
-  it('keeps a listing’s paging parameters, which a posting key would drop', () => {
-    expect(pageIdentity('https://board.test/jobs?from=0')).not.toBe(pageIdentity('https://board.test/jobs?from=20'))
-  })
-
-  it('does not fold a search page onto the job open beside it', () => {
-    expect(pageIdentity('https://www.linkedin.com/jobs/search/?currentJobId=4012&start=25')).not.toBe(
-      pageIdentity('https://www.linkedin.com/jobs/search/?currentJobId=4012&start=50'),
-    )
-  })
-
-  it('drops analytics and folds www and a trailing slash', () => {
-    expect(pageIdentity('https://www.board.test/jobs/?utm_source=x&gclid=1')).toBe('board.test/jobs')
-  })
-})
-
-/**
- * Three answers to "same posting URL" disagreed — `postingIdentity`, the scout's
- * `postingKey` (which kept the scheme, `www.` and `utm_*`), and the board
- * reader's `pageKey` — so the scout re-proposed a job the duplicate warning
- * would have called saved. Both now route through the one reduction here.
- */
-describe('the posting keys agree', () => {
-  const pairs: [string, string][] = [
-    ['http://www.boards.test/jobs/1/?utm_source=mail', 'https://boards.test/jobs/1'],
-    ['https://www.indeed.com/jobs?q=x&vjk=0123456789abcdef', 'https://www.indeed.com/viewjob?jk=0123456789abcdef'],
-    ['https://careers.acme.test/#/job/1?x', 'https://careers.acme.test/#/job/2?x'],
-  ]
-  it.each(pairs)('postingKey(%s) agrees with postingIdentity', (a, b) => {
-    expect(postingKey(a) === postingKey(b)).toBe(postingIdentity(a) === postingIdentity(b))
-  })
-
-  it('folds what postingIdentity folds, where postingKey used to keep it', () => {
-    expect(postingKey('http://www.boards.test/jobs/1/?utm_source=mail')).toBe(postingKey('https://boards.test/jobs/1'))
-  })
-
-  it('still compares a non-address as its folded text', () => {
-    expect(postingKey('  Senior Engineer at Acme ')).toBe('senior engineer at acme')
-  })
-
-  it('gives pageKey the same host, slash and fragment rules', () => {
-    expect(pageKey('https://www.board.test/jobs/?utm_campaign=x')).toBe(pageKey('http://board.test/jobs'))
-    expect(pageKey('https://board.test/#/jobs?page=1')).not.toBe(pageKey('https://board.test/#/jobs?page=2'))
-    expect(pageKey('https://board.test/jobs?page=2#top')).toBe(pageKey('https://board.test/jobs?page=2'))
   })
 })

@@ -6,11 +6,15 @@ import {
   describeEntry,
   entryForWire,
   functionSpecs,
+  IRREVERSIBLE,
   mcpSpecs,
   needsConfirming,
+  resolveEntry,
   toWireName,
 } from './catalog'
+import { MCP_WITHHELD } from './mcp'
 import { READS } from './queries'
+import { EVERYTHING_SAFE, NEVER_IMPLICIT } from './retrieve'
 import { NODE_TYPES } from '../core/model'
 import { MutableSnapshot } from '../core/snapshot'
 
@@ -92,6 +96,17 @@ describe('the name problem', () => {
     }
   })
 
+  it('resolves either spelling of every tool to the same entry', () => {
+    // One resolver for every door that accepts both — the executor, the offered
+    // list, the carried set and MCP — in place of a `CATALOG.find` at each.
+    for (const entry of CATALOG) {
+      expect(resolveEntry(entry.name)).toBe(entry)
+      expect(resolveEntry(entry.wireName)).toBe(entry)
+    }
+    expect(resolveEntry('no.such.tool')).toBeUndefined()
+    expect(resolveEntry('no_such_tool')).toBeUndefined()
+  })
+
   it('produces names every OpenAI-compatible server will accept', () => {
     for (const spec of functionSpecs()) {
       expect(spec.function.name).toMatch(/^[a-zA-Z0-9_-]{1,64}$/)
@@ -153,6 +168,23 @@ describe('destructiveness', () => {
     for (const e of noWayBack) expect(describeEntry(e)).toContain('NOT undoable')
     // The same pair is the approval floor every mode keeps (`isGated`).
     expect(CATALOG.filter((e) => e.alwaysAsks)).toEqual(noWayBack)
+  })
+
+  it('keeps one list of them, which the retriever and the MCP door both read', () => {
+    /*
+     * Three doors withhold the tools nothing can take back: the approval floor
+     * (`alwaysAsks`), the retriever's strip, and MCP's policy. The last two were
+     * the same two names written out by hand, so a third such tool would have
+     * been asked about and still offered unasked and still listed to an outside
+     * client. Identity, not equality: a copy that happens to match today is the
+     * thing this refuses.
+     */
+    expect(IRREVERSIBLE).toEqual(CATALOG.filter((e) => e.alwaysAsks).map((e) => e.name))
+    expect(NEVER_IMPLICIT).toBe(IRREVERSIBLE)
+    expect(MCP_WITHHELD).toBe(IRREVERSIBLE)
+    expect(EVERYTHING_SAFE).toEqual(
+      CATALOG.map((e) => e.name).filter((n) => !IRREVERSIBLE.includes(n)),
+    )
   })
 
   /*

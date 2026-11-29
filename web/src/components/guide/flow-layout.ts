@@ -181,12 +181,20 @@ export function layoutControlFlow(flow: Pick<ControlFlow, 'nodes' | 'edges'>): P
     if (into.length !== 1) continue
     const from = (into[0] as (typeof forward)[number]).from
     const skips = forward.some(
-      (e) => e.from === from && e.to !== id && (rank.get(e.to) ?? 0) > (rank.get(id) ?? 0) && x.get(e.to) === x.get(id),
+      (e) =>
+        e.from === from &&
+        e.to !== id &&
+        (rank.get(e.to) ?? 0) > (rank.get(id) ?? 0) &&
+        x.get(e.to) === x.get(id),
     )
     if (skips && x.get(from) === x.get(id)) x.set(id, (x.get(id) ?? 0) + FLOW_COLUMN * 0.6)
   }
 
-  return flow.nodes.map((n) => ({ id: n.id, x: x.get(n.id) ?? 0, y: (rank.get(n.id) ?? 0) * FLOW_ROW }))
+  return flow.nodes.map((n) => ({
+    id: n.id,
+    x: x.get(n.id) ?? 0,
+    y: (rank.get(n.id) ?? 0) * FLOW_ROW,
+  }))
 }
 
 /** Whether forward edges alone already form a loop — a chart that cannot be ranked. */

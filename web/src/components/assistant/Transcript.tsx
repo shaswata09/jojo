@@ -10,15 +10,12 @@ import { appNoteText } from '@jojo/service/react/app-note'
 import { StepRow, Thinking } from '@/components/assistant/AgentTrace'
 import { Mark } from '@/components/assistant/Mark'
 import { RobotIcon } from '@/components/brand/RobotIcon'
-import { CopyFeedback } from '@/components/common/CopyFeedback'
+import { COPIED_MS, CopyFeedback } from '@/components/common/CopyFeedback'
 import { useDomain } from '@/i18n/domain'
 import { Button } from '@/components/ui/button'
 import { vaultPath } from '@/lib/links'
 import { useToast } from '@/lib/toast-context'
 import { cn } from '@/lib/utils'
-
-/** How long "Copied" stays on a reply's button. */
-export const COPIED_MS = 1600
 
 /**
  * The toast for a step's Undo, chosen from what the Undo says it did.

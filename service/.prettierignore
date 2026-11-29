@@ -1,1 +1,5 @@
 node_modules
+
+# Written by `test/live-extract.test.ts` when it is run against a live model:
+# output, not source, and the next run rewrites it in its own layout.
+extract-eval.json

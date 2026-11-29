@@ -87,7 +87,10 @@ describe('the saved file’s own lock', () => {
     const { CAPTURE_VIEW_CSP: transcribed } = await import('../../extension/save-file.js')
     const { CAPTURE_VIEW_CSP } = await import('@jojo/service/core/capture')
     expect(transcribed).toBe(CAPTURE_VIEW_CSP)
-    const out = file({ ...KEPT, html: '<!doctype html><html><head><link rel=stylesheet href="https://x.test/s.css"></head></html>' })
+    const out = file({
+      ...KEPT,
+      html: '<!doctype html><html><head><link rel=stylesheet href="https://x.test/s.css"></head></html>',
+    })
     const meta = out.indexOf('http-equiv="Content-Security-Policy"')
     expect(meta).toBeGreaterThan(out.indexOf('-->'))
     expect(meta).toBeLessThan(out.indexOf('<html'))

@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { addDays } from '@/data/timeline'
+import { addDays } from '@jojo/service/core/dates'
 import { TODAY } from '@/lib/today'
 import {
   KIND_ICON,

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { useVault } from '@jojo/service/react/use-vault'
-import type { FileBucket } from '@/data/vault'
+import type { FileBucket } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 import { report } from '@/lib/analytics'
 import { kindOfFile, sizeLabel } from '@/lib/files'

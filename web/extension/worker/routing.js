@@ -188,7 +188,11 @@ export async function modelRefusal(url) {
   if (isLoopback(url)) {
     const port = portOf(url)
     const reader = isLoopback(routes.reader.endpoint) ? portOf(routes.reader.endpoint) : ''
-    if (port === portOf(READER_DEFAULT) || port === portOf(JOJO_BRIDGE_ADDRESS) || port === reader) {
+    if (
+      port === portOf(READER_DEFAULT) ||
+      port === portOf(JOJO_BRIDGE_ADDRESS) ||
+      port === reader
+    ) {
       return `Port ${port} on this machine is jojo's own document reader or bridge, not a model, so the extension will not send a model request there.`
     }
     if (!LOCAL_MODEL_PORTS.includes(port) && !routes.network) {

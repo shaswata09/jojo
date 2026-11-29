@@ -14,24 +14,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   AUTO_CAPABLE,
-  IDLE_ROUNDS_BEFORE_SHUTDOWN,
   SCOUT_TOOLS,
   TWIN_TOOLS,
-  WORKING_GAP_MS,
   approvedLabel,
-  intervalMs,
-  isDue,
-  isKnownPosting,
   isAnswerable,
   isSettled,
   jobFromApproval,
-  scheduleOf,
   mayPropose,
-  postingKey,
   postingPreview,
   proposalDetail,
   scoutReading,
-  shouldOfferShutdown,
 } from './proposal'
 import { PIPELINE_KINDS, PROPOSAL_STATUSES } from './model'
 
@@ -95,69 +87,6 @@ describe('unattended running', () => {
   })
 })
 
-describe('recognising a job already seen', () => {
-  it('reads three spellings of one LinkedIn job as one job', () => {
-    const canonical = postingKey('https://www.linkedin.com/jobs/view/4021234567/')
-    expect(postingKey('https://www.linkedin.com/jobs/view/senior-engineer-4021234567')).toBe(
-      canonical,
-    )
-    expect(
-      postingKey('https://www.linkedin.com/jobs/search/?currentJobId=4021234567&keywords=x'),
-    ).toBe(canonical)
-  })
-
-  it('keeps two different jobs apart', () => {
-    expect(postingKey('https://www.linkedin.com/jobs/view/4021234567/')).not.toBe(
-      postingKey('https://www.linkedin.com/jobs/view/4021234568/'),
-    )
-  })
-
-  it('ignores the fragment and a trailing slash on any board', () => {
-    expect(postingKey('https://boards.greenhouse.io/acme/jobs/55#apply')).toBe(
-      postingKey('https://boards.greenhouse.io/acme/jobs/55/'),
-    )
-  })
-
-  /*
-   * The query string SURVIVES on a board we have no canonicaliser for, and that
-   * is the deliberate half. On Workday and Greenhouse the parameters are often
-   * the posting's whole identity, so stripping them to look tidy would fold two
-   * different jobs into one and silently drop the second.
-   */
-  it('keeps the query string where it carries the identity', () => {
-    expect(postingKey('https://acme.wd1.myworkdayjobs.com/careers?job=R-101')).not.toBe(
-      postingKey('https://acme.wd1.myworkdayjobs.com/careers?job=R-102'),
-    )
-  })
-
-  it('folds text that is not a URL rather than throwing', () => {
-    expect(postingKey('  Senior Engineer at Acme ')).toBe('senior engineer at acme')
-  })
-
-  it('finds a job in a list under a different spelling', () => {
-    const known = ['https://www.linkedin.com/jobs/view/senior-engineer-4021234567']
-    expect(isKnownPosting(known, 'https://www.linkedin.com/jobs/view/4021234567/')).toBe(true)
-    expect(isKnownPosting(known, 'https://www.linkedin.com/jobs/view/9999999999/')).toBe(false)
-    expect(isKnownPosting([], 'https://example.com/a')).toBe(false)
-  })
-})
-
-describe('when a pipeline offers to switch itself off', () => {
-  it('waits for two empty rounds, not one', () => {
-    expect(shouldOfferShutdown(1, 0)).toBe(false)
-    expect(shouldOfferShutdown(IDLE_ROUNDS_BEFORE_SHUTDOWN, 0)).toBe(true)
-  })
-
-  /*
-   * The case the constant exists for. A queue the user has not answered is the
-   * opposite of "nothing left to do", and asking to shut down while cards sit
-   * unanswered reads as the app giving up on its own suggestions.
-   */
-  it('never offers while suggestions are still waiting for an answer', () => {
-    expect(shouldOfferShutdown(99, 1)).toBe(false)
-  })
-})
-
 describe('a settled proposal', () => {
   it('is anything that is no longer pending', () => {
     expect(isSettled('pending')).toBe(false)
@@ -194,49 +123,6 @@ describe('a proposal that can still be answered', () => {
     // never answered cannot be answered now either.
     expect(at('pending', true)).toBe(false)
     expect(isSettled('pending')).toBe(false)
-  })
-})
-
-describe('when the next round is due', () => {
-  const at = (ms: number) => new Date(Date.parse('2026-08-23T09:00:00.000Z') + ms).toISOString()
-  const START = at(0)
-
-  it('runs a pipeline that has never run, immediately', () => {
-    expect(isDue('daily', undefined, START)).toBe(true)
-  })
-
-  /*
-   * The case the whole cadence exists for. A daily pipeline that just found six
-   * things has no business waiting until tomorrow to look for a seventh — the
-   * toggle promises it works through the backlog, and a schedule applied while
-   * there is still work turns that into a poll.
-   */
-  it('keeps a working pipeline working, whatever its schedule says', () => {
-    expect(isDue('weekly', START, at(WORKING_GAP_MS - 1), 0)).toBe(false)
-    expect(isDue('weekly', START, at(WORKING_GAP_MS), 0)).toBe(true)
-    expect(isDue('daily', START, at(WORKING_GAP_MS), 1)).toBe(true)
-  })
-
-  /*
-   * And the other half: once it has proven twice that there is nothing left,
-   * the schedule takes over. This is the state a pipeline spends its life in.
-   */
-  it('falls back to the schedule once it has run out of work', () => {
-    const idle = IDLE_ROUNDS_BEFORE_SHUTDOWN
-    expect(isDue('daily', START, at(WORKING_GAP_MS), idle)).toBe(false)
-    expect(isDue('daily', START, at(intervalMs('daily')), idle)).toBe(true)
-    expect(isDue('hourly', START, at(intervalMs('hourly')), idle)).toBe(true)
-    expect(isDue('hourly', START, at(intervalMs('hourly') - 1), idle)).toBe(false)
-  })
-
-  it('reads a schedule nobody recognises as daily', () => {
-    expect(scheduleOf('fortnightly')).toBe('daily')
-    expect(scheduleOf('  WEEKLY ')).toBe('weekly')
-    expect(intervalMs('nonsense')).toBe(intervalMs('daily'))
-  })
-
-  it('runs rather than stalling when a stored instant is unreadable', () => {
-    expect(isDue('daily', 'not a date', START, 99)).toBe(true)
   })
 })
 
@@ -525,7 +411,9 @@ describe('what a suggested posting’s page said', () => {
   })
 
   it('keeps a failed read’s sentence and the page it still kept', () => {
-    expect(scoutReading(JSON.stringify({ ok: false, reason: 'Sign in first.', fileId: 'f' }))).toEqual({
+    expect(
+      scoutReading(JSON.stringify({ ok: false, reason: 'Sign in first.', fileId: 'f' })),
+    ).toEqual({
       ok: false,
       reason: 'Sign in first.',
       fileId: 'f',
@@ -535,7 +423,9 @@ describe('what a suggested posting’s page said', () => {
 
   it('says whether the read kept the page itself — only then may Discard take it', () => {
     const made = { ok: true, fields: {}, keywords: [], missing: [], fileId: 'f', readAt: '' }
-    expect(scoutReading(JSON.stringify({ ...made, created: true }))).toMatchObject({ created: true })
+    expect(scoutReading(JSON.stringify({ ...made, created: true }))).toMatchObject({
+      created: true,
+    })
     // Reused the person's own clip: no flag, so Discard leaves it (R9).
     expect(scoutReading(JSON.stringify(made))).not.toHaveProperty('created')
     // Anything but `true` is not a claim to the page.
@@ -544,9 +434,9 @@ describe('what a suggested posting’s page said', () => {
       scoutReading(JSON.stringify({ ok: false, reason: 'x', fileId: 'f', created: true })),
     ).toMatchObject({ created: true })
     // No page, nothing created.
-    expect(scoutReading(JSON.stringify({ ok: false, reason: 'x', created: true }))).not.toHaveProperty(
-      'created',
-    )
+    expect(
+      scoutReading(JSON.stringify({ ok: false, reason: 'x', created: true })),
+    ).not.toHaveProperty('created')
   })
 
   it('shows nothing for a reading that is absent or does not parse', () => {

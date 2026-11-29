@@ -14,6 +14,7 @@ import { FUNCTION_NAMES } from '../core/expression'
 import { MutableSnapshot } from '../core/snapshot'
 import { createRepository } from '../repo/repository'
 import { createToolRuntime } from '../tools/runtime'
+import { displayOf, recordLabel } from '../tools/support'
 import { READS, labelOf, render, DOCUMENT_CLOSE, DOCUMENT_OPEN } from './queries'
 import type { NodeId, Source, StoredNode } from '../core/model'
 import type { GraphSnapshot } from '../core/snapshot'
@@ -21,7 +22,10 @@ import type { GraphSnapshot } from '../core/snapshot'
 const START = Date.parse('2026-08-22T09:00:00.000Z')
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -116,6 +120,23 @@ describe('rendering a record for a model', () => {
     expect(labelOf(memory().node(id) as StoredNode, memory())).toBe(
       'Assistant professor, CS — UT Austin',
     )
+  })
+
+  it('labels every record by the one rule in tools/support, not a copy of it', () => {
+    /*
+     * `labelOf` was its own copy of the tools layer's naming rule. It is a
+     * caller of `recordLabel` now, and this is what keeps it one: every record
+     * in a store that has an application, its employer and a keyword in it.
+     *
+     * Role first for a model, employer first for a person — `displayOf` is the
+     * spelling a toast uses for the same application, and the two are meant to
+     * differ (see the naming section of `tools/support.ts`).
+     */
+    const { memory, id } = seeded()
+    const nodes = memory().nodes()
+    expect(nodes.length).toBeGreaterThan(2)
+    for (const node of nodes) expect(labelOf(node, memory())).toBe(recordLabel(node, memory()))
+    expect(displayOf(memory(), id)).toBe('UT Austin — Assistant professor, CS')
   })
 })
 
@@ -449,10 +470,15 @@ describe('reading a document', () => {
   it('hands back the Markdown, with the document’s own name beside it', async () => {
     const h = seeded()
     const [id] = aFile(h)
-    const out = (await read('vault.file.read', h.memory(), { id }, {
-      today: TODAY,
-      convert: () => Promise.resolve({ ok: true as const, markdown: '# Rice\n\nStatistics.' }),
-    })) as { ok: boolean; name: string; markdown: string }
+    const out = (await read(
+      'vault.file.read',
+      h.memory(),
+      { id },
+      {
+        today: TODAY,
+        convert: () => Promise.resolve({ ok: true as const, markdown: '# Rice\n\nStatistics.' }),
+      },
+    )) as { ok: boolean; name: string; markdown: string }
     // The name matters: an answer about "the document" is unverifiable, and an
     // answer about Rice-posting.pdf is not.
     expect(out).toMatchObject({ ok: true, name: 'Rice-posting.pdf' })
@@ -471,13 +497,21 @@ describe('reading a document', () => {
     const h = seeded()
     const [id] = aFile(h)
     const cv = [...Array(28_000)].map((_, i) => String.fromCharCode(97 + (i % 26))).join('')
-    const ctx = { today: TODAY, convert: () => Promise.resolve({ ok: true as const, markdown: cv }) }
+    const ctx = {
+      today: TODAY,
+      convert: () => Promise.resolve({ ok: true as const, markdown: cv }),
+    }
 
     let from: number | undefined = undefined
     let seen = ''
     let calls = 0
     for (;;) {
-      const out = (await read('vault.file.read', h.memory(), { id, ...(from === undefined ? {} : { from }) }, ctx)) as {
+      const out = (await read(
+        'vault.file.read',
+        h.memory(),
+        { id, ...(from === undefined ? {} : { from }) },
+        ctx,
+      )) as {
         ok: boolean
         markdown: string
         next: number | null
@@ -500,10 +534,15 @@ describe('reading a document', () => {
   it('tells the model how to continue, rather than leaving it to guess', async () => {
     const h = seeded()
     const [id] = aFile(h)
-    const out = (await read('vault.file.read', h.memory(), { id }, {
-      today: TODAY,
-      convert: () => Promise.resolve({ ok: true as const, markdown: 'z'.repeat(30_000) }),
-    })) as { ok: boolean; markdown: string; next: number | null }
+    const out = (await read(
+      'vault.file.read',
+      h.memory(),
+      { id },
+      {
+        today: TODAY,
+        convert: () => Promise.resolve({ ok: true as const, markdown: 'z'.repeat(30_000) }),
+      },
+    )) as { ok: boolean; markdown: string; next: number | null }
 
     expect(out.next).toBe(12_000)
     expect(out.markdown).toContain('vault.file.read')
@@ -515,10 +554,15 @@ describe('reading a document', () => {
   it('passes a converter’s refusal through as a reason', async () => {
     const h = seeded()
     const [id] = aFile(h)
-    const out = (await read('vault.file.read', h.memory(), { id }, {
-      today: TODAY,
-      convert: () => Promise.resolve({ ok: false as const, reason: 'File is encrypted' }),
-    })) as { ok: boolean; hint: string }
+    const out = (await read(
+      'vault.file.read',
+      h.memory(),
+      { id },
+      {
+        today: TODAY,
+        convert: () => Promise.resolve({ ok: false as const, reason: 'File is encrypted' }),
+      },
+    )) as { ok: boolean; hint: string }
     expect(out).toMatchObject({ ok: false, hint: 'File is encrypted' })
   })
 
@@ -564,11 +608,10 @@ describe('reading a job board', () => {
   })
 
   it('refuses prose rather than fetching something it invented', async () => {
-    const out = (await board.read(
-      memory,
-      { url: 'the CRA job board' },
-      scanning([]),
-    )) as { ok: boolean; hint: string }
+    const out = (await board.read(memory, { url: 'the CRA job board' }, scanning([]))) as {
+      ok: boolean
+      hint: string
+    }
     expect(out.ok).toBe(false)
     expect(out.hint).toContain('not an address')
   })
@@ -603,10 +646,14 @@ describe('reading a job board', () => {
   })
 
   it('refuses every address when the pipeline named none', async () => {
-    const out = (await board.read(memory, { url: 'https://a.test/jobs' }, {
-      today: TODAY,
-      scan: async () => ({ ok: true as const, rows: [] }),
-    })) as { ok: boolean; hint: string }
+    const out = (await board.read(
+      memory,
+      { url: 'https://a.test/jobs' },
+      {
+        today: TODAY,
+        scan: async () => ({ ok: true as const, rows: [] }),
+      },
+    )) as { ok: boolean; hint: string }
     expect(out.ok).toBe(false)
     expect(out.hint).toContain('no boards to read')
   })
@@ -623,11 +670,15 @@ describe('reading a job board', () => {
   })
 
   it('passes the scanner’s own reason through when a board refuses', async () => {
-    const out = (await board.read(memory, { url: 'https://a.test/jobs' }, {
-      today: TODAY,
-      scan: async () => ({ ok: false as const, reason: 'That board wants a sign-in.' }),
-      boards: ['https://a.test/jobs'],
-    })) as { ok: boolean; hint: string }
+    const out = (await board.read(
+      memory,
+      { url: 'https://a.test/jobs' },
+      {
+        today: TODAY,
+        scan: async () => ({ ok: false as const, reason: 'That board wants a sign-in.' }),
+        boards: ['https://a.test/jobs'],
+      },
+    )) as { ok: boolean; hint: string }
     expect(out.ok).toBe(false)
     expect(out.hint).toBe('That board wants a sign-in.')
   })
@@ -707,11 +758,21 @@ describe('reading a job board', () => {
         ],
       }
     }
-    const out = (await board.read(h.memory(), { url: 'https://a.test/jobs' }, {
-      today: TODAY,
-      scan,
-      boards: ['https://a.test/jobs'],
-    })) as { ok: boolean; pagesRead: number; count: number; alreadySeen: number; postings: { title: string }[] }
+    const out = (await board.read(
+      h.memory(),
+      { url: 'https://a.test/jobs' },
+      {
+        today: TODAY,
+        scan,
+        boards: ['https://a.test/jobs'],
+      },
+    )) as {
+      ok: boolean
+      pagesRead: number
+      count: number
+      alreadySeen: number
+      postings: { title: string }[]
+    }
 
     expect(opened).toEqual(['https://a.test/jobs', 'https://a.test/jobs?page=2'])
     expect(out.pagesRead).toBe(2)
@@ -738,12 +799,16 @@ describe('reading a job board', () => {
         ],
       }
     }
-    const out = (await board.read(memory, { url: 'https://a.test/jobs' }, {
-      today: TODAY,
-      scan,
-      signal,
-      boards: ['https://a.test/jobs'],
-    })) as { ok: boolean; pagesRead: number; postings: { title: string }[] }
+    const out = (await board.read(
+      memory,
+      { url: 'https://a.test/jobs' },
+      {
+        today: TODAY,
+        scan,
+        signal,
+        boards: ['https://a.test/jobs'],
+      },
+    )) as { ok: boolean; pagesRead: number; postings: { title: string }[] }
     expect(opened).toEqual(['https://a.test/jobs'])
     expect(out.pagesRead).toBe(1)
     expect(out.postings.map((p) => p.title)).toEqual(['Job 1'])
@@ -762,16 +827,30 @@ describe('reading a job board', () => {
             url: `https://careercenter.cra.org/job/assistant-professor-berkeley-california-${String(2600 + page)}`,
             title: `Assistant Professor ${String(page)}`,
           },
-          ...(page === 1 ? [{ url: 'https://careercenter.cra.org/jobs?page=2', title: 'Load more... Loading...' }] : []),
+          ...(page === 1
+            ? [
+                {
+                  url: 'https://careercenter.cra.org/jobs?page=2',
+                  title: 'Load more... Loading...',
+                },
+              ]
+            : []),
         ],
       }
     }
-    const out = (await board.read(memory, { url: 'cra.org/ads' }, {
-      today: TODAY,
-      scan,
-      boards: parseSources('cra.org/ads'),
-    })) as { ok: boolean; pagesRead: number; count: number }
-    expect(opened).toEqual(['https://careercenter.cra.org/jobs', 'https://careercenter.cra.org/jobs?page=2'])
+    const out = (await board.read(
+      memory,
+      { url: 'cra.org/ads' },
+      {
+        today: TODAY,
+        scan,
+        boards: parseSources('cra.org/ads'),
+      },
+    )) as { ok: boolean; pagesRead: number; count: number }
+    expect(opened).toEqual([
+      'https://careercenter.cra.org/jobs',
+      'https://careercenter.cra.org/jobs?page=2',
+    ])
     expect(out.pagesRead).toBe(2)
     expect(out.count).toBe(2)
   })
@@ -779,9 +858,13 @@ describe('reading a job board', () => {
   it('says a board is done for now when everything on it has been seen', async () => {
     const h = harness()
     h.runtime.runOrThrow('scout.posting.save', { url: 'https://a.test/jobs/1001' })
-    const out = (await board.read(h.memory(), { url: 'https://a.test/jobs' }, {
-      ...scanning([{ url: '/jobs/1001', title: 'Job 1' }]),
-    })) as { count: number; hint: string }
+    const out = (await board.read(
+      h.memory(),
+      { url: 'https://a.test/jobs' },
+      {
+        ...scanning([{ url: '/jobs/1001', title: 'Job 1' }]),
+      },
+    )) as { count: number; hint: string }
     expect(out.count).toBe(0)
     expect(out.hint).toContain('already been shown')
   })
@@ -913,7 +996,10 @@ describe('searching every kind', () => {
 
   it('offers `any` in the schema, so the model can discover it', () => {
     const meta = READS['memory.search'].input.meta as {
-      fields?: Record<string, { optional?: boolean; of?: { options?: readonly string[] }; options?: readonly string[] }>
+      fields?: Record<
+        string,
+        { optional?: boolean; of?: { options?: readonly string[] }; options?: readonly string[] }
+      >
     }
     const field = meta.fields?.['type']
     expect(field?.options ?? field?.of?.options).toContain('any')

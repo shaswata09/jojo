@@ -7,8 +7,7 @@
  * node come from".
  */
 
-import type { Rel, Stage } from '@jojo/service/core/model'
-import type { TimelineKind } from '@/data/timeline'
+import type { Rel, Stage, TimelineKind } from '@jojo/service/core/model'
 import { i18next } from '@/i18n/i18n'
 import { domain } from '@/i18n/domain'
 

@@ -17,7 +17,9 @@ const NODES = [
   { id: 'app:0192', type: 'application', props: { org: 'Rice' } },
   { id: 'org:0193', type: 'organisation', props: { name: 'Rice' } },
 ] as unknown as StoredNode[]
-const EDGES = [{ id: 'e:1', from: 'app:0192', to: 'org:0193', rel: 'AT' }] as unknown as StoredEdge[]
+const EDGES = [
+  { id: 'e:1', from: 'app:0192', to: 'org:0193', rel: 'AT' },
+] as unknown as StoredEdge[]
 
 /** What the button copied before the fix, shape and all. */
 const projectionsOnly = JSON.stringify(

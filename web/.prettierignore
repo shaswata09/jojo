@@ -1,3 +1,9 @@
 dist
 node_modules
 package-lock.json
+
+# Published benchmark payloads, written by `service/bench/publish.mjs` and the
+# live evaluation: tens of thousands of lines of data that their writers would
+# put straight back the way they were.
+src/components/guide/tool-bench.json
+src/components/guide/tool-eval.json

@@ -218,21 +218,22 @@ storage driver and the shared driver-contract test that runs against it — and
 
 Requires **Node 22.22+**. React Router 8 declares `node >=22.22.0`; older versions still install and
 run (the router itself is browser-side) but npm warns `EBADENGINE` on every install, and a CI with
-`engine-strict` would fail outright. `web/.nvmrc` pins Node 24 LTS.
+`engine-strict` would fail outright. `.nvmrc` at the repo root names Node 22, and CI reads the same
+file, so a laptop and the pipeline run the same major.
 
 This is one npm **workspace** with three packages (`service/`, `web/`,
 `mobile/`), so install once at the root.
 
 ```bash
-nvm use -C web       # reads web/.nvmrc
+nvm install          # reads .nvmrc at the repo root: the newest Node 22
 npm install          # at the repo ROOT, not inside web/
 cp .env.example .env # optional — everything in it is optional
 
 npm run dev -w web   # http://localhost:5173
 ```
 
-`npm run dev` and `npm run build` pack the browser extension first, which needs a
-**`zip`** binary. macOS and Linux have one; on Windows use WSL or install one, or
+`npm run dev` and `npm run build` pack the browser extension before they serve or
+bundle, which needs a **`zip`** binary. macOS and Linux have one; on Windows use WSL or install one, or
 the dev server will not start.
 
 Root scripts: `npm run gate` (the full check), `npm run lint`, `npm run test`.
@@ -244,7 +245,7 @@ Root scripts: `npm run gate` (the full check), `npm run lint`, `npm run test`.
 | `npm run preview`      | Serves the production build locally                   |
 | `npm run lint`         | Runs [oxlint](https://oxc.rs)                         |
 | `npm run format`       | Formats everything with Prettier                      |
-| `npm run format:check` | Verifies formatting without writing — use in CI       |
+| `npm run format:check` | Verifies formatting without writing — the gate runs it |
 | `npm run test`         | Vitest, once                                          |
 
 Before committing, run **`./gate.sh` from the repo root** — type-check, lint and
@@ -259,7 +260,7 @@ type error, so it is the one that matters most.
 ordinary Android and Xcode app — no Expo Go, no EAS, no dev server needed to
 produce an installable build.
 
-Requires **Node 22+**, plus **JDK 17 and Android SDK 36** for Android, or
+Requires **Node 22.22+**, plus **JDK 17 and Android SDK 36** for Android, or
 **Xcode 15+ and CocoaPods** for iOS.
 
 Android also needs to know where your SDK is. `android/local.properties` is not
@@ -317,6 +318,11 @@ Before committing, run **`./gate.sh` from the repo root** — it covers all thre
 ### Formatting
 
 Prettier owns formatting; oxlint owns correctness. They don't overlap, so both run independently.
+
+Formatting is enforced: `./gate.sh` and CI both run `npm run format:check` from the repo root, which
+checks all three workspaces and the root `scripts/` folder. `npm run format` at the root fixes
+whatever it reports. Generated files (the benchmark payloads, the phone's licence notices and native
+inventory) are listed in each workspace's `.prettierignore` and left to their generators.
 
 `prettier-plugin-tailwindcss` sorts Tailwind classes into canonical order. This is purely cosmetic —
 utility order in a `class` attribute has no effect on the generated CSS — so it is safe to let it

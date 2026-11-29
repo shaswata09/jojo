@@ -395,8 +395,8 @@ describe.runIf(enabled)('from documents to a verdict, with real models', () => {
      * over exactly these two lists.
      */
     const raw = {
-      facts: Object.fromEntries([...rawFacts.entries()]),
-      requirements: Object.fromEntries([...rawRequirements.entries()]),
+      facts: Object.fromEntries(rawFacts.entries()),
+      requirements: Object.fromEntries(rawRequirements.entries()),
     }
     writeFileSync(REPORT, JSON.stringify({ docRows, postingRows, fitRows, raw }, null, 2))
     const lines: string[] = []

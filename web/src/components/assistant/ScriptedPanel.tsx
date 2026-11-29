@@ -1,8 +1,7 @@
-import type { LucideIcon } from 'lucide-react'
 import { ArrowUp, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Trans, useTranslation } from 'react-i18next'
-import { RobotIcon } from '@/components/brand/RobotIcon'
+import { RobotLucideIcon } from '@/components/brand/RobotIcon'
 import { EmptyState } from '@/components/common/EmptyState'
 import { PageHeader } from '@/components/common/PageHeader'
 import { Panel } from '@/components/common/Panel'
@@ -75,10 +74,9 @@ export function ScriptedPanel() {
       <Panel className="min-w-0">
         {c.messages.length === 0 ? (
           <EmptyState
-            // EmptyState takes a Lucide component; the brand mark is a plain
-            // SVG with the same three props, so the cast is safe and is how the
-            // rest of the app has always passed it.
-            icon={RobotIcon as unknown as LucideIcon}
+            // EmptyState takes a Lucide component; `RobotLucideIcon` is the
+            // brand mark typed as one — the cast and its reason are beside it.
+            icon={RobotLucideIcon}
             title={t('common.nothingAsked')}
             description={t('scripted.emptyDescription')}
           />

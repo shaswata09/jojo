@@ -2,7 +2,7 @@ import { Copy, Flag, Pencil, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { MenuItem, RowMenu as OverflowMenu } from '@/components/common/RowMenu'
 import type { RowActions } from '@/components/applications/use-row-actions'
-import { displayName, type Application } from '@/data/seed'
+import { displayName, type Application } from '@jojo/service/core/model'
 import { cn } from '@/lib/utils'
 
 /**

@@ -18,15 +18,23 @@ describe('choosing a cloud provider (Q189)', () => {
     expect(others.map((p) => p.id).sort()).toEqual(['anthropic', 'groq', 'openai', 'openrouter'])
   })
 
-  it.each(others.map((p) => [p.id, p] as const))('%s: says, naming it, that the records leave this device', (_id, provider) => {
-    const terms = cloudTerms(provider)
-    const name = provider.label.split(' —')[0]!
-    expect(terms.headline).toBe(`Your records leave this device when you use ${name}`)
-  })
+  it.each(others.map((p) => [p.id, p] as const))(
+    '%s: says, naming it, that the records leave this device',
+    (_id, provider) => {
+      const terms = cloudTerms(provider)
+      const name = provider.label.split(' —')[0]!
+      expect(terms.headline).toBe(`Your records leave this device when you use ${name}`)
+    },
+  )
 
-  it.each(others.map((p) => [p.id, p] as const))('%s: names it again as the party whose terms apply', (_id, provider) => {
-    const short = provider.label.split(' —')[0]!.replace(/\s*\([^)]*\)\s*$/, '')
-    const liability = cloudTerms(provider).liability.map((s) => s.text).join('')
-    expect(liability).toContain(`Compliance with ${short}’s terms is yours`)
-  })
+  it.each(others.map((p) => [p.id, p] as const))(
+    '%s: names it again as the party whose terms apply',
+    (_id, provider) => {
+      const short = provider.label.split(' —')[0]!.replace(/\s*\([^)]*\)\s*$/, '')
+      const liability = cloudTerms(provider)
+        .liability.map((s) => s.text)
+        .join('')
+      expect(liability).toContain(`Compliance with ${short}’s terms is yours`)
+    },
+  )
 })

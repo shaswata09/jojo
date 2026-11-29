@@ -99,7 +99,6 @@ describe('the extension carries the same capture policy as the package', () => {
   })
 })
 
-
 describe("the extension's model-host list matches the provider table", () => {
   /*
    * The same bargain as every other list in `policy.js`: the extension cannot
@@ -208,7 +207,9 @@ describe('relaying to a model on the person’s own network', () => {
   })
   /** The real `modelRefusal`, reading `saved` as the routing the popup stored. */
   const refusalWith = (saved: unknown) => (url: string) => {
-    vi.stubGlobal('chrome', { storage: { local: { get: async () => ({ 'jojo.routing': saved }) } } })
+    vi.stubGlobal('chrome', {
+      storage: { local: { get: async () => ({ 'jojo.routing': saved }) } },
+    })
     return (modelRefusal as (url: string) => Promise<string | null>)(url)
   }
 
@@ -220,7 +221,9 @@ describe('relaying to a model on the person’s own network', () => {
   })
 
   it('is relayed once they have', async () => {
-    await expect(refusalWith({ network: true })('http://10.0.0.5:8000/v1/chat/completions')).resolves.toBeNull()
+    await expect(
+      refusalWith({ network: true })('http://10.0.0.5:8000/v1/chat/completions'),
+    ).resolves.toBeNull()
   })
 
   it('leaves loopback and the named providers exactly as they were', async () => {
@@ -237,7 +240,12 @@ describe('relaying to a model on the person’s own network', () => {
    */
   it('keeps the usual local model ports working out of the box', async () => {
     const refusal = refusalWith(undefined)
-    for (const at of ['http://localhost:11434/api/chat', 'http://127.0.0.1:1234/v1/models', 'http://localhost:8000/v1/chat/completions', 'http://127.0.0.1:8080/v1/chat/completions']) {
+    for (const at of [
+      'http://localhost:11434/api/chat',
+      'http://127.0.0.1:1234/v1/models',
+      'http://localhost:8000/v1/chat/completions',
+      'http://127.0.0.1:8080/v1/chat/completions',
+    ]) {
       await expect(refusal(at), at).resolves.toBeNull()
     }
   })
@@ -245,20 +253,32 @@ describe('relaying to a model on the person’s own network', () => {
   it('never relays a model request to jojo’s own reader or bridge, switch or no switch', async () => {
     for (const saved of [undefined, { network: true }]) {
       const refusal = refusalWith(saved)
-      for (const at of ['http://127.0.0.1:3001/mcp', 'http://localhost:3002/link', 'http://[::1]:3001/mcp']) {
+      for (const at of [
+        'http://127.0.0.1:3001/mcp',
+        'http://localhost:3002/link',
+        'http://[::1]:3001/mcp',
+      ]) {
         await expect(refusal(at), at).resolves.toMatch(/reader or bridge/)
       }
     }
     // A reader the person moved to another port is refused there too.
     await expect(
-      refusalWith({ reader: { endpoint: 'http://127.0.0.1:3555/mcp' } })('http://127.0.0.1:3555/mcp'),
+      refusalWith({ reader: { endpoint: 'http://127.0.0.1:3555/mcp' } })(
+        'http://127.0.0.1:3555/mcp',
+      ),
     ).resolves.toMatch(/reader or bridge/)
   })
 
   it('puts any other loopback port behind the network switch', async () => {
-    await expect(refusalWith(undefined)('http://127.0.0.1:5432/')).resolves.toContain('Models on my network')
-    await expect(refusalWith(undefined)('http://localhost/admin')).resolves.toContain('Models on my network')
-    await expect(refusalWith({ network: true })('http://127.0.0.1:8103/v1/chat/completions')).resolves.toBeNull()
+    await expect(refusalWith(undefined)('http://127.0.0.1:5432/')).resolves.toContain(
+      'Models on my network',
+    )
+    await expect(refusalWith(undefined)('http://localhost/admin')).resolves.toContain(
+      'Models on my network',
+    )
+    await expect(
+      refusalWith({ network: true })('http://127.0.0.1:8103/v1/chat/completions'),
+    ).resolves.toBeNull()
   })
 
   it('cannot be switched on by a page, only by the popup', async () => {
@@ -279,16 +299,24 @@ describe('relaying to a model on the person’s own network', () => {
         },
       },
     })
-    type Listener = (message: unknown, sender: unknown, respond: (value: unknown) => void) => boolean
+    type Listener = (
+      message: unknown,
+      sender: unknown,
+      respond: (value: unknown) => void,
+    ) => boolean
     const listener = onMessage as Listener
     const message = { type: 'jojo:set-routing', network: true }
     const answers: unknown[] = []
-    expect(listener(message, { id: 'ext', url: 'https://jojo.test/' }, (v) => answers.push(v))).toBe(false)
+    expect(
+      listener(message, { id: 'ext', url: 'https://jojo.test/' }, (v) => answers.push(v)),
+    ).toBe(false)
     await new Promise((r) => setTimeout(r, 0))
     expect(writes).toEqual([])
     expect(answers).toEqual([])
     const answered = await new Promise((resolve) => {
-      expect(listener(message, { id: 'ext', url: 'chrome-extension://ext/popup.html' }, resolve)).toBe(true)
+      expect(
+        listener(message, { id: 'ext', url: 'chrome-extension://ext/popup.html' }, resolve),
+      ).toBe(true)
     })
     expect(answered).toMatchObject({ routing: { network: true } })
     expect(writes).toEqual([{ 'jojo.routing': expect.objectContaining({ network: true }) }])

@@ -2,8 +2,9 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field, FormField, SettingRow } from '@/components/common/Field'
 import { Button } from '@/components/ui/button'
+import { SELECT_CLASS_FULL } from '@/components/ui/select-class'
 import { Switch } from '@/components/ui/switch'
-import { addDays } from '@/data/timeline'
+import { addDays } from '@jojo/service/core/dates'
 import { TODAY } from '@/lib/today'
 import { cn } from '@/lib/utils'
 
@@ -134,7 +135,7 @@ export function ScheduleFields({
               id={durationId}
               value={duration}
               onChange={(event) => onDurationChange(Number(event.target.value))}
-              className="h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className={SELECT_CLASS_FULL}
             >
               {DURATIONS.map((d) => (
                 <option key={d.mins} value={d.mins}>

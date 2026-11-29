@@ -1,5 +1,5 @@
-import { STAGES } from '@jojo/service/data/seed'
-import type { Stage } from '@jojo/service/data/seed'
+import { STAGES } from '@jojo/service/core/model'
+import type { Stage } from '@jojo/service/core/model'
 
 /**
  * Which stage a finished board drag actually moved the card to, if any.

@@ -151,7 +151,9 @@ describe('the sidebar badge stays on one line inside its item (responsive-3)', (
     const nav = strip(sidebarNavSource)
     expect(nav).toMatch(/<span className="min-w-0 truncate">\{text\}<\/span>/)
     expect(nav).toMatch(/<NavBadge key=\{badge\.text\} badge=\{badge\} \/>/)
-    expect(nav).toMatch(/'ms-auto shrink-0 rounded-full px-1\.5 py-px text-xs font-semibold whitespace-nowrap'/)
+    expect(nav).toMatch(
+      /'ms-auto shrink-0 rounded-full px-1\.5 py-px text-xs font-semibold whitespace-nowrap'/,
+    )
     expect(nav).toMatch(/if \(name\.scrollWidth > name\.clientWidth\) setShort\(true\)/)
     expect(nav).toMatch(/\{short \? String\(badge\.count\) : badge\.text\}/)
     // The words are still said, whichever form is drawn.

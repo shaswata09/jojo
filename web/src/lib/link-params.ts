@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
-import { STAGES, type Stage } from '@/data/seed'
+import { STAGES } from '@/lib/stage-visuals'
+import type { Stage } from '@jojo/service/core/model'
 import {
   APPLICATIONS_DEFAULTS,
   GUIDE_DEFAULTS,
@@ -27,7 +28,7 @@ import {
  *
  * They lived in `links.ts` until 2026-09-11, and that made the whole module
  * router-bound: `ApplicationDialog` imports `appPath` and `hrefOutsideRouter`
- * from it, and a dialog is drawn OUTSIDE the router (see `lib/dialogs.tsx`),
+ * from it, and a dialog is drawn OUTSIDE the router (see `layout/DialogHost.tsx`),
  * so the file every dialog reaches for a path was also the file that imported
  * `useSearchParams`. Importing is not calling, so nothing crashed — but it put
  * the router one careless call away from every dialog, and it meant

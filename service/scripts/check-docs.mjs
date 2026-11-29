@@ -30,15 +30,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 /** Paths a document names on purpose that are not, and need not be, files. */
 const ALLOWED = new Map([
   ['web/dist/', 'a build output, named in the deploy instructions'],
-  ['mobile/src/data', 'a hypothetical: what `@/data/…` WOULD bind to under Metro, which is the argument for not using `@/` inside the package'],
+  [
+    'mobile/src/data',
+    'a hypothetical: what `@/data/…` WOULD bind to under Metro, which is the argument for not using `@/` inside the package',
+  ],
   ['web/src/data/timeline', 'the same hypothetical, on the other platform'],
-  ['mobile/react-native.config.js', 'a proposal in a migration note, written before the approach changed'],
-  ['scripts/check-tokens.mjs', 'proposed in KG-ARCHITECTURE as an option, and explicitly "optionally"'],
+  [
+    'mobile/react-native.config.js',
+    'a proposal in a migration note, written before the approach changed',
+  ],
+  [
+    'scripts/check-tokens.mjs',
+    'proposed in KG-ARCHITECTURE as an option, and explicitly "optionally"',
+  ],
   // Named in order to say it is WRONG. Both sentences are about a tool looking
   // in a place that does not exist, so the path resolving would mean the
   // sentence had stopped being true.
   ['mobile/android/ios', 'the path a broken `cd android && cd ios` looked for — named as the bug'],
-  ['mobile/package.json/android/settings.gradle', 'the same: the document says "That cannot exist" in the next sentence'],
+  [
+    'mobile/package.json/android/settings.gradle',
+    'the same: the document says "That cannot exist" in the next sentence',
+  ],
   /*
    * Deliberately gitignored, and named in order to say WHERE THEY GO.
    *
@@ -51,9 +63,18 @@ const ALLOWED = new Map([
    * machine of anybody who has set Firebase up, so the failure only ever appears
    * on a clean checkout — which is CI, and which is every new contributor.
    */
-  ['mobile/android/app/google-services.json', "Firebase's Android config: gitignored so a fork does not report into this project's console, and RELEASE.md names it to say where to put it"],
-  ['mobile/ios/jojo/GoogleService-Info.plist', 'the same file on the other platform, on the same terms'],
-  ['mobile/android/local.properties', 'written by the Android SDK tools and gitignored because it holds one machine\'s SDK path; the README names it to say what to put in it'],
+  [
+    'mobile/android/app/google-services.json',
+    "Firebase's Android config: gitignored so a fork does not report into this project's console, and RELEASE.md names it to say where to put it",
+  ],
+  [
+    'mobile/ios/jojo/GoogleService-Info.plist',
+    'the same file on the other platform, on the same terms',
+  ],
+  [
+    'mobile/android/local.properties',
+    "written by the Android SDK tools and gitignored because it holds one machine's SDK path; the README names it to say what to put in it",
+  ],
 ])
 
 /*
@@ -120,8 +141,10 @@ for (const doc of docs) {
       // A bare name may be missing its extension — `kg/core/model` for
       // `model.ts` — which is how these are written and is not a mistake.
       const found =
-        existsSync(full) || ['.ts', '.tsx', '.mjs', '.js', '.md', '.json'].some((e) => existsSync(full + e))
-      if (!found) failures.push(`${doc}:${i + 1}  names \`${name}\`, which is not in the repository`)
+        existsSync(full) ||
+        ['.ts', '.tsx', '.mjs', '.js', '.md', '.json'].some((e) => existsSync(full + e))
+      if (!found)
+        failures.push(`${doc}:${i + 1}  names \`${name}\`, which is not in the repository`)
     }
   }
 }

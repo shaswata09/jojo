@@ -3,8 +3,26 @@ import { intlLocale } from './intl-locale'
 
 /** The twenty languages the phone ships, and the web with it. */
 const LANGUAGES = [
-  'en', 'es', 'fr', 'de', 'pt-BR', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'hi',
-  'ar', 'bn', 'ru', 'ur', 'id', 'it', 'mr', 'ta', 'tr', 'vi',
+  'en',
+  'es',
+  'fr',
+  'de',
+  'pt-BR',
+  'zh-Hans',
+  'zh-Hant',
+  'ja',
+  'ko',
+  'hi',
+  'ar',
+  'bn',
+  'ru',
+  'ur',
+  'id',
+  'it',
+  'mr',
+  'ta',
+  'tr',
+  'vi',
 ]
 
 describe('intlLocale — one numbering system for every number on a screen', () => {
@@ -17,9 +35,9 @@ describe('intlLocale — one numbering system for every number on a screen', () 
       expect(date).toBe('17')
       // Still the language's own grouping, words and month names.
       expect(number).toBe(new Intl.NumberFormat('en-IN').format(131072))
-      expect(
-        new Intl.DateTimeFormat(intlLocale(language), { month: 'long' }).format(day),
-      ).toBe(new Intl.DateTimeFormat(language, { month: 'long' }).format(day))
+      expect(new Intl.DateTimeFormat(intlLocale(language), { month: 'long' }).format(day)).toBe(
+        new Intl.DateTimeFormat(language, { month: 'long' }).format(day),
+      )
     }
   })
 

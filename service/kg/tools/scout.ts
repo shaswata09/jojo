@@ -36,7 +36,8 @@ const roleTag = s.optional(s.string({ min: 1, label: 'Role type' }))
 export const scoutPostingSave = defineTool({
   name: 'scout.posting.save',
   title: 'Save posting',
-  summary: 'Files a job advert’s URL so it can be reviewed later. The page itself is not downloaded here.',
+  summary:
+    'Files a job advert’s URL so it can be reviewed later. The page itself is not downloaded here.',
   effect: 'create',
   touches: ['posting'],
   input: s.object({
@@ -49,8 +50,15 @@ export const scoutPostingSave = defineTool({
         description: 'One or two plain sentences on what the job is, from what the board showed.',
       }),
     ),
-    org: s.optional(s.string({ label: 'Employer', description: 'The employer the listing names — not the job board.' })),
-    location: s.optional(s.string({ label: 'Location', description: 'The city and region the listing names.' })),
+    org: s.optional(
+      s.string({
+        label: 'Employer',
+        description: 'The employer the listing names — not the job board.',
+      }),
+    ),
+    location: s.optional(
+      s.string({ label: 'Location', description: 'The city and region the listing names.' }),
+    ),
     size: s.optional(s.string()),
     savedOn: s.optional(s.isoDate()),
     pipelineId: s.optional(s.id('pipeline')),

@@ -11,7 +11,7 @@ import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { Segment } from '@/components/common/Segment'
 import { Button } from '@/components/ui/button'
 import type { Draft } from '@/components/vault/snippets/model'
-import { SNIPPET_TAGS } from '@/data/vault'
+import { SNIPPET_TAGS } from '@jojo/service/core/model'
 import { cn } from '@/lib/utils'
 
 /**

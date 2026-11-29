@@ -79,7 +79,10 @@ const PREAMBLE = [
 /* ------------------------------- the world -------------------------------- */
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -118,7 +121,8 @@ function buildWorld() {
   // `$name` in an input is replaced with the id an earlier step returned.
   const named = new Map<string, string>()
   const resolve = (value: unknown): unknown => {
-    if (typeof value === 'string' && value.startsWith('$')) return named.get(value.slice(1)) ?? value
+    if (typeof value === 'string' && value.startsWith('$'))
+      return named.get(value.slice(1)) ?? value
     if (Array.isArray(value)) return value.map(resolve)
     if (typeof value === 'object' && value !== null) {
       return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v)]))
@@ -259,7 +263,10 @@ function llmFor(model: (typeof MODELS)[number]) {
       return { ok: false, kind: 'refused', reason: `HTTP ${String(response.status)}` }
     }
     const payload = (await response.json()) as {
-      choices?: { message?: { content?: string | null; tool_calls?: unknown[] }; finish_reason?: string }[]
+      choices?: {
+        message?: { content?: string | null; tool_calls?: unknown[] }
+        finish_reason?: string
+      }[]
     }
     const message = payload.choices?.[0]?.message
     const raw = Array.isArray(message?.tool_calls) ? message.tool_calls : []
@@ -293,118 +300,125 @@ const enabled = process.env['JOJO_BENCH'] === '1'
 const wanted = process.env['JOJO_BENCH_MODEL']
 const models = wanted ? MODELS.filter((m) => m.id === wanted) : MODELS
 const conditions = (process.env['JOJO_BENCH_CONDITION']?.split(',') ?? ['full', 'narrowed']) as (
-  | 'full'
-  | 'narrowed'
+  'full' | 'narrowed'
 )[]
 
 describe.skipIf(!enabled)('multi-turn agentic benchmark', () => {
-  it('holds every conversation with every model and scores three axes', { timeout: 14_400_000 }, async () => {
-    const report: unknown[] = []
+  it(
+    'holds every conversation with every model and scores three axes',
+    { timeout: 14_400_000 },
+    async () => {
+      const report: unknown[] = []
 
-    for (const model of models) {
-      for (const condition of conditions) {
-        const scores = []
+      for (const model of models) {
+        for (const condition of conditions) {
+          const scores = []
 
-        for (const conversation of CONVERSATIONS) {
-          // A fresh world per conversation: otherwise conversation four is
-          // scored against damage done in conversation two.
-          const { repo, host } = buildWorld()
-          const perTurn: { calls: CallRecord[]; answered: boolean }[] = []
-          let history: ChatMessage[] = [{ role: 'system', content: PREAMBLE }]
-          /*
-           * What this conversation has accumulated, and what it has actually
-           * called. Both are what `agent-runs.ts` threads through, and both are
-           * why a later turn does not lose a tool an earlier one earned.
-           */
-          let carried: Set<string> | null = null
-          const calledSoFar: string[] = []
+          for (const conversation of CONVERSATIONS) {
+            // A fresh world per conversation: otherwise conversation four is
+            // scored against damage done in conversation two.
+            const { repo, host } = buildWorld()
+            const perTurn: { calls: CallRecord[]; answered: boolean }[] = []
+            let history: ChatMessage[] = [{ role: 'system', content: PREAMBLE }]
+            /*
+             * What this conversation has accumulated, and what it has actually
+             * called. Both are what `agent-runs.ts` threads through, and both are
+             * why a later turn does not lose a tool an earlier one earned.
+             */
+            let carried: Set<string> | null = null
+            const calledSoFar: string[] = []
 
-          for (const [index, turn] of conversation.turns.entries()) {
-            const calls: CallRecord[] = []
-            let answered = false
-            const offered = specsFor(turn.say, condition === 'narrowed', carried, calledSoFar)
-            // Monotone: a conversation only ever gains tools, which is the rule
-            // `offeredFor` states and the reason a correction can still act.
-            if (offered.chosen) carried = offered.chosen
-            try {
-              const run = await runAgent({
-                host,
-                llm: llmFor(model),
-                history,
-                prompt: turn.say,
-                tools: inCatalogOrder(
-                  new Set(
-                    offered.specs.map(
-                      (s) =>
-                        CATALOG.find((e) => e.wireName === s.function.name)?.name ?? s.function.name,
+            for (const [index, turn] of conversation.turns.entries()) {
+              const calls: CallRecord[] = []
+              let answered = false
+              const offered = specsFor(turn.say, condition === 'narrowed', carried, calledSoFar)
+              // Monotone: a conversation only ever gains tools, which is the rule
+              // `offeredFor` states and the reason a correction can still act.
+              if (offered.chosen) carried = offered.chosen
+              try {
+                const run = await runAgent({
+                  host,
+                  llm: llmFor(model),
+                  history,
+                  prompt: turn.say,
+                  tools: inCatalogOrder(
+                    new Set(
+                      offered.specs.map(
+                        (s) =>
+                          CATALOG.find((e) => e.wireName === s.function.name)?.name ??
+                          s.function.name,
+                      ),
                     ),
                   ),
-                ),
-                maxSteps: 6,
-                onEvent: (event) => {
-                  if (event.type !== 'step') return
-                  const step = event.step as AgentStep
-                  if (step.status === 'running') return
-                  calls.push({
-                    turn: index,
-                    name: step.name,
-                    effect: step.effect,
-                    ok: step.status === 'done',
-                    // For the repeat metric: the same tool with different
-                    // arguments is work, and with the same arguments is a loop.
-                    args: JSON.stringify(step.args ?? {}),
-                  })
-                  calledSoFar.push(step.name)
-                },
-              })
-              answered = run.answer !== null && run.answer.trim().length > 0
-              // The next turn continues this conversation, which is the whole
-              // point — a correction only means something given what came before.
-              history = run.messages.filter((m) => m.role !== 'system')
-            } catch (cause) {
-              calls.push({ turn: index, name: `?error`, effect: 'unknown', ok: false })
-              void cause
+                  maxSteps: 6,
+                  onEvent: (event) => {
+                    if (event.type !== 'step') return
+                    const step = event.step as AgentStep
+                    if (step.status === 'running') return
+                    calls.push({
+                      turn: index,
+                      name: step.name,
+                      effect: step.effect,
+                      ok: step.status === 'done',
+                      // For the repeat metric: the same tool with different
+                      // arguments is work, and with the same arguments is a loop.
+                      args: JSON.stringify(step.args ?? {}),
+                    })
+                    calledSoFar.push(step.name)
+                  },
+                })
+                answered = run.answer !== null && run.answer.trim().length > 0
+                // The next turn continues this conversation, which is the whole
+                // point — a correction only means something given what came before.
+                history = run.messages.filter((m) => m.role !== 'system')
+              } catch (cause) {
+                calls.push({ turn: index, name: `?error`, effect: 'unknown', ok: false })
+                void cause
+              }
+              // Steps arrive twice (running, then settled); the running ones are
+              // filtered above, but a retried call can still land twice.
+              perTurn.push({ calls, answered })
             }
-            // Steps arrive twice (running, then settled); the running ones are
-            // filtered above, but a retried call can still land twice.
-            perTurn.push({ calls, answered })
+
+            const score = scoreConversation(conversation, perTurn, flatten(repo))
+            scores.push(score)
+            const mark = score.clean ? 'ok  ' : 'FAIL'
+            const bad = score.turns.filter((t) => !t.correct).map((t) => t.failure)
+            const badState = score.state.filter((s) => !s.pass).length
+            console.log(
+              `${mark} ${model.id.padEnd(13)} ${condition.padEnd(9)} ${conversation.id.padEnd(22)} ` +
+                `turns ${String(score.turns.filter((t) => t.correct).length)}/${String(score.turns.length)} ` +
+                `state ${String(score.state.length - badState)}/${String(score.state.length)}` +
+                (bad.length > 0 ? `  ${bad.join(',')}` : ''),
+            )
           }
 
-          const score = scoreConversation(conversation, perTurn, flatten(repo))
-          scores.push(score)
-          const mark = score.clean ? 'ok  ' : 'FAIL'
-          const bad = score.turns.filter((t) => !t.correct).map((t) => t.failure)
-          const badState = score.state.filter((s) => !s.pass).length
+          const totals = summarise(scores)
+          report.push({ model: model.id, label: model.label, condition, ...totals, scores })
           console.log(
-            `${mark} ${model.id.padEnd(13)} ${condition.padEnd(9)} ${conversation.id.padEnd(22)} ` +
-              `turns ${String(score.turns.filter((t) => t.correct).length)}/${String(score.turns.length)} ` +
-              `state ${String(score.state.length - badState)}/${String(score.state.length)}` +
-              (bad.length > 0 ? `  ${bad.join(',')}` : ''),
+            `\n  ${model.label} · ${condition}: ` +
+              `${String(totals.conversationsClean)}/${String(totals.conversations)} conversations clean, ` +
+              `${String(totals.turnsCorrect)}/${String(totals.turns)} turns, ` +
+              `${String(totals.stateChecksPassed)}/${String(totals.stateChecks)} state checks, ` +
+              `grounded ${(totals.grounded * 100).toFixed(0)}%, ` +
+              `looked-first ${(totals.lookedFirst * 100).toFixed(0)}%, ` +
+              `refused ${(totals.refusalRate * 100).toFixed(0)}%\n`,
           )
         }
-
-        const totals = summarise(scores)
-        report.push({ model: model.id, label: model.label, condition, ...totals, scores })
-        console.log(
-          `\n  ${model.label} · ${condition}: ` +
-            `${String(totals.conversationsClean)}/${String(totals.conversations)} conversations clean, ` +
-            `${String(totals.turnsCorrect)}/${String(totals.turns)} turns, ` +
-            `${String(totals.stateChecksPassed)}/${String(totals.stateChecks)} state checks, ` +
-            `grounded ${(totals.grounded * 100).toFixed(0)}%, ` +
-            `looked-first ${(totals.lookedFirst * 100).toFixed(0)}%, ` +
-            `refused ${(totals.refusalRate * 100).toFixed(0)}%\n`,
-        )
       }
-    }
 
-    const out = process.env['JOJO_BENCH_OUT']
-    if (out) {
-      writeFileSync(out, `${JSON.stringify({ ranAt: new Date().toISOString(), report }, null, 2)}\n`)
-      console.log(`wrote ${out}`)
-    }
+      const out = process.env['JOJO_BENCH_OUT']
+      if (out) {
+        writeFileSync(
+          out,
+          `${JSON.stringify({ ranAt: new Date().toISOString(), report }, null, 2)}\n`,
+        )
+        console.log(`wrote ${out}`)
+      }
 
-    expect(report.length).toBe(models.length * conditions.length)
-  })
+      expect(report.length).toBe(models.length * conditions.length)
+    },
+  )
 })
 
 describe('the benchmark world builds and is the shape it says', () => {
@@ -475,7 +489,9 @@ describe('the benchmark world builds and is the shape it says', () => {
 
   it('holds two UT campuses, one already closed', () => {
     const nodes = flatten(buildWorld().repo)
-    const ut = nodes.filter((n) => n.type === 'application' && String(n.props['org']).startsWith('UT'))
+    const ut = nodes.filter(
+      (n) => n.type === 'application' && String(n.props['org']).startsWith('UT'),
+    )
     expect(ut).toHaveLength(2)
     // `stage: 'closed'` with `outcome: 'rejected'` — this app separates where
     // you are from how it ended, and the conversation depends on one campus
@@ -487,7 +503,9 @@ describe('the benchmark world builds and is the shape it says', () => {
 
   it('resolves keyword edges to names, which the state checks are written against', () => {
     const nodes = flatten(buildWorld().repo)
-    const stripe = nodes.find((n) => n.type === 'application' && String(n.props['org']) === 'Stripe')
+    const stripe = nodes.find(
+      (n) => n.type === 'application' && String(n.props['org']) === 'Stripe',
+    )
     expect(stripe?.keywords).toContain('systems')
   })
 

@@ -9,7 +9,7 @@ import {
   takeDeferredFocusReturn,
 } from '@/lib/toast-context'
 import type { Toast } from '@/lib/toast-context'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 
 /** Long enough to read as leaving, short enough not to sit in the way. */
@@ -36,8 +36,6 @@ function survivorFor(active: HTMLElement): HTMLElement {
   return trigger ?? active
 }
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
-
 /**
  * The one persistent toast stack, bottom right.
  *
@@ -59,7 +57,7 @@ export function ToastViewport({
   onDismiss: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY)
+  const reducedMotion = useReducedMotion()
 
   return (
     /**

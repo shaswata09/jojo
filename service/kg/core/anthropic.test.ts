@@ -25,7 +25,10 @@ import type { ChatMessage } from './model-server'
 
 const settings = { endpoint: 'https://api.anthropic.com/v1', model: 'claude-x', apiKey: 'sk-test' }
 const body = (messages: readonly ChatMessage[], tools?: readonly unknown[]) =>
-  JSON.parse(anthropicChatRequest(settings, messages, tools, false).body!) as Record<string, unknown>
+  JSON.parse(anthropicChatRequest(settings, messages, tools, false).body!) as Record<
+    string,
+    unknown
+  >
 
 describe('the system prompt is not a message', () => {
   it('hoists it to a top-level field', () => {
@@ -61,8 +64,16 @@ describe('tool results come back as one user message', () => {
       role: 'assistant',
       content: null,
       tool_calls: [
-        { id: 'a', type: 'function', function: { name: 'memory_search', arguments: '{"query":"x"}' } },
-        { id: 'b', type: 'function', function: { name: 'memory_list', arguments: '{"type":"link"}' } },
+        {
+          id: 'a',
+          type: 'function',
+          function: { name: 'memory_search', arguments: '{"query":"x"}' },
+        },
+        {
+          id: 'b',
+          type: 'function',
+          function: { name: 'memory_list', arguments: '{"type":"link"}' },
+        },
         { id: 'c', type: 'function', function: { name: 'memory_overview', arguments: '{}' } },
       ],
     },
@@ -108,7 +119,9 @@ describe('tool results come back as one user message', () => {
       { role: 'assistant', content: 'thinking' },
       { role: 'tool', tool_call_id: 'b', content: 'r2' },
     ])
-    const runs = messages.filter((m) => Array.isArray(m.content) && m.content[0]?.type === 'tool_result')
+    const runs = messages.filter(
+      (m) => Array.isArray(m.content) && m.content[0]?.type === 'tool_result',
+    )
     expect(runs).toHaveLength(2)
   })
 })
@@ -137,7 +150,9 @@ describe('tool calls become content blocks', () => {
       {
         role: 'assistant',
         content: null,
-        tool_calls: [{ id: 'a', type: 'function', function: { name: 'x', arguments: '{not json' } }],
+        tool_calls: [
+          { id: 'a', type: 'function', function: { name: 'x', arguments: '{not json' } },
+        ],
       },
     ])
     expect((messages[0]!.content as { input: unknown }[])[0]!.input).toEqual({})
@@ -176,7 +191,11 @@ describe('tools are declared in Anthropic’s envelope', () => {
       function: {
         name: 'memory_search',
         description: 'Find records.',
-        parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+        parameters: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        },
       },
     },
   ]
@@ -186,7 +205,11 @@ describe('tools are declared in Anthropic’s envelope', () => {
       {
         name: 'memory_search',
         description: 'Find records.',
-        input_schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+        input_schema: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        },
       },
     ])
   })
@@ -215,7 +238,12 @@ describe('the request envelope', () => {
   })
 
   it('authenticates with x-api-key and a version, not a bearer token', () => {
-    const request = anthropicChatRequest(settings, [{ role: 'user', content: 'x' }], undefined, false)
+    const request = anthropicChatRequest(
+      settings,
+      [{ role: 'user', content: 'x' }],
+      undefined,
+      false,
+    )
     expect(request.headers['x-api-key']).toBe('sk-test')
     expect(request.headers['anthropic-version']).toBe(ANTHROPIC_VERSION)
     expect(request.headers['Authorization']).toBeUndefined()
@@ -238,12 +266,7 @@ describe('the request envelope', () => {
   it('trims a key pasted with a trailing newline', () => {
     // A key copied from a web page often arrives with whitespace, and the
     // resulting header is rejected with a message about the HEADER.
-    const request = anthropicChatRequest(
-      { ...settings, apiKey: 'sk-test\n' },
-      [],
-      undefined,
-      false,
-    )
+    const request = anthropicChatRequest({ ...settings, apiKey: 'sk-test\n' }, [], undefined, false)
     expect(request.headers['x-api-key']).toBe('sk-test')
   })
 })
@@ -273,7 +296,12 @@ describe('reading Claude’s answer', () => {
   })
 
   it('joins several text blocks rather than keeping only the first', () => {
-    const turn = ok({ content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }] })
+    const turn = ok({
+      content: [
+        { type: 'text', text: 'a' },
+        { type: 'text', text: 'b' },
+      ],
+    })
     expect(turn.ok && turn.text).toBe('a\nb')
   })
 
@@ -328,7 +356,9 @@ describe('reading Claude’s answer', () => {
     const turn = readAnthropicTurn({
       ok: false,
       status: 401,
-      text: JSON.stringify({ error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
+      text: JSON.stringify({
+        error: { type: 'authentication_error', message: 'invalid x-api-key' },
+      }),
     })
     expect(turn.ok).toBe(false)
     if (turn.ok) return

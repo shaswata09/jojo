@@ -1,4 +1,4 @@
-import type { VaultFile } from '@/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 
 /**
  * Directories, which arrive looking exactly like files and are not.

@@ -401,6 +401,17 @@ export default defineConfig({
    * and English — bundled eagerly — is left where it is.
    */
   build: {
+    /**
+     * `dist/` unless `JOJO_DIST` says otherwise — the same variable
+     * `scripts/spa-fallback.mjs` and `scripts/make-sw.mjs` read. gate.sh sets
+     * it to a scratch directory so that checking the build does not wipe a
+     * `dist/` somebody is serving; because the directory is a parameter of the
+     * real `build:bundle` script, the gate runs that script and not a copy of
+     * its steps. `emptyOutDir` is spelled out because Vite only empties by
+     * default when the directory is inside the project, and a scratch one is not.
+     */
+    outDir: process.env.JOJO_DIST ?? 'dist',
+    emptyOutDir: true,
     rolldownOptions: {
       output: {
         codeSplitting: {

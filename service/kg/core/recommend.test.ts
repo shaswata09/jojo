@@ -75,7 +75,9 @@ describe('an empty search', () => {
 
 describe('what it counts', () => {
   it('names the overdue follow-ups', () => {
-    const found = run([app({})], { timeline: [item({ date: '2026-09-01' }), item({ date: '2026-09-02' })] })
+    const found = run([app({})], {
+      timeline: [item({ date: '2026-09-01' }), item({ date: '2026-09-02' })],
+    })
     const late = found.find((r) => r.id === 'follow-ups:late')
     expect(late?.headline).toContain('2 overdue follow-ups')
   })
@@ -176,7 +178,12 @@ describe('what it counts', () => {
   it('measures the oldest draft from the day it was drafted, not its last edit', () => {
     // Drafted 2026-08-15 (30 days before TODAY) and edited yesterday.
     const found = run([
-      app({ stage: 'draft', appliedOn: undefined, daysAgo: 1, stageDates: { draft: '2026-08-15' } }),
+      app({
+        stage: 'draft',
+        appliedOn: undefined,
+        daysAgo: 1,
+        stageDates: { draft: '2026-08-15' },
+      }),
       app({ stage: 'draft', appliedOn: undefined, daysAgo: 5 }),
     ])
     const drafts = found.find((r) => r.id === 'drafts:open')

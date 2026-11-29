@@ -39,6 +39,7 @@
  * shortcut — silently mangles the payload.
  */
 
+import { ascii } from './bytes'
 import type { Secrets } from './secrets'
 import { sameTag, type PairingOffer, type SessionKeys } from './pairing'
 
@@ -156,7 +157,7 @@ async function outcomeProof(
   direction: HandoffDirection,
 ): Promise<Uint8Array> {
   const info = new Uint8Array(OUTCOME_LABEL.length + 1)
-  for (let i = 0; i < OUTCOME_LABEL.length; i += 1) info[i] = OUTCOME_LABEL.charCodeAt(i) & 0x7f
+  info.set(ascii(OUTCOME_LABEL), 0)
   info[OUTCOME_LABEL.length] = byte
   const key = direction === 'push' ? keys.answererToOfferer : keys.offererToAnswerer
   return secrets.derive(key, new Uint8Array(0), info, 32)
@@ -224,7 +225,7 @@ export async function pathToken(
   direction: HandoffDirection = 'push',
 ): Promise<string> {
   const name = direction === 'push' ? 'jojo/handoff/url/v1' : 'jojo/handoff/url/v1/pull'
-  const label = new Uint8Array([...name].map((c) => c.charCodeAt(0) & 0x7f))
+  const label = ascii(name)
   const bits = await secrets.derive(offer.secret, offer.nonce, label, 16)
   return [...bits].map((b) => b.toString(16).padStart(2, '0')).join('')
 }

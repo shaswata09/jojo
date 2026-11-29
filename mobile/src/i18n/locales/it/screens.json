@@ -966,6 +966,7 @@
       "apiKeyHint": "Conservata solo su questo dispositivo. Non viene mai inserita in un backup né inviata ad altri che al fornitore.",
       "modelPlaceholder": "Trovato quando verifichi la connessione",
       "modelHint": "Ciò che ha indicato il server. Cambialo se ne servi più di uno.",
+      "modelHintUntested": "Verifica la connessione per compilarlo dal server, o scrivi tu l'id.",
       "savedAs": "Salvato come",
       "savedAsHint": "Come si chiama questo server nell'elenco. Per impostazione predefinita è il modello.",
       "context": "Finestra di contesto",

@@ -52,13 +52,19 @@ describe('the extension carries the same crawl rules as the package', () => {
       const mine = js.parseRobots(c.robots) as RobotsRules
       const theirs = core.parseRobots(c.robots)
       expect(mine).toEqual(theirs)
-      for (const [url] of c.urls) expect(js.robotsAllows(mine, url), url).toBe(core.robotsAllows(theirs, url))
+      for (const [url] of c.urls)
+        expect(js.robotsAllows(mine, url), url).toBe(core.robotsAllows(theirs, url))
       expect(js.pageGapMs(mine)).toBe(core.pageGapMs(theirs))
     })
   }
 
   it('finds robots.txt in the same place', () => {
-    for (const url of ['https://a.test/x?y=1', 'http://localhost:8877/jobs', 'ftp://a.test/', 'nope']) {
+    for (const url of [
+      'https://a.test/x?y=1',
+      'http://localhost:8877/jobs',
+      'ftp://a.test/',
+      'nope',
+    ]) {
       expect(js.robotsAddress(url)).toBe(core.robotsAddress(url))
     }
   })

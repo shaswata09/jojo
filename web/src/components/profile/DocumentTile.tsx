@@ -1,9 +1,8 @@
 import { FileText, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Chip } from '@/components/common/Chip'
-import type { VaultFile } from '@/data/vault'
-import { displayName } from '@/data/seed'
-import type { Application } from '@jojo/service/data/seed'
+import type { Application, VaultFile } from '@jojo/service/core/model'
+import { displayName } from '@jojo/service/core/model'
 import { TODAY } from '@/lib/today'
 import { useDomain } from '@/i18n/domain'
 

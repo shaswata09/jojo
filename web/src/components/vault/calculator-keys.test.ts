@@ -170,7 +170,9 @@ describe('who owns Enter and Escape', () => {
 
   it('leaves Enter to a button OUTSIDE the pad', () => {
     const elsewhere = el('BUTTON')
-    expect(planCalculatorKey({ key: 'Enter', target: elsewhere, within: pad(el('BUTTON')) })).toBeNull()
+    expect(
+      planCalculatorKey({ key: 'Enter', target: elsewhere, within: pad(el('BUTTON')) }),
+    ).toBeNull()
   })
 
   it('leaves Escape to whatever is open over the pad', () => {
@@ -180,11 +182,15 @@ describe('who owns Enter and Escape', () => {
      * wiped the display, the accumulator and the pending operator, silently.
      */
     const dialogButton = el('BUTTON')
-    expect(planCalculatorKey({ key: 'Escape', target: dialogButton, within: pad(el('DIV')) })).toBeNull()
+    expect(
+      planCalculatorKey({ key: 'Escape', target: dialogButton, within: pad(el('DIV')) }),
+    ).toBeNull()
   })
 
   it('still clears on Escape when focus is nowhere in particular', () => {
-    expect(planCalculatorKey({ key: 'Escape', target: el('BODY'), within: pad(el('DIV')) })).toEqual({
+    expect(
+      planCalculatorKey({ key: 'Escape', target: el('BODY'), within: pad(el('DIV')) }),
+    ).toEqual({
       action: { kind: 'clear' },
       preventDefault: false,
     })

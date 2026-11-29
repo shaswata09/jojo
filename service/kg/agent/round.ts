@@ -107,7 +107,11 @@ async function askUntilAnswered(state: TurnState): Promise<Turn> {
    * an error, where the benchmark's transport (`sendTurn`) always re-asked.
    * Not a round: nothing was said, so nothing is added to the conversation.
    */
-  for (let retry = 0; retry < EMPTY_TURN_RETRIES && isEmptyTurn(turn) && !signal?.aborted; retry++) {
+  for (
+    let retry = 0;
+    retry < EMPTY_TURN_RETRIES && isEmptyTurn(turn) && !signal?.aborted;
+    retry++
+  ) {
     turn = await ask(state)
   }
   return turn

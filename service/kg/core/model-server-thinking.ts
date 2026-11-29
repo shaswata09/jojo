@@ -76,7 +76,8 @@ export const DEFAULT_THINKING: Thinking = 'on'
  * on the agent's own turns. `server-default` stays as it is: that mode means
  * "send nothing", and this must not start sending something.
  */
-export const helperThinking = (mode: Thinking): Thinking => (mode === 'server-default' ? mode : 'off')
+export const helperThinking = (mode: Thinking): Thinking =>
+  mode === 'server-default' ? mode : 'off'
 
 /** What else a caller may say about a chat request. */
 export type ChatOptions = {

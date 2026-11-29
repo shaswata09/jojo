@@ -344,7 +344,9 @@ describe('the tab and the clock', () => {
      * AcademicCareers. After the deadline come only `shrinkToFit` and one
      * message back, so fifteen seconds of margin is generous rather than tight.
      */
-    expect(INLINE_BY + 15000).toBeLessThanOrEqual(numberIn(bridgeCallerSource, 'CAPTURE_TIMEOUT_MS'))
+    expect(INLINE_BY + 15000).toBeLessThanOrEqual(
+      numberIn(bridgeCallerSource, 'CAPTURE_TIMEOUT_MS'),
+    )
   })
 })
 
@@ -428,7 +430,9 @@ describe('where "From link" and the scan will not go', () => {
       expect(PAGE_VERBS.get(verb), verb).toBe(handler)
       const body = lift(pageVerbsSource, name)
       expect(body.indexOf('isLocalTarget(url)'), verb).toBeGreaterThan(-1)
-      expect(body.indexOf('isLocalTarget(url)'), verb).toBeLessThan(body.search(/await (scanBoard|capturePage)\(/))
+      expect(body.indexOf('isLocalTarget(url)'), verb).toBeLessThan(
+        body.search(/await (scanBoard|capturePage)\(/),
+      )
     }
   })
 })
@@ -446,7 +450,11 @@ describe('a scan whose "Load more" navigates the tab', () => {
     const chrome = {
       tabs: {
         create: async () => ({ id: 9 }),
-        get: async () => ({ id: 9, url: urls[Math.min(gets++, urls.length - 1)], status: 'complete' }),
+        get: async () => ({
+          id: 9,
+          url: urls[Math.min(gets++, urls.length - 1)],
+          status: 'complete',
+        }),
         remove: async () => undefined,
       },
       scripting: {
@@ -466,7 +474,9 @@ describe('a scan whose "Load more" navigates the tab', () => {
       // The scan asks the site's robots.txt first; no site here has one, and a
       // test must not reach the real one over the network.
       vi.stubGlobal('fetch', async () => ({ ok: false, status: 404, text: async () => '' }))
-      return (scanBoard as (url: string) => Promise<{ ok: boolean; reason?: string; landed?: string }>)(url)
+      return (
+        scanBoard as (url: string) => Promise<{ ok: boolean; reason?: string; landed?: string }>
+      )(url)
     }
     return { scan, ran }
   }
@@ -502,7 +512,10 @@ describe('a scan whose "Load more" navigates the tab', () => {
 describe('the "Load more" presser', () => {
   it('skips a submit button and anything inside a form', async () => {
     const harvestSource = (await import('../../extension/harvest.js?raw')).default
-    const finder = harvestSource.slice(harvestSource.indexOf('const findMore'), harvestSource.indexOf('const links ='))
+    const finder = harvestSource.slice(
+      harvestSource.indexOf('const findMore'),
+      harvestSource.indexOf('const links ='),
+    )
     expect(finder).toMatch(/type'\) \|\| ''\)\.toLowerCase\(\) === 'submit'/)
     expect(finder).toContain("el.closest('form')")
   })

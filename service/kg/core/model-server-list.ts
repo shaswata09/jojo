@@ -4,10 +4,11 @@
  * Split out of `model-server.ts`, which re-exports every public name here.
  */
 
+import { parseJson } from './json-reply'
 import type { ModelFailure } from './model-server-errors'
 import { refused } from './model-server-errors'
 import type { ModelResponse } from './model-server-protocol'
-import { normaliseEndpoint, parse } from './model-server-protocol'
+import { normaliseEndpoint } from './model-server-protocol'
 
 /**
  * The model ids a `/v1/models` response advertises, in the order given.
@@ -82,7 +83,7 @@ export function readModelsResponse(response: ModelResponse, endpoint: string): M
     const fail = refused(response.status, response.text, response.retryAfter ?? null)
     return { ...fail, reason: fail.reason + pathHint(endpoint) }
   }
-  const models = readModelIds(parse(response.text))
+  const models = readModelIds(parseJson(response.text))
   if (models.length === 0) {
     return {
       ok: false,

@@ -3,8 +3,9 @@
  * and reports back, and the conversation in OpenAI's spelling.
  *
  * Split out of `model-server.ts`, which re-exports the names importers used
- * before the split. `parse` and `safeParse` are exported for the readers beside
- * this file and are not part of that surface.
+ * before the split. The readers beside this file parse a body or a tool call's
+ * `arguments` string with `parseJson` from `json-reply.ts`; this file used to
+ * export that twice, as `parse` and `safeParse`, with identical bodies.
  */
 
 /**
@@ -89,23 +90,3 @@ export type ChatMessage =
   | { role: 'system' | 'user'; content: string }
   | { role: 'assistant'; content: string | null; tool_calls?: readonly WireToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string }
-
-/** A body as JSON, or null when it is not JSON. Never throws. */
-
-export const parse = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
-}
-
-/** The same, for a tool call's `arguments` string. */
-
-export const safeParse = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
-}

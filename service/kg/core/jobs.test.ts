@@ -209,7 +209,10 @@ describe('what a card is told', () => {
   })
 
   it('never reports another family of work as this card’s', () => {
-    const jobs = [at('fit:a:0', 'failed', { error: 'boom', kind: 'fit' }), at('tailor:a:cv', 'done')]
+    const jobs = [
+      at('fit:a:0', 'failed', { error: 'boom', kind: 'fit' }),
+      at('tailor:a:cv', 'done'),
+    ]
     const tailor = workState(jobs, 'tailor')
     expect(tailor.error).toBeNull()
     expect(tailor.running).toBeNull()

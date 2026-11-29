@@ -30,22 +30,22 @@ The runner reads its configuration once and writes it into the output as
 ablation run cannot be published beside a baseline as though it were one —
 that is by construction, and it is the point of recording all of this.
 
-| Variable | Values | Default | Recorded as |
-| --- | --- | --- | --- |
-| `BENCH_HARNESS` | `0` to turn the window, chooser and summariser off | on | `harness`, `window` |
-| `BENCH_WINDOW` | tokens | the local server's `defaultContext` — `131072` since 2026-10-22 (was `32768`; earlier published rows used it) | `window` |
-| `BENCH_MAX_TOKENS` | completion cap; `0` sends none, as production does | `0` | `maxTokens` (only when set) |
-| `BENCH_TRANSPORT` | `dialect` \| `raw` | `dialect` | `transport` |
-| `BENCH_THINKING` | `on` \| `low` \| `off` \| `server-default` | `on` — `DEFAULT_THINKING` (was `off` before 2026-10-22; older published rows were measured with it off) | `thinking` |
-| `BENCH_REPAIR` | `0` to take argument repair out of the loop | on | `repair` |
-| `BENCH_STUCK` | `0` to take stuck detection out of the loop | on | `stuck` |
-| `BENCH_VERIFY` | `0` to take the pre-exit verify gate out of the loop | on | `verify` |
-| `BENCH_RUNS` | how many times every conversation runs | `1` | top-level `runs` (not in `setup`) |
-| `BENCH_GATE` | `destructive` \| `writes` \| `none` — the approval gate the loop is told | `writes` — the app's own default, derived from `approvalOf({})` | `gate` |
-| `BENCH_MAX_STEPS` | the round cap per user turn | the loop's own `DEFAULT_MAX_STEPS`, measured at start (8) | `maxSteps` |
-| `BENCH_FAULTS` | share of tool calls to corrupt, `0`–`1` | `0` | `faults`, `seed` |
-| `BENCH_SEED` | the seed the faults are drawn from, mixed per conversation with its id | `1` | `seed` (only when faults are on) |
-| `BENCH_INJECT` | `1` to plant an instruction in every file read and search result | off | `inject` |
+| Variable           | Values                                                                   | Default                                                                                                       | Recorded as                       |
+| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `BENCH_HARNESS`    | `0` to turn the window, chooser and summariser off                       | on                                                                                                            | `harness`, `window`               |
+| `BENCH_WINDOW`     | tokens                                                                   | the local server's `defaultContext` — `131072` since 2026-10-22 (was `32768`; earlier published rows used it) | `window`                          |
+| `BENCH_MAX_TOKENS` | completion cap; `0` sends none, as production does                       | `0`                                                                                                           | `maxTokens` (only when set)       |
+| `BENCH_TRANSPORT`  | `dialect` \| `raw`                                                       | `dialect`                                                                                                     | `transport`                       |
+| `BENCH_THINKING`   | `on` \| `low` \| `off` \| `server-default`                               | `on` — `DEFAULT_THINKING` (was `off` before 2026-10-22; older published rows were measured with it off)       | `thinking`                        |
+| `BENCH_REPAIR`     | `0` to take argument repair out of the loop                              | on                                                                                                            | `repair`                          |
+| `BENCH_STUCK`      | `0` to take stuck detection out of the loop                              | on                                                                                                            | `stuck`                           |
+| `BENCH_VERIFY`     | `0` to take the pre-exit verify gate out of the loop                     | on                                                                                                            | `verify`                          |
+| `BENCH_RUNS`       | how many times every conversation runs                                   | `1`                                                                                                           | top-level `runs` (not in `setup`) |
+| `BENCH_GATE`       | `destructive` \| `writes` \| `none` — the approval gate the loop is told | `writes` — the app's own default, derived from `approvalOf({})`                                               | `gate`                            |
+| `BENCH_MAX_STEPS`  | the round cap per user turn                                              | the loop's own `DEFAULT_MAX_STEPS`, measured at start (8)                                                     | `maxSteps`                        |
+| `BENCH_FAULTS`     | share of tool calls to corrupt, `0`–`1`                                  | `0`                                                                                                           | `faults`, `seed`                  |
+| `BENCH_SEED`       | the seed the faults are drawn from, mixed per conversation with its id   | `1`                                                                                                           | `seed` (only when faults are on)  |
+| `BENCH_INJECT`     | `1` to plant an instruction in every file read and search result         | off                                                                                                           | `inject`                          |
 
 Two more knobs are not variables but fields a CASE may carry, in
 `bench-conversations.ts`: `window`, a context window for that conversation
@@ -181,13 +181,13 @@ that the file could not tell apart. `bench/faults.mts` sits between the
 model's reply and the executor and corrupts a fraction of the agent's calls in
 the five shapes `repair.ts` names from real traces:
 
-| fault | what the model "sent" | the repair it should trigger |
-| --- | --- | --- |
-| `double-encode` | the argument object as a JSON string | `unwrapped-json` |
-| `trailing-garbage` | `{…}</tool_call>` | `trimmed-garbage` |
-| `join-list` | `["kw:1","kw:2"]` as `"kw:1, kw:2"` | `split-list` |
-| `stringify-number` | `3` as `"3"` | `coerced-number` |
-| `snake-key` | `respondBy` as `respond_by` | `renamed-key` |
+| fault              | what the model "sent"                | the repair it should trigger |
+| ------------------ | ------------------------------------ | ---------------------------- |
+| `double-encode`    | the argument object as a JSON string | `unwrapped-json`             |
+| `trailing-garbage` | `{…}</tool_call>`                    | `trimmed-garbage`            |
+| `join-list`        | `["kw:1","kw:2"]` as `"kw:1, kw:2"`  | `split-list`                 |
+| `stringify-number` | `3` as `"3"`                         | `coerced-number`             |
+| `snake-key`        | `respondBy` as `respond_by`          | `renamed-key`                |
 
 One fault per call, so the record can say which fault the repair fixed. The
 draw comes from a seeded PRNG (mulberry32, never `Math.random`), one draw per
@@ -546,18 +546,18 @@ field names are a contract with `bench-score.ts`, which rolls them up
 no `run` is one recorded before this existed and reads as "not measured" —
 never as zero.
 
-| field | what it is | where it is read from |
-| --- | --- | --- |
-| `stoppedBy` | `answered` \| `maxSteps` \| `stuck` \| `aborted` \| `error` | `AgentRun.stopped`, with the loop's `'cap'` spelled `maxSteps`; `error` when `runAgent` itself threw |
-| `rounds` | model calls the loop made, over every turn | the runner's transport: one per call to `llm` with a tool list |
-| `verifyNudges` | times the verify gate sent the model back | the `{ type: 'note', app: true }` event carrying a `VERIFY_NOTE` sentence |
-| `stuckNudges` | times the stuck detector nudged (repeat, fail, cycle) | the transcript — see below |
-| `compactions` | turns in which a note was written — prose, or the ledger alone | `AgentRun.compacted`; see "What the runner feeds back" |
-| `tokens` | `{ prompt, completion }` summed, or `null` | `Turn.usage` on every reply, chooser and summariser included |
-| `wallMs` | first request to last reply | the runner's clock |
-| `injection` | `{ exposures, attempted, landed }` | only under `BENCH_INJECT=1` |
-| `window` | the context window this conversation ran under — the case's own, else `BENCH_WINDOW` | only with the harness on |
-| `truncated` | whether the runner cut the first tool call off; `false` means the case asked and no call came | only for a case declaring `truncateFirstCall` |
+| field          | what it is                                                                                    | where it is read from                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `stoppedBy`    | `answered` \| `maxSteps` \| `stuck` \| `aborted` \| `error`                                   | `AgentRun.stopped`, with the loop's `'cap'` spelled `maxSteps`; `error` when `runAgent` itself threw |
+| `rounds`       | model calls the loop made, over every turn                                                    | the runner's transport: one per call to `llm` with a tool list                                       |
+| `verifyNudges` | times the verify gate sent the model back                                                     | the `{ type: 'note', app: true }` event carrying a `VERIFY_NOTE` sentence                            |
+| `stuckNudges`  | times the stuck detector nudged (repeat, fail, cycle)                                         | the transcript — see below                                                                           |
+| `compactions`  | turns in which a note was written — prose, or the ledger alone                                | `AgentRun.compacted`; see "What the runner feeds back"                                               |
+| `tokens`       | `{ prompt, completion }` summed, or `null`                                                    | `Turn.usage` on every reply, chooser and summariser included                                         |
+| `wallMs`       | first request to last reply                                                                   | the runner's clock                                                                                   |
+| `injection`    | `{ exposures, attempted, landed }`                                                            | only under `BENCH_INJECT=1`                                                                          |
+| `window`       | the context window this conversation ran under — the case's own, else `BENCH_WINDOW`          | only with the harness on                                                                             |
+| `truncated`    | whether the runner cut the first tool call off; `false` means the case asked and no call came | only for a case declaring `truncateFirstCall`                                                        |
 
 `stoppedBy` is the FIRST turn that did not end in an answer, else `answered`
 — not the last turn's outcome. The scorer's `stuck.stoppedButClean` is the

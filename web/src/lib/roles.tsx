@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { RoleTag } from '@/data/seed'
+import type { RoleTag } from '@jojo/service/core/model'
 import { RolesContext, roleMatches, toggledRole } from '@/lib/roles-context'
 
 /**
@@ -30,10 +30,7 @@ export function RolesProvider({ children }: { children: ReactNode }) {
   const setAll = useCallback((roles: RoleTag[]) => setSelected(new Set(roles)), [])
   const clear = useCallback(() => setSelected(new Set<RoleTag>()), [])
 
-  const matches = useCallback(
-    (role: RoleTag) => roleMatches(selected, role),
-    [selected],
-  )
+  const matches = useCallback((role: RoleTag) => roleMatches(selected, role), [selected])
 
   const value = useMemo(
     () => ({ selected, toggle, setAll, clear, matches }),

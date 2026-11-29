@@ -1,5 +1,5 @@
-import { timeLabel } from '@/data/timeline'
-import type { TimelineItem } from '@/data/timeline'
+import { timeLabel } from '@jojo/service/core/dates'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { MARK_DOT, MARK_TEXT } from '@/lib/timeline-visuals'
 import type { Mark } from '@/lib/timeline-visuals'
 

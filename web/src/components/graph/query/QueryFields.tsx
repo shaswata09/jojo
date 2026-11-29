@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { FormField } from '@/components/common/Field'
+import { SELECT_CLASS_FULL } from '@/components/ui/select-class'
 import { GRAPH_RELS, NODE_TYPE_LABEL, REL_LABEL } from '@/lib/graph/model'
 import type { GraphNode, GraphNodeType } from '@/lib/graph/model'
 import { ITEM_FACETS } from '@/lib/graph/query'
@@ -20,9 +21,6 @@ import { truncate } from './truncate'
  * because a Run button creates a state where the table on screen and the
  * controls above it disagree about what was asked.
  */
-
-const SELECT_CLASS =
-  'h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 const facetLabel = (facet: ItemFacet, t: TFunction<'graph'>) =>
   facet === 'any'
@@ -51,7 +49,7 @@ export function PatternFields({
       <FormField label={t('fields.records')} htmlFor={`${fieldId}-start`}>
         <select
           id={`${fieldId}-start`}
-          className={SELECT_CLASS}
+          className={SELECT_CLASS_FULL}
           value={pattern.start}
           onChange={(event) => onEdit({ start: event.target.value as PatternQuery['start'] })}
         >
@@ -68,7 +66,7 @@ export function PatternFields({
         <FormField label={t('fields.ofKind')} htmlFor={`${fieldId}-start-facet`}>
           <select
             id={`${fieldId}-start-facet`}
-            className={SELECT_CLASS}
+            className={SELECT_CLASS_FULL}
             value={pattern.startFacet ?? 'any'}
             onChange={(event) => onEdit({ startFacet: event.target.value as ItemFacet })}
           >
@@ -84,7 +82,7 @@ export function PatternFields({
       <FormField label={t('fields.condition')} htmlFor={`${fieldId}-quantifier`}>
         <select
           id={`${fieldId}-quantifier`}
-          className={SELECT_CLASS}
+          className={SELECT_CLASS_FULL}
           value={pattern.quantifier}
           onChange={(event) =>
             onEdit({ quantifier: event.target.value as PatternQuery['quantifier'] })
@@ -100,7 +98,7 @@ export function PatternFields({
         <FormField label={t('fields.howMany')} htmlFor={`${fieldId}-at-least`}>
           <select
             id={`${fieldId}-at-least`}
-            className={SELECT_CLASS}
+            className={SELECT_CLASS_FULL}
             value={pattern.atLeast ?? 2}
             onChange={(event) => onEdit({ atLeast: Number(event.target.value) })}
           >
@@ -116,7 +114,7 @@ export function PatternFields({
       <FormField label={t('fields.relationship')} htmlFor={`${fieldId}-rel`}>
         <select
           id={`${fieldId}-rel`}
-          className={SELECT_CLASS}
+          className={SELECT_CLASS_FULL}
           value={pattern.rel}
           onChange={(event) => onEdit({ rel: event.target.value as PatternQuery['rel'] })}
         >
@@ -132,7 +130,7 @@ export function PatternFields({
       <FormField label={t('fields.connectedTo')} htmlFor={`${fieldId}-end`}>
         <select
           id={`${fieldId}-end`}
-          className={SELECT_CLASS}
+          className={SELECT_CLASS_FULL}
           value={pattern.end}
           onChange={(event) => onEdit({ end: event.target.value as PatternQuery['end'] })}
         >
@@ -149,7 +147,7 @@ export function PatternFields({
         <FormField label={t('fields.ofKind')} htmlFor={`${fieldId}-end-facet`}>
           <select
             id={`${fieldId}-end-facet`}
-            className={SELECT_CLASS}
+            className={SELECT_CLASS_FULL}
             value={pattern.endFacet ?? 'any'}
             onChange={(event) => onEdit({ endFacet: event.target.value as ItemFacet })}
           >
@@ -166,7 +164,7 @@ export function PatternFields({
         <FormField label={t('fields.keyword')} htmlFor={`${fieldId}-keyword`}>
           <select
             id={`${fieldId}-keyword`}
-            className={SELECT_CLASS}
+            className={SELECT_CLASS_FULL}
             value={pattern.keywordId ?? ''}
             onChange={(event) => onEdit({ keywordId: event.target.value || undefined })}
           >
@@ -239,7 +237,7 @@ function NodePicker({
   return (
     <select
       id={id}
-      className={SELECT_CLASS}
+      className={SELECT_CLASS_FULL}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >

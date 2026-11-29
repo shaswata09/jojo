@@ -86,7 +86,8 @@ export const ADVICE_EN = {
       headlineSingle: 'Finish the draft or drop it.',
       /** Two or more; one draft is `headlineSingle`. */
       ...plural('headline', 'Finish the closest of {{count}} drafts, or drop them.'),
-      because_one: 'A draft does nothing until it goes out. The oldest has been open {{count}} day.',
+      because_one:
+        'A draft does nothing until it goes out. The oldest has been open {{count}} day.',
       because_other:
         'A draft does nothing until it goes out. The oldest has been open {{count}} days.',
     },

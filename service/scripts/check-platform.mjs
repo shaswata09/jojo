@@ -62,39 +62,27 @@
  * zero false positives across all 63 files. See `boundNames` below.
  */
 
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 /*
- * The package root, not the app root. These two guards used to live in
- * `web/scripts/` and derived their root the same way, and mobile's copy of
- * `src/kg` was therefore never scanned by either of them — 18 layer and 5
+ * `SERVICE` is the package root, not the app root. These two guards used to
+ * live in `web/scripts/` and derived their root the same way, and mobile's copy
+ * of `src/kg` was therefore never scanned by either of them — 18 layer and 5
  * platform violations went unreported for as long as the copy existed. They now
  * sit beside the only tree there is, and both apps invoke them through
  * `npm -w @jojo/service run lint`.
+ *
+ * `ROOT` is the repo root, because the third target below is not in this
+ * package. The one file that implements a kg port outside `service/` is the
+ * React Native driver, and it was never scanned by anything.
+ *
+ * Both roots, `appRoots()` (every app in the workspace) and `walk()` come from
+ * `workspace.mjs`, which the three guards share and which carries the reason
+ * all three stopped naming their two apps by hand.
  */
-const SERVICE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-/*
- * The repo root, because the third target below is not in this package. The one
- * file that implements a kg port outside `service/` is the React Native driver,
- * and it was never scanned by anything.
- */
-const ROOT = path.resolve(SERVICE, '..')
-
-/**
- * Every app in the workspace. See `check-no-copies.mjs`, which carries the
- * reason all three guards stopped naming their two apps by hand.
- */
-function appRoots() {
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  const names = Array.isArray(manifest.workspaces) ? manifest.workspaces : []
-  return names
-    .filter((name) => name !== 'service')
-    .map((name) => path.join(ROOT, ...name.split('/'), 'src'))
-    .filter((dir) => existsSync(dir))
-}
+import { SERVICE, ROOT, appRoots, walk } from './workspace.mjs'
 
 /**
  * Why each group is banned, and what to reach for instead.
@@ -518,16 +506,6 @@ const PENDING = []
 
 /* -------------------------------------------------------------------------- */
 
-function walk(dir) {
-  const out = []
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry)
-    if (statSync(full).isDirectory()) out.push(...walk(full))
-    else if (/\.tsx?$/.test(full)) out.push(full)
-  }
-  return out
-}
-
 /**
  * Every name the file itself binds: imports, declarations, parameters, type
  * parameters, catch variables, destructured locals.
@@ -727,7 +705,8 @@ for (const src of appRoots()) {
  * `dot` field built from it, so four mobile screens imported a list describing
  * a stage in a language the phone does not speak. Three files in this package
  * said in comments that Tailwind does not belong here; none of them could stop
- * it, and the comment on `STAGE_DOT` itself explained why it was staying.
+ * it, and the comment on `STAGE_DOT` itself explained why it was staying. It is
+ * web's now, in `web/src/lib/stage-visuals.ts`, with the dotted stage list.
  *
  * Matched on the utility PREFIXES this app actually uses rather than on
  * anything that looks like a class, because the false positive to avoid is an
@@ -735,14 +714,16 @@ for (const src of appRoots()) {
  * narrow, and the day someone adds a genuinely new one is the day they should
  * be asked whether it belongs here.
  */
-const TAILWIND = /(^|[\s'"`])(bg|text|border|ring|fill|stroke|from|to|via)-(stage|accent|text|surface|border|info|warn|danger|ok|muted)-[a-z0-9-]+/
+const TAILWIND =
+  /(^|[\s'"`])(bg|text|border|ring|fill|stroke|from|to|via)-(stage|accent|text|surface|border|info|warn|danger|ok|muted)-[a-z0-9-]+/
 
 for (const file of walk(path.join(SERVICE, 'kg')).concat(walk(path.join(SERVICE, 'data')))) {
   if (/\.test\.tsx?$/.test(file)) continue
   const lines = readFileSync(file, 'utf8').split('\n')
   for (const [i, line] of lines.entries()) {
     // Prose about the rule is not a breach of it — this file's own comments,
-    // and the ones in `data/seed.ts` explaining where `STAGE_DOT` went.
+    // and the ones in `kg/core/model-application.ts` explaining where
+    // `STAGE_DOT` went.
     if (/^\s*(\*|\/\/|\/\*)/.test(line)) continue
     if (!TAILWIND.test(line)) continue
     failures.push({
@@ -750,9 +731,9 @@ for (const file of walk(path.join(SERVICE, 'kg')).concat(walk(path.join(SERVICE,
       line: i + 1,
       text:
         'holds a Tailwind class name, which is web-only and this package is compiled into React ' +
-        'Native unchanged. Put the class in the web app — `web/src/data/seed.ts` re-exports this ' +
-        'package and is where `STAGE_DOT` went for exactly this reason — and keep the portable ' +
-        'value a token the phone can also read.',
+        'Native unchanged. Put the class in the web app — `web/src/lib/stage-visuals.ts` is where ' +
+        '`STAGE_DOT` went for exactly this reason — and keep the portable value a token the phone ' +
+        'can also read.',
     })
   }
 }
@@ -883,7 +864,7 @@ if (failures.length > 0) {
   console.error(`\ncheck-platform: ${failures.length} portability violation(s)\n`)
   for (const f of failures) console.error(`  ${f.rel}:${f.line}  ${f.text}`)
 
-  for (const key of [...new Set(failures.map((f) => f.group).filter(Boolean))]) {
+  for (const key of new Set(failures.map((f) => f.group).filter(Boolean))) {
     const g = GROUPS[key]
     console.error(`\n  ${key.toUpperCase()} — ${g.what}.`)
     console.error(`    Breaks: ${g.breaks}.`)

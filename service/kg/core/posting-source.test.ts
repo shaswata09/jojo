@@ -295,14 +295,22 @@ describe('the application a posting at this address became', () => {
   ]
 
   it('names it, however the address is written', () => {
-    expect(applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/ml-engineer')).toBe('a1')
-    expect(applicationForPostingUrl(postings, 'https://www.jobs.rice.edu/postings/ml-engineer/')).toBe('a1')
+    expect(applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/ml-engineer')).toBe(
+      'a1',
+    )
+    expect(
+      applicationForPostingUrl(postings, 'https://www.jobs.rice.edu/postings/ml-engineer/'),
+    ).toBe('a1')
   })
 
   it('is nothing for a posting not promoted yet, or one never saved', () => {
     // Filing a page under the wrong job is worse than filing it under none.
-    expect(applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/data-scientist')).toBeUndefined()
-    expect(applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/other')).toBeUndefined()
+    expect(
+      applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/data-scientist'),
+    ).toBeUndefined()
+    expect(
+      applicationForPostingUrl(postings, 'https://jobs.rice.edu/postings/other'),
+    ).toBeUndefined()
     expect(applicationForPostingUrl(postings, '')).toBeUndefined()
   })
 })

@@ -75,7 +75,10 @@ describe('Q191 — a long answer read as it arrives', () => {
   it('is not cut off while the model keeps producing, however long it runs', async () => {
     vi.useFakeTimers()
     const parts = ['a', 'b', 'c', 'd']
-    slowStream(parts, parts.map(() => GAP))
+    slowStream(
+      parts,
+      parts.map(() => GAP),
+    )
     // Four chunks two-thirds of the timeout apart: well past one whole timeout in total.
     expect(GAP * parts.length).toBeGreaterThan(MODEL_TIMEOUT_MS * 2)
     const sent = await run(GAP * parts.length + 1)

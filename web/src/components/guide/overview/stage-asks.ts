@@ -1,4 +1,4 @@
-import type { Stage } from '@/data/seed'
+import type { Stage } from '@jojo/service/core/model'
 
 /**
  * What moving an application to each stage asks you for.

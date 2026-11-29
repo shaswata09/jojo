@@ -16,7 +16,11 @@ describe('where each stage keeps its date', () => {
   })
 
   it('writes submitted to submittedOn, and leaves the map alone', () => {
-    const patch = setStageDate(app({ stageDates: { interview: '2026-09-20' } }), 'submitted', '2026-09-10')
+    const patch = setStageDate(
+      app({ stageDates: { interview: '2026-09-20' } }),
+      'submitted',
+      '2026-09-10',
+    )
     expect(patch).toEqual({ submittedOn: '2026-09-10' })
   })
 
@@ -41,7 +45,9 @@ describe('where each stage keeps its date', () => {
 describe('clearing a date', () => {
   it('removes just that stage', () => {
     const before = app({ stageDates: { screen: '2026-09-14', interview: '2026-09-20' } })
-    expect(setStageDate(before, 'screen', undefined).stageDates).toEqual({ interview: '2026-09-20' })
+    expect(setStageDate(before, 'screen', undefined).stageDates).toEqual({
+      interview: '2026-09-20',
+    })
   })
 
   it('stores nothing at all once the last one goes', () => {
@@ -126,12 +132,15 @@ describe('which stages a record offers to date', () => {
 
   it('offers a closed record the stages it reached or dated', () => {
     expect(
-      stagesToDate({ stage: 'closed', stageDates: { interview: '2026-09-20', closed: '2026-09-30' } }),
+      stagesToDate({
+        stage: 'closed',
+        stageDates: { interview: '2026-09-20', closed: '2026-09-30' },
+      }),
     ).toEqual(['draft', 'submitted', 'screen', 'interview', 'closed'])
     // An offer kept through the move to Closed is an offer reached.
-    expect(
-      stagesToDate({ stage: 'closed', offer: { respondBy: '2026-10-01', note: '' } }),
-    ).toEqual(['draft', 'submitted', 'screen', 'interview', 'offer', 'closed'])
+    expect(stagesToDate({ stage: 'closed', offer: { respondBy: '2026-10-01', note: '' } })).toEqual(
+      ['draft', 'submitted', 'screen', 'interview', 'offer', 'closed'],
+    )
   })
 
   it('counts submitted as dated through submittedOn', () => {

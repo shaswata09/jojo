@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
-import type { VaultFile } from '@jojo/service/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import {
   nothingToReadWith,
   noBackgroundRoute,

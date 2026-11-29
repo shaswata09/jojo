@@ -71,7 +71,7 @@ export function McpLinkProvider({ children }: { children: ReactNode }) {
    * assistant would.
    */
   const readDocument = useReadDocument()
-  const host = useToolHost(readDocument)
+  const host = useToolHost({ convert: readDocument })
   const hostRef = useRef(host)
   useEffect(() => {
     hostRef.current = host

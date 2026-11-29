@@ -119,9 +119,7 @@ describe('a pattern query', () => {
     expect(result.rows[0]!.matched).toEqual([])
     expect(result.rows[0]!.count).toBe(0)
     expect(result.countLabel).toBe('Connections')
-    expect(result.emptyNote).not.toBe(
-      runQuery(graph, pattern({})).emptyNote,
-    )
+    expect(result.emptyNote).not.toBe(runQuery(graph, pattern({})).emptyNote)
   })
 
   it('sorts a negative answer alphabetically, because every row counts zero', () => {
@@ -134,9 +132,9 @@ describe('a pattern query', () => {
       ],
       [],
     )
-    expect(runQuery(many, pattern({ quantifier: 'missing' })).rows.map((r) => r.node.label)).toEqual(
-      ['Alpha', 'Mu', 'Zeta'],
-    )
+    expect(
+      runQuery(many, pattern({ quantifier: 'missing' })).rows.map((r) => r.node.label),
+    ).toEqual(['Alpha', 'Mu', 'Zeta'])
   })
 
   it('breaks a tie on the count by label, so the order is stable to read', () => {
@@ -189,7 +187,10 @@ describe('a pattern query', () => {
   })
 
   it('narrows to the records one keyword tags, and leaves the keyword itself out', () => {
-    const tagged = runQuery(graph, pattern({ start: 'any', end: 'any', rel: 'any', keywordId: 'k1' }))
+    const tagged = runQuery(
+      graph,
+      pattern({ start: 'any', end: 'any', rel: 'any', keywordId: 'k1' }),
+    )
     expect(ids(tagged)).toEqual(['a1', 'a3'])
     expect(ids(tagged)).not.toContain('k1')
   })
@@ -225,7 +226,9 @@ describe('a pattern query', () => {
       ],
     )
     expect(
-      ids(runQuery(selfTagging, pattern({ start: 'any', rel: 'any', end: 'any', keywordId: 'k1' }))),
+      ids(
+        runQuery(selfTagging, pattern({ start: 'any', rel: 'any', end: 'any', keywordId: 'k1' })),
+      ),
     ).toEqual(['a1'])
   })
 
@@ -237,9 +240,9 @@ describe('a pattern query', () => {
       ],
       [['a1', 'ABOUT', 'k1']],
     )
-    expect(ids(runQuery(odd, pattern({ start: 'any', rel: 'any', end: 'any', keywordId: 'k1' })))).toEqual(
-      [],
-    )
+    expect(
+      ids(runQuery(odd, pattern({ start: 'any', rel: 'any', end: 'any', keywordId: 'k1' }))),
+    ).toEqual([])
   })
 
   it('filters timeline items by kind and by whether they are a reminder', () => {
@@ -256,7 +259,12 @@ describe('a pattern query', () => {
     // The facet axis only exists for items. Applying it to a file would answer
     // nothing for every question that left the dropdown on a kind.
     expect(
-      ids(runQuery(graph, pattern({ start: 'file', rel: 'FILED_UNDER', end: 'application', startFacet: 'call' }))),
+      ids(
+        runQuery(
+          graph,
+          pattern({ start: 'file', rel: 'FILED_UNDER', end: 'application', startFacet: 'call' }),
+        ),
+      ),
     ).toEqual(['f1'])
   })
 })

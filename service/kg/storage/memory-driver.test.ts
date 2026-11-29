@@ -319,10 +319,30 @@ describe('createMemoryDriver', () => {
       const driver = createMemoryDriver()
       await driver.open()
       await driver.commit([
-        { store: 'nodes', kind: 'put', key: 'n2', value: { id: 'n2', type: 'application', props: { role: 'B' } } },
-        { store: 'nodes', kind: 'put', key: 'n1', value: { id: 'n1', type: 'application', props: { role: 'A' } } },
-        { store: 'edges', kind: 'put', key: 'e1', value: { id: 'e1', from: 'n1', rel: 'TAGS', to: 'n2', props: {} } },
-        { store: 'meta', kind: 'put', key: 'store', value: { key: 'store', value: { schemaVersion: 1 } } },
+        {
+          store: 'nodes',
+          kind: 'put',
+          key: 'n2',
+          value: { id: 'n2', type: 'application', props: { role: 'B' } },
+        },
+        {
+          store: 'nodes',
+          kind: 'put',
+          key: 'n1',
+          value: { id: 'n1', type: 'application', props: { role: 'A' } },
+        },
+        {
+          store: 'edges',
+          kind: 'put',
+          key: 'e1',
+          value: { id: 'e1', from: 'n1', rel: 'TAGS', to: 'n2', props: {} },
+        },
+        {
+          store: 'meta',
+          kind: 'put',
+          key: 'store',
+          value: { key: 'store', value: { schemaVersion: 1 } },
+        },
       ] as unknown as DurableOp[])
       return driver
     }

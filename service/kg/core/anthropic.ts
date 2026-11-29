@@ -52,7 +52,15 @@
  * before the loop works on Claude at all would be building on an untested seam.
  */
 
-import type { ChatMessage, ModelRequest, ModelResponse, ToolCall, Turn, Usage } from './model-server'
+import { parseJson } from './json-reply'
+import type {
+  ChatMessage,
+  ModelRequest,
+  ModelResponse,
+  ToolCall,
+  Turn,
+  Usage,
+} from './model-server'
 
 /** The version header Anthropic requires on every request. */
 export const ANTHROPIC_VERSION = '2023-06-01'
@@ -191,6 +199,13 @@ export function toAnthropicMessages(messages: readonly ChatMessage[]): {
   return { system: system.length > 0 ? system.join('\n\n') : null, messages: out }
 }
 
+/*
+ * Not `parseJson` from `json-reply.ts`, on purpose. That one answers null for
+ * text that is not JSON; this answers `{}` for it AND for a blank string,
+ * because the value goes straight into a `tool_use` block's `input`. And it
+ * still hands back a valid JSON `null` as null, which `parseJson(text) ?? {}`
+ * would not — a difference in behaviour, so not one to make while tidying.
+ */
 const safeParse = (text: string): unknown => {
   if (typeof text !== 'string' || text.trim() === '') return {}
   try {
@@ -256,7 +271,7 @@ export function readAnthropicTurn(response: ModelResponse): Turn {
     }
   }
 
-  const payload = parse(response.text)
+  const payload = parseJson(response.text)
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, kind: 'malformed', reason: 'The server answered, but not in JSON.' }
   }
@@ -352,7 +367,7 @@ function readAnthropicUsage(payload: unknown): Usage | null {
 
 /** The `error.message` field, or the raw body when it is not shaped that way. */
 function anthropicError(text: string): string {
-  const payload = parse(text)
+  const payload = parseJson(text)
   if (typeof payload === 'object' && payload !== null) {
     const error = (payload as { error?: unknown }).error
     if (typeof error === 'object' && error !== null) {
@@ -361,12 +376,4 @@ function anthropicError(text: string): string {
     }
   }
   return text.trim().slice(0, 200)
-}
-
-const parse = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
 }

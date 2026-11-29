@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { buildMonth } from '@/data/calendar'
-import { type Stage } from '@/data/seed'
+import { buildMonth } from '@jojo/service/core/calendar'
+import type { Stage } from '@jojo/service/core/model'
 import { addressOf } from '@jojo/service/core/address'
 import type { Addressable } from '@jojo/service/core/address'
 import { TODAY_PARTS } from '@/lib/today'
@@ -16,7 +16,7 @@ import { TODAY_PARTS } from '@/lib/today'
  * from this file — so a param still cannot be written in a shape nothing reads.
  * The readers moved out on 2026-09-11 because they need the router and the
  * builders must not: a dialog imports a path from here, and a dialog is drawn
- * outside the router (see `lib/dialogs.tsx`).
+ * outside the router (see `components/layout/DialogHost.tsx`).
  *
  * Params matching the default are left out of the URL: the page renders the
  * same either way, and '/applications' is a nicer thing to land on and to share

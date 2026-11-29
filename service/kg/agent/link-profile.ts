@@ -93,7 +93,13 @@ export async function linkProfile(
 
     let reply: Turn
     try {
-      reply = await ask(relationMessages(name, markdown, batch.map((b) => b.entry)))
+      reply = await ask(
+        relationMessages(
+          name,
+          markdown,
+          batch.map((b) => b.entry),
+        ),
+      )
     } catch {
       // A throw is a failed batch and nothing more. See the header.
       failed += 1

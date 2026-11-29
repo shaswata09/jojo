@@ -306,9 +306,11 @@ export const WORLD: readonly WorldStep[] = [
       pipelineId: '$pipe.texas',
       kind: 'scout',
       tool: 'scout.posting.save',
-      input: '{"url":"https://example.edu/tamu/assistant-professor-systems-2026","title":"Texas A&M — Assistant Professor, Systems"}',
+      input:
+        '{"url":"https://example.edu/tamu/assistant-professor-systems-2026","title":"Texas A&M — Assistant Professor, Systems"}',
       title: 'Save posting · Texas A&M — Assistant Professor, Systems',
-      rationale: 'A systems faculty post in Texas. Matches the filter and the UT Austin application already on the board.',
+      rationale:
+        'A systems faculty post in Texas. Matches the filter and the UT Austin application already on the board.',
     },
     as: 'prop.tamu',
   },
@@ -318,7 +320,8 @@ export const WORLD: readonly WorldStep[] = [
       pipelineId: '$pipe.texas',
       kind: 'scout',
       tool: 'scout.posting.save',
-      input: '{"url":"https://example.edu/uh/lecturer-computer-science","title":"University of Houston — Lecturer, Computer Science"}',
+      input:
+        '{"url":"https://example.edu/uh/lecturer-computer-science","title":"University of Houston — Lecturer, Computer Science"}',
       title: 'Save posting · University of Houston — Lecturer, Computer Science',
       rationale: 'A Texas CS post, though a lecturer line rather than tenure-track.',
     },
@@ -330,7 +333,8 @@ export const WORLD: readonly WorldStep[] = [
       pipelineId: '$pipe.texas',
       kind: 'scout',
       tool: 'scout.match.save',
-      input: '{"role":"Assistant Professor, Networking — UT Arlington","detail":"Networking and systems group; teaching load 2-2.","fit":140}',
+      input:
+        '{"role":"Assistant Professor, Networking — UT Arlington","detail":"Networking and systems group; teaching load 2-2.","fit":140}',
       title: 'Add match · Assistant Professor, Networking — UT Arlington',
       rationale: 'Networking is adjacent to the systems work on the CV, and it is a Texas campus.',
     },
@@ -342,9 +346,11 @@ export const WORLD: readonly WorldStep[] = [
       pipelineId: '$pipe.industry',
       kind: 'scout',
       tool: 'scout.match.save',
-      input: '{"role":"Research Engineer, Storage Systems — Databricks","detail":"Storage team; remote-friendly.","fit":77}',
+      input:
+        '{"role":"Research Engineer, Storage Systems — Databricks","detail":"Storage team; remote-friendly.","fit":77}',
       title: 'Add match · Research Engineer, Storage Systems — Databricks',
-      rationale: 'Raised before the pipeline was paused. Storage systems is the research statement\'s first thread.',
+      rationale:
+        "Raised before the pipeline was paused. Storage systems is the research statement's first thread.",
     },
     as: 'prop.databricks',
   },

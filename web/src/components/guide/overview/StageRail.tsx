@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { STAGE_ASKS } from '@/components/guide/overview/stage-asks'
-import { STAGES } from '@/data/seed'
+import { STAGES } from '@/lib/stage-visuals'
 import { useDomain } from '@/i18n/domain'
 
 const RAIL_ROW = 46

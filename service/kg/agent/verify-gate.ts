@@ -707,7 +707,6 @@ export function verifyBeforeExit(input: VerifyGateInput): VerifyVerdict {
   return stoppedMidTask(said) ?? accept
 }
 
-
 /**
  * 5. It stopped partway, announcing the next step instead of taking it.
  *

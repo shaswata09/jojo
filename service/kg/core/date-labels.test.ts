@@ -177,9 +177,9 @@ describe('followUpsOf', () => {
   })
 
   it('rejects a follow-up already ticked off', () => {
-    expect(followUpsOf([followUp({ date: '2026-08-01', completedOn: '2026-08-02' })], TODAY)).toEqual(
-      [],
-    )
+    expect(
+      followUpsOf([followUp({ date: '2026-08-01', completedOn: '2026-08-02' })], TODAY),
+    ).toEqual([])
   })
 
   it('rejects a dated item of any other kind', () => {

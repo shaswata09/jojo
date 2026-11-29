@@ -59,7 +59,9 @@ describe('a real archive, end to end', () => {
         '<w:p><w:r><w:t xml:space="preserve">A paper about </w:t></w:r><w:r><w:t>rice.</w:t></w:r></w:p>',
     )
     const files = unzipSync(bytesFromBase64(base64(archive)))
-    const parts = new Map([['word/document.xml', new TextDecoder().decode(files['word/document.xml'])]])
+    const parts = new Map([
+      ['word/document.xml', new TextDecoder().decode(files['word/document.xml'])],
+    ])
 
     expect(textFrom('ooxml-word', parts)).toBe('# Publications\nA paper about rice.')
   })

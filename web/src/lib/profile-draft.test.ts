@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProfile } from '@jojo/service/data/profile'
-import type { ProfileText } from '@jojo/service/data/profile'
+import { emptyProfile } from '@jojo/service/core/profile'
+import type { ProfileText } from '@jojo/service/core/model'
 import { profileForm, sameText } from './profile-draft'
 
 const text = (over: Partial<ProfileText> = {}): ProfileText => ({ ...emptyProfile().text, ...over })
@@ -62,6 +62,8 @@ describe('comparing two records', () => {
   })
 
   it('says nothing changed when nothing changed', () => {
-    expect(sameText(text({ github: 'https://github.com/x' }), text({ github: 'https://github.com/x' }))).toBe(true)
+    expect(
+      sameText(text({ github: 'https://github.com/x' }), text({ github: 'https://github.com/x' })),
+    ).toBe(true)
   })
 })

@@ -9,19 +9,20 @@ import { MenuSheet } from '@/components/ui/Menu'
 import { Segment } from '@/components/ui/Segment'
 import { Sheet } from '@/components/ui/Sheet'
 import { useDiscardGuard } from '@/components/ui/discard-guard'
-import { STAGE_LABEL, displayName } from '@jojo/service/data/seed'
-import type { Application, Outcome, Stage } from '@jojo/service/data/seed'
-import { addDays } from '@jojo/service/data/timeline'
+import { displayName } from '@jojo/service/core/model'
+import type { Application, Outcome, Stage } from '@jojo/service/core/model'
+import { addDays } from '@jojo/service/core/dates'
 import { FORMATS, OUTCOMES } from '@jojo/service/core/transition-options'
 import type { Format } from '@jojo/service/core/transition-options'
 import {
   buildStageItem,
   buildStagePatch,
+  plainStageMove,
   stageBlocker,
   stageConsequences,
+  stageNeedsDetails,
 } from '@jojo/service/core/stage-policy'
 import type { StageTransitionDraft } from '@jojo/service/core/stage-policy'
-import { stageNeedsDetails } from '@/lib/stage-transition'
 import type { TimelineDraft } from '@/lib/store-context'
 import { space } from '@/theme/tokens'
 import { useDomain } from '@/i18n/domain'
@@ -97,7 +98,7 @@ export function StageTransitionSheet({
     }
     if (needs || applied.current) return
     applied.current = true
-    onApply({ stage: target, lastAction: `Moved to ${STAGE_LABEL[target]}` }, undefined, [])
+    onApply(plainStageMove(target), undefined, [])
     onOpenChange(false)
   }, [open, needs, target, onApply, onOpenChange])
 
@@ -225,9 +226,7 @@ function TransitionForm({
 
   /** The stage change with nothing attached — including the offer, kept as-is. */
   const moveWithoutDetails = () => {
-    onApply({ stage: target, lastAction: `Moved to ${STAGE_LABEL[target]}` }, undefined, [
-      t('stage.nothingElse'),
-    ])
+    onApply(plainStageMove(target), undefined, [t('stage.nothingElse')])
     onClose()
   }
 

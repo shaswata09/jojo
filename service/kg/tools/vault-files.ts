@@ -9,8 +9,8 @@ import { FILE_BUCKET_VALUES, FILE_KIND_VALUES } from '../core/model'
 import type { NodeId } from '../core/model'
 import { s } from '../core/schema'
 import { defineTool } from './tool'
-import { dayOf, namesOf, opt } from './support'
-import { applicationIds, cleared, fileUnder } from './vault-shared'
+import { cleared, dayOf, namesOf, opt } from './support'
+import { applicationIds, fileUnder } from './vault-shared'
 
 const fileId = s.id('file', { label: 'File' })
 
@@ -119,7 +119,8 @@ export const vaultFileUpdate = defineTool({
     noteFormat: s.optional(
       s.string({
         label: 'Note formatting',
-        description: "Written by the file's notes drawer. Leave this out; the existing formatting is kept.",
+        description:
+          "Written by the file's notes drawer. Leave this out; the existing formatting is kept.",
       }),
     ),
     size: s.optional(s.string({ label: 'Size' })),
@@ -162,7 +163,11 @@ export const vaultFileUpdate = defineTool({
         : input.note === undefined
           ? {}
           : {
-              noteFormat: retextFormat(current.props.note ?? '', note ?? '', current.props.noteFormat),
+              noteFormat: retextFormat(
+                current.props.note ?? '',
+                note ?? '',
+                current.props.noteFormat,
+              ),
             }),
       ...(input.size === undefined ? {} : { size: input.size }),
       ...(input.uri === undefined ? {} : { uri: input.uri }),

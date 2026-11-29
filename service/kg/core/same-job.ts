@@ -31,7 +31,7 @@
  * department, not a job.
  */
 
-import { postingIdentity } from './capture'
+import { postingIdentity } from './posting-url'
 import { employerSite } from './parse-posting'
 import { fold } from './text'
 
@@ -45,7 +45,20 @@ export type JobIdentity = {
 }
 
 /** Words that join a name and identify nothing. */
-const FUNCTION_WORDS = new Set(['the', 'of', 'and', 'at', 'in', 'for', 'a', 'an', 'on', 'to', 'with', 'or'])
+const FUNCTION_WORDS = new Set([
+  'the',
+  'of',
+  'and',
+  'at',
+  'in',
+  'for',
+  'a',
+  'an',
+  'on',
+  'to',
+  'with',
+  'or',
+])
 
 /** The kind of post. Two roles naming different ones are different jobs. */
 const LEVELS = new Set([
@@ -101,7 +114,11 @@ const GENERIC = new Set([
 ])
 
 const wordsOf = (text: string | undefined): string[] =>
-  text === undefined ? [] : fold(text).split(/[^a-z0-9]+/).filter((w) => w.length > 0)
+  text === undefined
+    ? []
+    : fold(text)
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 0)
 
 /** The name's own words, in order. Order is part of the name: see below. */
 const significant = (text: string | undefined): string[] =>
@@ -159,13 +176,22 @@ export function sameEmployerStrict(a: string | undefined, b: string | undefined)
   const leads = short.every((w, i) => long[i] === w)
   // Where the longer name's comma tail starts, counted in its own words.
   const beforeComma = significant(longText.split(',')[0]).length
-  const addsOnlyKind = long.every((w, i) => i < short.length || i >= beforeComma || INSTITUTION_WORDS.has(w))
-  if (leads && addsOnlyKind && (short.length === long.length || short.some((w) => !INSTITUTION_WORDS.has(w))))
+  const addsOnlyKind = long.every(
+    (w, i) => i < short.length || i >= beforeComma || INSTITUTION_WORDS.has(w),
+  )
+  if (
+    leads &&
+    addsOnlyKind &&
+    (short.length === long.length || short.some((w) => !INSTITUTION_WORDS.has(w)))
+  )
     return true
   const squash = (x: string) => fold(x).replace(/[^a-z0-9]/g, '')
   const sa = squash(a)
   const sb = squash(b)
-  return (sa.length >= 2 && sa.length <= 6 && sa === initials(b)) || (sb.length >= 2 && sb.length <= 6 && sb === initials(a))
+  return (
+    (sa.length >= 2 && sa.length <= 6 && sa === initials(b)) ||
+    (sb.length >= 2 && sb.length <= 6 && sb === initials(a))
+  )
 }
 
 /**
@@ -210,7 +236,12 @@ export function idDecides(a: JobIdentity, b: JobIdentity): boolean {
 
 /** The city: everything before the first comma, folded. */
 const cityOf = (location: string | undefined): string | undefined => {
-  const city = location === undefined ? '' : fold(location.split(',')[0] ?? '').replace(/[^a-z0-9 ]/g, '').trim()
+  const city =
+    location === undefined
+      ? ''
+      : fold(location.split(',')[0] ?? '')
+          .replace(/[^a-z0-9 ]/g, '')
+          .trim()
   return city === '' ? undefined : city
 }
 
@@ -232,11 +263,14 @@ function samePlaceOrUnsaid(a: string | undefined, b: string | undefined): boolea
 function subjectOf(job: JobIdentity): Set<string> {
   const drop = new Set([...wordsOf(job.org), ...wordsOf(job.location)])
   return new Set(
-    wordsOf(job.role).filter((w) => !GENERIC.has(w) && !drop.has(w) && !/^\d+$/.test(w) && w.length > 1),
+    wordsOf(job.role).filter(
+      (w) => !GENERIC.has(w) && !drop.has(w) && !/^\d+$/.test(w) && w.length > 1,
+    ),
   )
 }
 
-const levelsOf = (job: JobIdentity): Set<string> => new Set(wordsOf(job.role).filter((w) => LEVELS.has(w)))
+const levelsOf = (job: JobIdentity): Set<string> =>
+  new Set(wordsOf(job.role).filter((w) => LEVELS.has(w)))
 
 /** Is either set inside the other? An empty one is inside everything. */
 const nested = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {

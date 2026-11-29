@@ -33,10 +33,14 @@ export function identityOf(input: string, reading?: string): JobIdentity {
   }
 }
 
-/** Seeded and pasted postings are often stored without a scheme ('jobs.rice.edu/…'). */
-export function withScheme(typed: string): string {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(typed.trim()) ? typed.trim() : `https://${typed.trim()}`
-}
+/**
+ * Seeded and pasted postings are often stored without a scheme ('jobs.rice.edu/…').
+ *
+ * The rule is `withScheme` in `core/url.ts`, the one both apps and the service
+ * read; this was a second spelling of the same expression. Re-exported under
+ * the name the hooks beside this file import it by.
+ */
+export { withScheme } from '@jojo/service/core/url'
 
 /** Said once a job turned out to be one already in the applications. */
 export function alreadyHaveDescription(existing: { org: string; role: string }): string {

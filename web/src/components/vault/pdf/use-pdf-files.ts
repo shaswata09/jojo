@@ -4,7 +4,7 @@ import { i18next } from '@/i18n/i18n'
 import { useVaultBlobs } from '@/lib/vault-blobs'
 import { kindOfFile, sizeLabel } from '@/lib/files'
 import { safeName } from '@/lib/pdf/output-name'
-import type { FileBucket, VaultFile } from '@/data/vault'
+import type { FileBucket, VaultFile } from '@jojo/service/core/model'
 
 /**
  * Where the PDF editor gets bytes from, and where it puts them back.

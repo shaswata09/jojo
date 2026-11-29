@@ -51,9 +51,7 @@ export const statsReport = defineRead({
   input: s.object({}),
   read: (memory, _input: Record<string, never>, ctx) => {
     const today = ctx.today
-    const applications = memory
-      .ofType('application')
-      .map((n) => applicationFrom(n, memory, today))
+    const applications = memory.ofType('application').map((n) => applicationFrom(n, memory, today))
 
     /*
      * Built from props rather than through the React projection, which is a

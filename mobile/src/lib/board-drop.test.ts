@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { STAGES } from '@jojo/service/data/seed'
+import { STAGES } from '@jojo/service/core/model'
 import { dropStage } from './board-drop'
 
 describe('dropStage', () => {

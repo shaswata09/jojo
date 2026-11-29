@@ -1,7 +1,8 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import { inkStyle, toneClass } from '@/components/common/label-display'
 import { useTheme } from '@/lib/theme-context'
-import { STAGE_DOT, type Stage } from '@/data/seed'
+import { STAGE_DOT } from '@/lib/stage-visuals'
+import type { Stage } from '@jojo/service/core/model'
 import { cn } from '@/lib/utils'
 import type { ComponentProps } from 'react'
 

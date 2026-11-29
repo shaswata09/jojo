@@ -68,7 +68,14 @@ export type BenchGraph = {
  */
 export function allowedFor(turn: Turn): { writes: string[]; reads: string[] } {
   const all = [...(turn.mustCallOneOf ?? [])]
-  const reads = all.filter((n) => n.startsWith('memory.') || n.startsWith('graph.') || n.startsWith('stats.') || n.startsWith('calc.') || n.startsWith('vault.file.read'))
+  const reads = all.filter(
+    (n) =>
+      n.startsWith('memory.') ||
+      n.startsWith('graph.') ||
+      n.startsWith('stats.') ||
+      n.startsWith('calc.') ||
+      n.startsWith('vault.file.read'),
+  )
   const writes = all.filter((n) => !reads.includes(n))
   return { writes, reads }
 }
@@ -89,7 +96,8 @@ export function describeCheck(check: StateCheck): string {
   }
 }
 
-const short = (text: string, at = 68): string => (text.length <= at ? text : `${text.slice(0, at - 1)}…`)
+const short = (text: string, at = 68): string =>
+  text.length <= at ? text : `${text.slice(0, at - 1)}…`
 
 /**
  * The graph for one conversation.
@@ -135,7 +143,14 @@ export function graphOf(conversation: Conversation): BenchGraph {
 
     for (const fact of turn.answerMust ?? []) {
       const id = `${turnId}-say-${fact}`
-      nodes.push({ id, kind: 'answer', label: `says “${fact}”`, detail: 'the answer must contain this', column: i, row: row++ })
+      nodes.push({
+        id,
+        kind: 'answer',
+        label: `says “${fact}”`,
+        detail: 'the answer must contain this',
+        column: i,
+        row: row++,
+      })
       edges.push({ from: turnId, to: id, kind: 'answer' })
     }
     // The mirror image, drawn in the forbidden style: a claim the answer must
@@ -144,7 +159,14 @@ export function graphOf(conversation: Conversation): BenchGraph {
     // every axis — the store showed the write it made, not the one it invented.
     for (const fact of turn.answerMustNot ?? []) {
       const id = `${turnId}-never-${fact}`
-      nodes.push({ id, kind: 'forbidden', label: `never says “${fact}”`, detail: 'the answer must not contain this', column: i, row: row++ })
+      nodes.push({
+        id,
+        kind: 'forbidden',
+        label: `never says “${fact}”`,
+        detail: 'the answer must not contain this',
+        column: i,
+        row: row++,
+      })
       edges.push({ from: turnId, to: id, kind: 'forbidden' })
     }
 
@@ -160,7 +182,10 @@ export function graphOf(conversation: Conversation): BenchGraph {
       nodes.push({
         id,
         kind: 'forbidden',
-        label: forbidden.length === 1 ? `never ${forbidden[0]!}` : `never: ${String(forbidden.length)} tools`,
+        label:
+          forbidden.length === 1
+            ? `never ${forbidden[0]!}`
+            : `never: ${String(forbidden.length)} tools`,
         detail: forbidden.join(', '),
         column: i,
         row: row++,

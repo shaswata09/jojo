@@ -85,10 +85,8 @@ const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'F
 const indexed = (list: readonly string[], from: number): Record<string, string> =>
   Object.fromEntries(list.map((value, i) => [String(i + from), value]))
 
-const each = <K extends string>(
-  keys: readonly K[],
-  write: (key: K) => string,
-): Record<K, string> => Object.fromEntries(keys.map((k) => [k, write(k)])) as Record<K, string>
+const each = <K extends string>(keys: readonly K[], write: (key: K) => string): Record<K, string> =>
+  Object.fromEntries(keys.map((k) => [k, write(k)])) as Record<K, string>
 
 /**
  * A stored enum value's catalog key: 'Cover letter' → 'coverLetter', 'CV' →
@@ -212,7 +210,10 @@ export const DOMAIN_EN = {
    */
   monthOfDay: indexed(MONTH_LABELS, 1),
   /** Abbreviated, for a tight column. Other languages take CLDR's own short forms, not a slice. */
-  monthShort: indexed(MONTH_LABELS.map((m) => m.slice(0, 3)), 1),
+  monthShort: indexed(
+    MONTH_LABELS.map((m) => m.slice(0, 3)),
+    1,
+  ),
   weekdayShort: indexed(WEEKDAYS, 0),
   weekday: indexed(WEEKDAY_LONG, 0),
   /** 'Nov 3': a short month and a day, in the order the language writes them. */
@@ -222,7 +223,10 @@ export const DOMAIN_EN = {
   /** A quarter on the frequency chart's axis: 'Q3 2026' (`frequency.ts` `bucketLabel`). */
   quarter: 'Q{{quarter}} {{year}}',
   /** One-glyph column heads, Mon-first. A first letter is ambiguous in Arabic and Hindi; CLDR's narrow forms are not. */
-  weekdayNarrow: indexed(WEEKDAYS.map((w) => w.slice(0, 1)), 0),
+  weekdayNarrow: indexed(
+    WEEKDAYS.map((w) => w.slice(0, 1)),
+    0,
+  ),
   action: {
     ...ACTION_PHRASES,
     movedTo: each(STAGES, (s) => `Moved to ${STAGE_LABEL[s]}`),
@@ -302,8 +306,9 @@ export const DOMAIN_EN = {
     many_other: 'filed under {{count}} applications',
   },
   /**
-   * An application picker's label (`applicationsLabel` in `data/seed.ts`): one
-   * name as it is, two joined, more counted.
+   * An application picker's label: one name as it is, two joined, more
+   * counted. `applicationsLabel` in `data/seed.test.ts` is the English it is
+   * held to.
    */
   picked: {
     two: '{{a}} and {{b}}',
@@ -345,10 +350,13 @@ export const DOMAIN_EN = {
   /**
    * The ⌘Z / Ctrl+Z toast (`react/kg.tsx`) and the Undo on a shared tool's
    * toast (`react/use-tool.ts`). `nothing` and `changed` are the runtime's
-   * two refusals (`tools/runtime.ts` `step`, `NothingToRevert`), read back by
-   * their English. `journal` says whether the entry's label — stored English,
-   * the title the tool's own toast had — is shown under Undone: `asWritten`
-   * in English, `hidden` in a language it is not written in.
+   * two refusals (`tools/runtime.ts` `step`), named by the `reason` on its
+   * refused result (`StepRefusal`) and never recognised by their English.
+   * `changed` is also the one place that sentence is written: `NothingToRevert`
+   * (`repo/repository.ts`) takes its message from here, and the assistant
+   * reads that message. `journal` says whether the entry's label — stored
+   * English, the title the tool's own toast had — is shown under Undone:
+   * `asWritten` in English, `hidden` in a language it is not written in.
    */
   undo: {
     nothing: { undo: 'Nothing to undo.', redo: 'Nothing to redo.' },
@@ -510,14 +518,19 @@ const ACTION_KEYS: ReadonlyMap<string, string> = new Map([
     [DOMAIN_EN.action.movedTo[s], `action.movedTo.${s}`] as const,
     [DOMAIN_EN.action.addedAt[s], `action.addedAt.${s}`] as const,
   ]),
-  ...FORMATS.map((f) => [DOMAIN_EN.action.interviewScheduled[f], `action.interviewScheduled.${f}`] as const),
+  ...FORMATS.map(
+    (f) => [DOMAIN_EN.action.interviewScheduled[f], `action.interviewScheduled.${f}`] as const,
+  ),
   ...(Object.keys(OUTCOME_ACTION) as Outcome[]).map(
     (o) => [OUTCOME_ACTION[o], `outcomeAction.${o}`] as const,
   ),
 ])
 
 /** Reads an English string a core builder put in a struct back to its key. */
-const reverse = (table: Readonly<Record<string, string>>, prefix: string): ReadonlyMap<string, string> =>
+const reverse = (
+  table: Readonly<Record<string, string>>,
+  prefix: string,
+): ReadonlyMap<string, string> =>
   new Map(Object.entries(table).map(([k, v]) => [v, `${prefix}.${k}`]))
 const ANNOUNCE_KEYS = reverse(DOMAIN_EN.announce, 'announce')
 const FUNNEL_KEYS = reverse(DOMAIN_EN.funnel, 'funnel')
@@ -545,7 +558,11 @@ export function englishTranslator(ns: string, catalog: object): Translate {
     const count = options['count']
     const forms =
       typeof count === 'number'
-        ? [...(count === 0 ? [`${path}_zero`] : []), `${path}_${count === 1 ? 'one' : 'other'}`, path]
+        ? [
+            ...(count === 0 ? [`${path}_zero`] : []),
+            `${path}_${count === 1 ? 'one' : 'other'}`,
+            path,
+          ]
         : [path]
     const found = forms.map(lookup).find((v) => typeof v === 'string')
     if (typeof found !== 'string') return key
@@ -692,7 +709,8 @@ export function domainText(t: Translate) {
      * '8 days overdue'. `inline` writes Today and Tomorrow for the middle of a
      * sentence, where English lowercases them.
      */
-    relative: (today: string, iso: string, opts: { inline?: boolean } = {}) => relative(today, iso, opts),
+    relative: (today: string, iso: string, opts: { inline?: boolean } = {}) =>
+      relative(today, iso, opts),
     /**
      * `bucketLabel` from `frequency.ts`: a chart bucket's key read as its axis
      * label — the week's Monday ('Nov 16'), the month ('Nov'), the quarter ('Q3 2026').
@@ -818,11 +836,16 @@ export function domainText(t: Translate) {
 
     /** The undo and redo toasts. See `DOMAIN_EN.undo`. */
     undo: {
-      /** A refused step, from the runtime's English message; anything unknown reads as "nothing to". */
-      refused: (direction: 'undo' | 'redo', english: string | undefined) =>
-        english === DOMAIN_EN.undo.changed[direction]
-          ? d(`undo.changed.${direction}`)
-          : d(`undo.nothing.${direction}`),
+      /**
+       * A refused step, by the runtime's own reason (`StepRefusal` in
+       * `tools/runtime.ts`; core may not import tools, so the union is spelled
+       * here and the call in `react/undo.ts` is what holds the two together).
+       * It was chosen by comparing the runtime's English message to this
+       * table's, so rewording either copy turned "it has changed since" into
+       * the plain "Nothing to undo." without a test noticing.
+       */
+      refused: (direction: 'undo' | 'redo', reason: 'nothing' | 'changed') =>
+        d(`undo.${reason}.${direction}`),
       done: (direction: 'undo' | 'redo') => d(`undo.done.${direction}`),
       /**
        * The journal label under Undone, or undefined to leave it out: a label
@@ -891,14 +914,17 @@ export function domainText(t: Translate) {
         unread.length === 0
           ? null
           : d('backup.leftOut', {
-              what: unread.length === 2 ? d('backup.both', { a: unread[0], b: unread[1] }) : unread[0],
+              what:
+                unread.length === 2 ? d('backup.both', { a: unread[0], b: unread[1] }) : unread[0],
             })
       const changed = loss.changed > 0 ? d('backup.changed', { count: loss.changed }) : null
       const said =
         leftOut !== null && changed !== null
           ? d('backup.leftOutAndChanged', { leftOut, changed })
           : (leftOut ?? changed)
-      return said === null ? d('backup.summary', counts) : d('backup.summaryLoss', { ...counts, loss: said })
+      return said === null
+        ? d('backup.summary', counts)
+        : d('backup.summaryLoss', { ...counts, loss: said })
     },
 
     /** `replacesClause`, in the language on screen, for where the restore lands. */

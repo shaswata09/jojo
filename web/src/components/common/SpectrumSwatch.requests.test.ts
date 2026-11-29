@@ -31,11 +31,15 @@ const surfaces = [...picker.matchAll(/<div\s+ref=\{(area|strip)\}([\s\S]*?)\n\s*
 
 describe('the picker is offered wherever a colour is chosen (Q267)', () => {
   it('beside the eight keyword colours', () => {
-    expect(strip(toneSwatches)).toMatch(/<SpectrumSwatch\b[\s\S]*?onPick=\{\(hex\) => onChange\(value, hex\)\}/)
+    expect(strip(toneSwatches)).toMatch(
+      /<SpectrumSwatch\b[\s\S]*?onPick=\{\(hex\) => onChange\(value, hex\)\}/,
+    )
   })
 
   it('in the editor’s text colour menu', () => {
-    expect(strip(richText)).toMatch(/<SpectrumPicker value=\{undefined\} onCommit=\{\(hex\) => exec\('foreColor', hex\)\} \/>/)
+    expect(strip(richText)).toMatch(
+      /<SpectrumPicker value=\{undefined\} onCommit=\{\(hex\) => exec\('foreColor', hex\)\} \/>/,
+    )
   })
 
   it('is built in the page, not the operating system’s panel', () => {

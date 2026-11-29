@@ -27,7 +27,9 @@ const valueImports = (text: string) =>
 
 describe('the boot bundle keeps the agent loop lazy (review 3)', () => {
   it('reads the app notes from the leaf, never from their producers', () => {
-    const agent = valueImports(source('kg/react/app-note.ts')).filter((m) => m?.startsWith('../agent/'))
+    const agent = valueImports(source('kg/react/app-note.ts')).filter((m) =>
+      m?.startsWith('../agent/'),
+    )
     expect(agent).toEqual(['../agent/notes'])
   })
 

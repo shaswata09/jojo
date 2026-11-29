@@ -6,11 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import { filterCount, toggleFilter } from '@jojo/service/core/proposal-filter'
-import type {
-  FacetValue,
-  ProposalFacets,
-  ProposalFilter,
-} from '@jojo/service/core/proposal-filter'
+import type { FacetValue, ProposalFacets, ProposalFilter } from '@jojo/service/core/proposal-filter'
 
 /** The filterable categories, in the order the menu lists them; labels are catalog keys. */
 const CATEGORIES = [
@@ -87,7 +83,11 @@ export function ProposalFilters({
 
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button size="sm" variant="outline" aria-label={t('proposals.filter.buttonAria', { picked })}>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={t('proposals.filter.buttonAria', { picked })}
+            >
               <ListFilter className="size-3.5" strokeWidth={1.8} aria-hidden />
               {t('proposals.filter.button')}
               {picked > 0 ? (
@@ -115,7 +115,16 @@ export function ProposalFilters({
                   size="sm"
                   variant="ghost"
                   className="self-start"
-                  onClick={() => onChange({ ...filter, pipelines: [], types: [], roleTags: [], keywords: [], employers: [] })}
+                  onClick={() =>
+                    onChange({
+                      ...filter,
+                      pipelines: [],
+                      types: [],
+                      roleTags: [],
+                      keywords: [],
+                      employers: [],
+                    })
+                  }
                 >
                   {t('proposals.filter.clear')}
                 </Button>
@@ -126,7 +135,10 @@ export function ProposalFilters({
       </div>
 
       {chips.length > 0 ? (
-        <ul className="flex flex-wrap items-center gap-1.5" aria-label={t('proposals.filter.active')}>
+        <ul
+          className="flex flex-wrap items-center gap-1.5"
+          aria-label={t('proposals.filter.active')}
+        >
           {chips.map((c) => (
             <li key={`${c.key}:${c.value}`}>
               <button

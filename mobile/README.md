@@ -31,7 +31,7 @@ a dev server.
 
 | For     | Install                                                                 |
 | ------- | ----------------------------------------------------------------------- |
-| Both    | Node 22+                                                                |
+| Both    | Node 22.22+ (the floor the root `package.json` declares)                |
 | Android | Android SDK platform 36, build-tools 36 (the JDK is pinned — see below) |
 | iOS     | Xcode 15+ with an iOS 16.4 SDK, and CocoaPods                           |
 
@@ -72,7 +72,8 @@ They are `react-native run-android` / `run-ios`, thin wrappers around Gradle and
 | `npm run format` / `format:check` | Prettier, configured to match `web/`                            |
 | `npm run make-app-icons`          | Redraws both launcher icons from the favicon — see below        |
 
-Before committing: `npm run typecheck && npm run lint && npm run format:check`.
+Before committing, run `./gate.sh` from the repo root: it type-checks, lints, tests and checks the
+formatting of all three workspaces. `npm run format` fixes what the format check reports.
 
 ### The release APK is signed with the debug key
 
@@ -386,7 +387,9 @@ Two divergences are deliberate and should survive any change:
 
 - `data/seed.ts` carried a Tailwind class per stage (`dot: 'bg-stage-draft'`).
   There are no class names on this platform, so stage colour is a palette lookup
-  and `STAGE_LABEL` moved into the package.
+  and `STAGE_LABEL` moved into the package. (That file is gone: the stage
+  vocabulary is `@jojo/service/core/model`, and web keeps its classes in its own
+  `lib/stage-visuals.ts`.)
 - The priority deck's actions carry a record id where the web's carry a route
   string. That is the one field `@jojo/service/react/use-priority` takes as an
   argument, for exactly this reason.
@@ -667,7 +670,7 @@ to write one of these a second time, it is already here:
 | `lib/search.ts`                   | Accent-folded matching, so "Andre" finds "André".                               |
 | `lib/text.ts`                     | `plural`, `listJoin`, `sentence` — the prose helpers.                           |
 | `lib/create-actions.ts`           | What can be created, read by both the + menu and Search.                        |
-| `lib/stage-transition.ts`         | Whether a stage move has anything to ask about.                                 |
+| `service/kg/core/stage-policy.ts` | Whether a stage move has anything to ask about (shared with the web).           |
 | `components/common/recordMenu.ts` | The row-menu order: Edit · Duplicate · Move to · Delete.                        |
 | `components/common/ItemMenus.tsx` | The snooze and overflow sheets every dated row uses.                            |
 | `theme/styles.ts`                 | The style fragments that are genuinely cross-cutting.                           |

@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { owedWeek, weekStrip } from '@/lib/owed-week'
 
 const DAY = '2026-10-12'

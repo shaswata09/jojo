@@ -1936,8 +1936,11 @@ describe('what the user is told', () => {
    * two places the string lands and only one of them is on screen long enough
    * to notice it is wrong. The application is in here on purpose: `displayOf`
    * walks AT to the employer, so naming it needs the EDGE `tx.del` dropped and
-   * not only the node — with the node alone put back this reads
+   * not only the node — with the node alone put back this read
    * *" — Statistics deleted"*, a dangling separator where Rice should be.
+   * (`displayOf` no longer writes the separator with no employer to put before
+   * it, so the same fault would read *"Statistics deleted"* today: still not
+   * the record's name, and still caught below.)
    */
   it('names the record a delete removed, from before the delete', () => {
     const h = harness()
@@ -2989,7 +2992,9 @@ describe('a conversation past its turn cap', () => {
       // A compaction every tenth exchange, leaving the last two uncovered.
       if (i % 10 === 9) {
         const through = stored.length - 6
-        okOr(runtime.run('assistant.thread.context.set', { id, context: `to ${String(i)}`, through }))
+        okOr(
+          runtime.run('assistant.thread.context.set', { id, context: `to ${String(i)}`, through }),
+        )
       }
     }
   })

@@ -15,7 +15,7 @@
  * on the same day, without anybody remembering to update a manifest" — and a
  * graph maintained by hand would break it on the first tool somebody added
  * while thinking about something else. Nothing here is authored except the
- * `COMPOSES` table below, which cannot be derived and has a drift test instead.
+ * `COMPOSES` table below, which cannot be derived and has a drift guard instead.
  *
  * The derivation works because the schema keeps what it needs. `s.id('keyword')`
  * stores `nodeType` on `FieldMeta` (see `core/schema.ts`), and every combinator
@@ -87,7 +87,8 @@ export function idSlots(meta: FieldMeta, inherited = true): IdSlot[] {
   const required = inherited && meta.optional !== true
   const out: IdSlot[] = []
   if (meta.kind === 'id') out.push({ nodeType: meta.nodeType ?? null, required })
-  if (meta.fields) for (const field of Object.values(meta.fields)) out.push(...idSlots(field, required))
+  if (meta.fields)
+    for (const field of Object.values(meta.fields)) out.push(...idSlots(field, required))
   if (meta.of) out.push(...idSlots(meta.of, required))
   return out
 }
@@ -175,15 +176,27 @@ export const PRODUCERS: ReadonlyMap<NodeType, ReadonlySet<string>> = (() => {
  *
  * `application.create` mints an organisation, keywords and timeline items while
  * declaring `touches: ['application']`; `application.stage.advance` mints a
- * timeline item. These are DOWNSTREAM edges — they add no producers, they tell
- * the retriever that offering the parent already covers the child, so a message
- * about filing an application does not also need the timeline tools.
+ * timeline item. These are DOWNSTREAM edges — they add no producers, they say
+ * that running the parent already reaches the child.
+ *
+ * WHO READS IT. Not the retriever, though this comment said so for a long time
+ * ("they tell the retriever that offering the parent already covers the
+ * child"): `retrieve.ts` imports `closeOver` from this file and nothing else,
+ * and `closeOver` walks `NEEDS` and `PRODUCERS`. The table has no production
+ * reader today. Its one consumer is `shrinkable` in `bench-fixtures.test.ts`,
+ * which needs to know that a conversation allowed only `application.update`
+ * can still end with one timeline item fewer. Wiring it into the retriever is
+ * a decision nobody has made, and this comment no longer pretends otherwise.
  *
  * This is the one authored thing in the file, because a `ctx.call` inside a
- * function body cannot be derived from a type. It is kept honest by
- * `tool-graph.test.ts`, which reads every `ctx.call('…')` literal out of
- * `kg/tools/*.ts` and fails when one is missing here — so it is a list that
- * cannot silently fall behind rather than a second copy of the truth.
+ * function body cannot be derived from a type. It is kept honest from two
+ * sides. `scripts/check-compositions.mjs` — a lint guard, because reading
+ * source needs `node:fs` and `kg/` may not import it — reads every
+ * `ctx.call('…')` literal out of `kg/tools/*.ts` and fails when one written
+ * inside a tool is missing from THAT tool's entry here, or one in a shared
+ * helper is under no entry at all. `tool-graph.test.ts` holds the half that
+ * needs only the registry: every name here is a real tool. So it is a list
+ * that cannot silently fall behind rather than a second copy of the truth.
  */
 export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
   /*
@@ -191,7 +204,7 @@ export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
    * `syncKeywords` and `syncDeadline` in `application-fields.ts`, which are
    * where the timeline and keyword calls actually live. Nothing about
    * `application.create`'s own source says it touches the timeline — which is
-   * exactly why the drift test reads the call sites rather than trusting a
+   * exactly why the drift guard reads the call sites rather than trusting a
    * reading of the tool files.
    */
   [
@@ -222,9 +235,19 @@ export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
    * Every stage writer reaches `settleDeadline` (Q349): leaving Draft ticks the
    * application's own deadline off, coming back reopens it.
    */
-  ['application.stage.advance', ['timeline.item.create', 'timeline.item.complete', 'timeline.item.reopen']],
+  [
+    'application.stage.advance',
+    ['timeline.item.create', 'timeline.item.complete', 'timeline.item.reopen'],
+  ],
   ['application.stage.set', ['timeline.item.complete', 'timeline.item.reopen']],
   ['application.offer.decide', ['timeline.item.complete', 'timeline.item.reopen']],
+  /*
+   * Deleting an application deletes the one deadline its form made for it
+   * (`applicationDeadlineOf`), in the same transaction. Missing here until the
+   * guard began asking under WHICH tool a callee is listed: the name was
+   * already in the table, under `application.create`, and that used to pass.
+   */
+  ['application.delete', ['timeline.item.delete']],
   ['scout.posting.promote', ['application.create']],
   ['scout.match.promote', ['application.create']],
   ['profile.document.add', ['vault.file.add']],
@@ -233,7 +256,7 @@ export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
    * `pipeline.proposal.approve` calls whatever tool the stored proposal names —
    * `ctx.call(tool as ToolName, …)`, the one dynamic dispatch in the registry.
    * Its callees cannot be listed because they are data, not code, so the entry
-   * is empty and deliberately so. The drift test only matches string LITERALS,
+   * is empty and deliberately so. The drift guard only matches string LITERALS,
    * so this site does not appear there either, and the two absences agree.
    */
   ['pipeline.proposal.approve', []],

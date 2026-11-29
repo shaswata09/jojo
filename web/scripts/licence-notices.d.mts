@@ -27,6 +27,7 @@ export declare const ISC_BODY: string
 export declare const SHARED_TEXTS: Record<SharedKind, string>
 export declare const SHARED_LABEL: Record<SharedKind, string>
 
+export declare function clean(text: string): string
 export declare function cutShared(
   text: string,
   kinds: readonly SharedKind[],

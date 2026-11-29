@@ -34,7 +34,7 @@ const BLANK_TEXT = {
  * Four questions, on the launch where answering them is cheapest.
  *
  * WHY ASK AT ALL. Three things in the app are worse with an empty profile and
- * none of them says so at the moment it matters. `draft/template.ts` substitutes
+ * none of them says so at the moment it matters. `kg/core/template.ts` substitutes
  * your name into a cover letter and leaves `[YOUR NAME]` standing when it has
  * none; the scout scores against target roles and regions and reports "not
  * scored" without them; Transfer refuses to send a profile that is blank. Each
@@ -114,7 +114,7 @@ export function WelcomeDetails({
    * Skipping used to leave the demo profile exactly where it was — a real
    * person's name, city and live Scholar, GitHub and LinkedIn — and `isBlank`
    * was then false, so this dialog never came back and nothing on the Profile
-   * screen marked those values as anybody else's. `draft/template.ts`
+   * screen marked those values as anybody else's. `kg/core/template.ts`
    * substitutes `fullName` into every cover letter, so the drafts signed off as
    * a stranger.
    *

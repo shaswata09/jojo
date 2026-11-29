@@ -116,15 +116,17 @@ export const partsFor = (kind: DocumentKind): readonly string[] =>
 
 /** `&amp;` and friends, plus numeric forms. */
 function decodeEntities(text: string): string {
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => codePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => codePoint(parseInt(dec, 10)))
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    // Last, or `&amp;lt;` decodes twice and becomes `<`.
-    .replace(/&amp;/g, '&')
+  return (
+    text
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => codePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec: string) => codePoint(parseInt(dec, 10)))
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      // Last, or `&amp;lt;` decodes twice and becomes `<`.
+      .replace(/&amp;/g, '&')
+  )
 }
 
 /** A code point, or the empty string when the document names an impossible one. */
@@ -212,9 +214,7 @@ function fromSlideXml(xml: string): string {
  */
 function fromOdfXml(xml: string): string {
   const out: string[] = []
-  const blocks = xml.matchAll(
-    /<text:(h|p)\b([^>]*)>([\s\S]*?)<\/text:\1>|<text:(h|p)\b[^>]*\/>/g,
-  )
+  const blocks = xml.matchAll(/<text:(h|p)\b([^>]*)>([\s\S]*?)<\/text:\1>|<text:(h|p)\b[^>]*\/>/g)
   for (const match of blocks) {
     const attrs = match[2] ?? ''
     const inner = match[3] ?? ''

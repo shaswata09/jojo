@@ -42,13 +42,7 @@
 
 import { writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import {
-  cvMessages,
-  cvPasses,
-  mergeBackground,
-  missedMessages,
-  readCv,
-} from '../kg/agent/read-cv'
+import { cvMessages, cvPasses, mergeBackground, missedMessages, readCv } from '../kg/agent/read-cv'
 import type { BackgroundDraft } from '../kg/agent/read-cv'
 import type { ChatMessage } from '../kg/core/model-server'
 import { documentKindOf } from '../kg/core/document-kind'
@@ -191,42 +185,38 @@ describe.runIf(enabled)('extracting a profile with real models', () => {
 
   for (const model of models) {
     for (const { fixture, budget, id } of RUNS) {
-      it(
-        `${model.label} reads ${id}`,
-        async () => {
-          const out = await extract(model, fixture, budget)
+      it(`${model.label} reads ${id}`, async () => {
+        const out = await extract(model, fixture, budget)
 
-          const missed = fixture.expect.filter((w) => !found(out.entries, w))
-          const wrongly = fixture.forbidden.filter((f) => filed(out.entries, f.says))
+        const missed = fixture.expect.filter((w) => !found(out.entries, w))
+        const wrongly = fixture.forbidden.filter((f) => filed(out.entries, f.says))
 
-          rows.push({
-            model: model.label,
-            document: id,
-            kind: out.kind,
-            passes: out.passes,
-            expected: fixture.expect.length,
-            recalled: fixture.expect.length - missed.length,
-            recall: Math.round(
-              ((fixture.expect.length - missed.length) / fixture.expect.length) * 100,
-            ),
-            afterPasses: out.afterPasses,
-            total: out.entries.length,
-            missed: missed.map((m) => m.label),
-            wrongly: wrongly.map((w) => `${w.says} — ${w.why}`),
-            notes: out.notes,
-          })
+        rows.push({
+          model: model.label,
+          document: id,
+          kind: out.kind,
+          passes: out.passes,
+          expected: fixture.expect.length,
+          recalled: fixture.expect.length - missed.length,
+          recall: Math.round(
+            ((fixture.expect.length - missed.length) / fixture.expect.length) * 100,
+          ),
+          afterPasses: out.afterPasses,
+          total: out.entries.length,
+          missed: missed.map((m) => m.label),
+          wrongly: wrongly.map((w) => `${w.says} — ${w.why}`),
+          notes: out.notes,
+        })
 
-          // The document has to be classified correctly or the rest of the
-          // measurement is of the wrong prompt. This is jojo's own code and it
-          // is deterministic, so it is an assertion rather than a score.
-          expect(out.kind).toBe(fixture.id)
+        // The document has to be classified correctly or the rest of the
+        // measurement is of the wrong prompt. This is jojo's own code and it
+        // is deterministic, so it is an assertion rather than a score.
+        expect(out.kind).toBe(fixture.id)
 
-          // A model that returns nothing at all is broken rather than poor, and
-          // the report should not have to be read to find that out.
-          expect(out.entries.length).toBeGreaterThan(0)
-        },
-        900_000,
-      )
+        // A model that returns nothing at all is broken rather than poor, and
+        // the report should not have to be read to find that out.
+        expect(out.entries.length).toBeGreaterThan(0)
+      }, 900_000)
     }
   }
 

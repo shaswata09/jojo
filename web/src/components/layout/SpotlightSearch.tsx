@@ -32,7 +32,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { RobotIcon } from '@/components/brand/RobotIcon'
+import { RobotLucideIcon } from '@/components/brand/RobotIcon'
 import { DIALOG_TOOLS, useCreateActions, useRunCreateAction } from '@/lib/create-actions'
 import { ToolRunDialog } from '@/components/common/ToolRunDialog'
 import { planToolForm, recordCountOf } from '@/components/common/tool-form'
@@ -48,8 +48,8 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
-import { displayName } from '@/data/seed'
-import { bucketOf, partsOf } from '@/data/timeline'
+import { displayName } from '@jojo/service/core/model'
+import { bucketOf, partsOf } from '@jojo/service/core/dates'
 import { useGraph } from '@jojo/service/react/kg-context'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useScout } from '@jojo/service/react/use-scout'
@@ -161,7 +161,7 @@ const pagesFor = (t: (key: string) => string): Result[] => [
   {
     id: 'p-assist',
     label: t('spotlight.pages.assistant'),
-    icon: RobotIcon as unknown as LucideIcon,
+    icon: RobotLucideIcon,
     to: assistantPath(),
   },
   { id: 'p-set', label: t('spotlight.pages.settings'), icon: Settings, to: settingsPath() },

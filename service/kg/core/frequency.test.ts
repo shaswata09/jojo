@@ -109,7 +109,9 @@ describe('bucketKey and bucketLabel agree on what they are keyed by', () => {
 
   it('gives every month and week on the widest axis its own label', () => {
     for (const period of ['month', 'week'] as const) {
-      const labels = bucketKeys('2024-01-01', '2026-11-14', period).map((k) => bucketLabel(k, period))
+      const labels = bucketKeys('2024-01-01', '2026-11-14', period).map((k) =>
+        bucketLabel(k, period),
+      )
       expect(new Set(labels).size).toBe(labels.length)
     }
   })

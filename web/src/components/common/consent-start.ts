@@ -12,6 +12,10 @@
  * before the question is not a case this covers — the step is modal and comes
  * before anything that could write one.
  */
-export function usageSwitchStart(enabledNow: boolean, offered: boolean, fallback: boolean): boolean {
+export function usageSwitchStart(
+  enabledNow: boolean,
+  offered: boolean,
+  fallback: boolean,
+): boolean {
   return offered ? enabledNow : enabledNow || fallback
 }

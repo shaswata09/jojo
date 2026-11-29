@@ -2,13 +2,16 @@
   /*
    * `service/test/` — the one directory in this package that is allowed a host.
    *
-   * There is exactly one file in it, and it is here because of what it does
-   * rather than because it is a test: `coverage.test.ts` reads the suite off
-   * disk to prove no registered tool goes unexercised, and `node:fs` is banned
+   * What is in it is here because of what it does rather than because it is a
+   * test. The first was `coverage.test.ts`, which reads the suite off disk to
+   * prove no registered tool goes unexercised, and `node:fs` is banned
    * everywhere `check-platform.mjs` looks. Rather than weaken that ban or fake
    * the read, the file sits outside both guards' roots — `kg/` and `data/` — and
    * gets its own project, which is the only one in the package with
-   * `"types": ["node"]`.
+   * `"types": ["node"]`. The directory has grown since on the same rule: the
+   * tests that read the repository rather than the layer (the `*.requests`
+   * files over CI, the README, the guards and package manifests), the ones
+   * that load a guard's shared module, and the ones that drive a live model.
    *
    * The `.test.ts` files under `kg/` and `data/` are NOT here. They are compiled
    * by the projects that own the code they test, under that code's lib and
@@ -18,19 +21,25 @@
    * argue about.
    *
    * `bench/` is here for the same reason and joined later, at a cost. It drives
- * the agent loop against a real model over HTTP, so it needs `fetch`, `process`
- * and `node:fs`, and it lived outside every project for a while because of it.
- * While it did, it read `event.kind` on a union that discriminates on `type` —
- * a one-word error `tsc` would have rejected on sight. Untyped, it silently
- * recorded zero tool calls for an entire benchmark run and blamed the model.
- *
- * A consequence worth knowing: this project reaches `kg/core`, `kg/repo` and
+   * the agent loop against a real model over HTTP, so it needs `fetch`, `process`
+   * and `node:fs`, and it lived outside every project for a while because of it.
+   * While it did, it read `event.kind` on a union that discriminates on `type` —
+   * a one-word error `tsc` would have rejected on sight. Untyped, it silently
+   * recorded zero tool calls for an entire benchmark run and blamed the model.
+   *
+   * A consequence worth knowing: this project reaches `kg/core`, `kg/repo` and
    * `kg/tools` through the imports below, so those sources are also compiled
    * here, with `node` in the types. That is a WEAKER program over them than
    * tsconfig.core.json's, and it is harmless only because the stricter one still
    * runs — `tsc -b` builds every project in the solution and a `process` in
    * `kg/tools` fails there. Do not read a green build of this project alone as
    * saying anything about those layers.
+   *
+   * `scripts/` is included for its one TypeScript file, `rescore-fit.mts`, which
+   * was in no project at all — the condition `check-projects.mjs` exists to
+   * catch under `kg/` and `data/`, and does not look for here. The guards
+   * beside it are `.mjs`, which this project does not compile (no `allowJs`);
+   * oxlint reads those.
    */
   "extends": "./tsconfig.base.json",
   "references": [{ "path": "./tsconfig.storage.json" }],
@@ -40,5 +49,5 @@
     "types": ["node"],
     "disableSourceOfProjectReferenceRedirect": true
   },
-  "include": ["test", "bench", "types/portable-globals.d.ts"]
+  "include": ["test", "bench", "scripts", "types/portable-globals.d.ts"]
 }

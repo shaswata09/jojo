@@ -87,7 +87,8 @@ for (const block of blocks) {
       problems.push(`${id}: ${file} does not exist`)
       continue
     }
-    if (!titles(file).some((t) => t.includes(title))) problems.push(`${id}: ${file} has no test titled "${title}"`)
+    if (!titles(file).some((t) => t.includes(title)))
+      problems.push(`${id}: ${file} has no test titled "${title}"`)
   }
 }
 
@@ -96,7 +97,9 @@ if (blocks.length === 0) problems.push('docs/REQUESTS.md lists no requests')
 if (problems.length > 0) {
   console.error(`check-requests: ${problems.length} problem(s) in docs/REQUESTS.md\n`)
   for (const p of problems) console.error(`  ${p}`)
-  console.error('\nA cited test was renamed, moved or deleted: point the line at the test that guards it now.')
+  console.error(
+    '\nA cited test was renamed, moved or deleted: point the line at the test that guards it now.',
+  )
   process.exit(1)
 }
 console.log(

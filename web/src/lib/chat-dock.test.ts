@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest'
-import { EDGE, EMPTY_DOCK, LIST_WIDTH, MAX_WINDOWS, WINDOW_WIDTH, adoptThread, closeWindow, detachApplication, dockLayout, dockOffset, dockTravel, dragPosition, dropMissing, focusWindow, isInChatDock, openDraft, openThread, parseDock, parsePosition, serializeDock, setListOpen, toggleMinimized, type DockState } from './chat-dock'
+import {
+  EDGE,
+  EMPTY_DOCK,
+  LIST_WIDTH,
+  MAX_WINDOWS,
+  WINDOW_WIDTH,
+  adoptThread,
+  closeWindow,
+  detachApplication,
+  dockLayout,
+  dockOffset,
+  dockTravel,
+  dragPosition,
+  dropMissing,
+  focusWindow,
+  isInChatDock,
+  openDraft,
+  openThread,
+  parseDock,
+  parsePosition,
+  serializeDock,
+  setListOpen,
+  toggleMinimized,
+  type DockState,
+} from './chat-dock'
 
 const keys = (s: DockState) => s.windows.map((w) => w.key)
 const threads = (s: DockState) => s.windows.map((w) => w.threadId)

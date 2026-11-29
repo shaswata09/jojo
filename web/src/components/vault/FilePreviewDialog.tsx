@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { FileViewer } from '@/components/vault/FileViewer'
-import type { VaultFile } from '@/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { useVaultBlobs } from '@/lib/vault-blobs'
 import { cn } from '@/lib/utils'
 

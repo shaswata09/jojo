@@ -912,7 +912,7 @@ Guarded by:
 - `service/kg/react/use-pipelines.requests.test.ts` › "does not offer it after one empty round, only two"
 - `web/src/routes/JobScout.requests.test.ts` › "passes the engine’s accept and dismiss to the ShutdownDialog the page mounts"
 - `web/src/routes/JobScout.requests.test.ts` › "switches the offered pipeline off through the same enable tool the toggle uses"
-- `service/kg/core/proposal.test.ts` › "keeps a working pipeline working, whatever its schedule says"
+- `service/kg/core/pipeline-schedule.test.ts` › "keeps a working pipeline working, whatever its schedule says"
 
 ### Q131 — +New adds 'application from link' when an LLM agent is connected: paste a URL, agent parses and saves the page and prefills the form; M275 asks to do it for mobile.
 `feature` · 2026-08-23 · cross · active
@@ -1019,7 +1019,7 @@ Guarded by:
 Must stay true: A saved posting page for one URL is filed under at most one application.
 Guarded by:
 - `web/src/lib/file-capture.test.ts` › "files each posting under its own job, not the first on the board"
-- `service/kg/core/capture.test.ts` › "keeps two Indeed jobs opened from one search apart"
+- `service/kg/core/posting-url.test.ts` › "keeps two Indeed jobs opened from one search apart"
 - `service/kg/tools/scout.test.ts` › "refuses instead of minting a second draft and moving the edge onto it"
 
 ### Q241 — Saving a kept page from the Vault tab must not attach it to an application unless the user tags it.
@@ -1099,7 +1099,7 @@ Must stay true: The scout does not add a posting that is already an application 
 Guarded by:
 - `service/kg/agent/pipelines.test.ts` › "is refused when another board’s listing of it was already suggested"
 - `service/kg/agent/pipelines.test.ts` › "is refused when it is already an application"
-- `service/kg/core/capture.test.ts` › "folds Greenhouse’s two live hostnames and its search tracking"
+- `service/kg/core/posting-url.test.ts` › "folds Greenhouse’s two live hostnames and its search tracking"
 
 
 ## Vault, files, backup and transfer
@@ -2199,8 +2199,8 @@ Guarded by:
 `feature` · 2026-08-24 · web · active
 Must stay true: Web URL fields show a go-to icon at their right that opens the link in a new tab.
 Guarded by:
-- `web/src/components/vault/links/url.test.ts` › "opens a full address unchanged, query string and all"
-- `web/src/components/vault/links/url.test.ts` › "refuses a scheme that is not http"
+- `service/kg/core/url.test.ts` › "opens a full address unchanged, query string and all"
+- `service/kg/core/url.test.ts` › "refuses a scheme that is not http"
 - `web/src/components/common/Field.requests-g6.test.ts` › "appears for a field of type url holding an address openHref accepts"
 - `web/src/components/common/Field.requests-g6.test.ts` › "is a link that opens a new tab"
 - `web/src/components/common/Field.requests-g6.test.ts` › "sits at the right of the field, which leaves room for it"
@@ -2989,3 +2989,102 @@ Guarded by:
 - `service/kg/tools/application-fields.test.ts` › "reopens it when the application is moved back to Draft by hand"
 - `service/kg/tools/application-fields.test.ts` › "leaves a deadline alone on moves between later stages, and every other deadline always"
 Note: The "reminder" is the deadline item `syncDeadline` keeps for the application (kind deadline, found by `applicationDeadlineOf`); it is what Today, This week and the calendar show. The rule is `settleDeadline` in `kg/tools/application-fields.ts`, called inside every tool that writes a stage (`application.stage.set`, `application.stage.advance`, `application.update`, `application.offer.decide`) and by `application.create`, so the board drag, the stage dialog, the detail page, the phone and the assistant all get it, as one journal entry with the move.
+
+### Q350 — Review the codebase with several reviewer agents for modularity, organisation and coding standards, and fix what they find (batch A: the 20 small findings).
+`change` · 2026-11-29 · cross · active
+Must stay true: A stage move on the phone is undone through the journal, so the dates the move stamped and the deadline it ticked off go back with it, and a refused move says so instead of announcing success. A stored journal row whose deltas are malformed is dropped on open instead of stopping the app from starting. The restore-failed message is a plain sentence with no error code. No tracked source file contains a raw NUL byte. Each internal tool call is declared in the tool graph under the tool that makes it. One rule names a record (employer first for a person, role first for the model), one list holds the irreversible tools, and the small helpers and UI constants the review found copied have one declaration each. The service exports map, the workspace discovery the layer guards use, the web build steps and the Node version are each stated once, and lint covers each workspace's scripts and tests as well as its main source folder.
+Guarded by:
+- `service/kg/react/stage-move-undo.test.ts` › "puts the whole record back — the dates the move stamped included — and reopens the deadline"
+- `mobile/src/lib/stage-move-undo.requests.test.ts` › "builds no revert of its own from the record on screen"
+- `mobile/src/lib/stage-move-undo.requests.test.ts` › "says a refused move was refused instead of announcing it"
+- `mobile/src/lib/stage-move-undo.requests.test.ts` › "asks core whether a move has anything to ask about"
+- `mobile/src/navigation/typed-routes.test.ts` › "are not cast past the param lists"
+- `service/kg/repo/boot-ready.test.ts` › "opens a store whose old journal row holds a delta that is not one"
+- `service/kg/repo/journal.test.ts` › "drops a row whose deltas are not deltas, and keeps the ones that are"
+- `service/kg/repo/restore.test.ts` › "says why the swap failed in a sentence, without the error code or a doubled full stop"
+- `service/kg/core/duplicates.test.ts` › "keeps the employer and the role apart, so letters cannot move between them"
+- `service/test/check-compositions.test.ts` › "fails when a tool’s own entry is missing, though another tool lists the same callee"
+- `service/kg/agent/catalog.test.ts` › "keeps one list of them, which the retriever and the MCP door both read"
+- `service/kg/tools/support.test.ts` › "names an application employer first, in every function a toast or a card calls"
+- `service/kg/tools/keyword.test.ts` › "calls an application by employer, then role"
+- `web/src/lib/vault-sweep.test.ts` › "plans a sweep with no store mocked and no IndexedDB"
+- `web/src/lib/vault-sweep.test.ts` › "is declared by neither app"
+- `web/src/components/ui/one-declaration.test.ts` › "the native select skin lives in ui/select-class.ts"
+- `web/src/components/guide/code-graph.test.ts` › "draws jojo-bridge from the copy the app serves, and no second copy is tracked at the root"
+- `service/test/exports-map.test.ts` › "is the only list: the guard and the code graph read it and keep none of their own"
+- `service/test/workspace.test.ts` › "import the discovery and the walk, and define neither themselves"
+- `service/test/node-version.test.ts` › "is named by .nvmrc at the repo root, and no workspace keeps a second one"
+- `service/test/gate-build.test.ts` › "is one script: gate.sh runs build:bundle into a scratch directory and lists none of its steps"
+- `service/test/lint-guards.requests.test.ts` › "lints the scripts, tests and entry files of every workspace, not only its main source folder"
+Note: Five reviewers (service domain, assistant and tools, web, phone, project hygiene), each followed by a verifier that re-read the cited code: 50 findings, 28 confirmed as written, 22 with a corrected recommendation, none refuted; 35 judged worth doing. Batch A is the 20 small ones (dom-2 6 7 9, agt-2 3 4 8, web-8 10, mob-2 8 9, prj-2 3 4 6 7 8 10), each reproduced before it was changed. Measured: the phone's old Undo left `submittedOn` set on a record back in Draft and stamped a Draft date; a journal row with `nodes: [null]` threw a TypeError out of boot; the composition guard passed with `application.delete` unlisted and now fails on it. Visible changes: tagging toasts name an application employer first like every other toast; a phone Undo after a later change to the same record declines with the "changed since" message, as on the web. The root copy of `jojo-bridge.mjs` is gone (the app serves `web/public/jojo-bridge.mjs`); CI reads the Node version from `.nvmrc` (22). Left on purpose: root `engines.node` stays `>=22` while web's is `>=22.22.0` (aligning it edits the lockfile), `anthropic.ts` keeps its own `safeParse` (unifying it changes what a JSON `null` becomes), and four small text-clamp copies remain in core.
+
+### Q351 — Structure review, batch B: the medium findings (shared web/phone logic into the service, the phone's save paths, hook files, core module splits).
+`change` · 2026-11-29 · cross · active
+Must stay true: The URL vocabulary, the draft template engine, the "owed this week" partition and the application sort each exist once, in service core, and both apps call them, so a draft fills [PORTAL] with the same host on the web and the phone. The phone's application form saves the record, its keywords and its deadline as one write that one Undo takes back whole, and no phone screen announces a save the tool refused. The undo toast is chosen by a machine-readable reason on the refused result, not by matching an English sentence. A hook file in the service holds the hook: the pipeline round, its prompt, and the three one-shot model jobs (reading a posting's fit, tailoring, drafting a checklist) are plain functions with tests. `web/src/lib` imports only `components/ui`, bar exceptions named in the guard. The posting-address rules and the pipeline schedule have their own core modules, apart from page capture and proposals.
+Guarded by:
+- `mobile/src/lib/urls.test.ts` › "drafts [PORTAL] without www., exactly as the shared engine fills it"
+- `mobile/src/lib/urls.test.ts` › "leaves the draft sheet no template engine of its own"
+- `service/kg/core/template.test.ts` › "fills [PORTAL] with the host a person reads: no www., no port, no path"
+- `service/kg/core/url.test.ts` › "is one spelling for a site: lower-case, without a leading www."
+- `service/kg/core/capture.test.ts` › "keeps www., because it says where a page was really served from"
+- `service/kg/core/timeline-view.test.ts` › "files each item on the right side of every boundary"
+- `service/kg/core/application-sort.test.ts` › "orders by the funnel, not by the spelling of the stage"
+- `service/kg/react/application-save-undo.test.ts` › "goes back out whole on one Undo: the record, its keywords and its deadline"
+- `mobile/src/lib/application-save.requests.test.ts` › "writes neither the keywords nor the calendar itself"
+- `mobile/src/lib/application-save.requests.test.ts` › "does not announce a saved edit the tool refused, and stays open"
+- `mobile/src/lib/write-refusals.requests.test.ts` › "leaves no update in those screens whose answer is thrown away before a toast"
+- `service/kg/react/write-result.test.ts` › "falls back to the app's sentence when the refusal carries no message"
+- `mobile/src/lib/assistant-wiring.requests.test.ts` › "cancels a chooser or summariser request when the run is stopped"
+- `service/kg/react/use-tool.test.ts` › "says “it has changed since” when the repository had nothing left to revert"
+- `service/kg/tools/runtime-undo.test.ts` › "names each refusal with a reason beside the sentence the assistant reads"
+- `service/kg/agent/pipelines.test.ts` › "opens with the kind’s standing instructions and names the search"
+- `service/kg/react/use-read-fit.test.ts` › "opens the document, asks the model with no tools, and stores what came back against it"
+- `service/kg/react/use-tailor.test.ts` › "refuses a reply cut off at the output limit rather than saving half a document"
+- `service/kg/react/use-draft-checklist.test.ts` › "keeps what a cut-off reply did finish, and says the list may be short"
+- `service/kg/core/tailor.test.ts` › "yields no guidance, rather than a "not measured" one, when nothing is recorded about the person"
+- `web/src/lib/check-lib-imports.test.ts` › "passes: lib imports no feature component it has not named"
+- `web/src/lib/check-lib-imports.test.ts` › "reports an exception whose import has gone, so the list can only shrink"
+- `service/kg/core/board.test.ts` › "cuts a title and a field at exactly the length it always did"
+Note: Batch B of the review in Q350: dom-3 4 5, agt-1 6 10, web-1 2 4, mob-1 3 4, prj-1, each reproduced before it was changed. Measured: for `https://www.jobs.rice.edu/postings/1/` the web filled [PORTAL] with `jobs.rice.edu` and the phone with `www.jobs.rice.edu`; the phone's application add was three undo-ring entries, and one step back left the application without its deadline; rewording the revert sentence downgraded the "changed since" toast with every existing test green; the lib-imports guard failed on five modules before the moves. The moves that claim no behaviour change were compared before and after (12 round scenarios and 48 job scenarios byte-identical; 200 core tests before the split and 200 after; the two apps' week partition and sort compared case by case and found identical). Visible on the phone: a draft's [PORTAL] has no `www.` or port; adding an application has an Undo; clearing a deadline in an edit offers "Undo" (the whole save) rather than "Restore deadline"; a write to a record deleted meanwhile says "That did not save". `capture.ts`'s host reading keeps `www.` and is named `exactHost`. Left on purpose: `lib/store.tsx` still mounts the first-run screens (a named exception in the guard); prj-1 changed only the documents that promised a format check (README, the phone README, the guide's "What has to pass" panel), because enforcing Prettier means reformatting about 370 files; `agent/flow.ts` keeps its no-imports property, so its "Stopped." stays a literal; the phone has no shared `useConversation` hook.
+
+### Q352 — Structure review, batch C: the two large findings (domain code out of the demo-fixtures package; the phone's settings screen split).
+`change` · 2026-11-29 · cross · active
+Must stay true: `service/data` holds the demo fixtures and nothing else: no app file imports it, and none of its modules re-exports the model. The stage list, the periods and the vault orderings are defined in core, with the values they always had; the web's stage colours live in a web-only module, and the web has no façade folder over the fixtures. The phone's Settings screen is layout: each panel is a file under `components/settings` holding its own state, handlers and sheets, and the test button with its chip and failure line is written once.
+Guarded by:
+- `service/test/fixture-imports.test.ts` › "finds no app file importing the demo fixtures"
+- `service/test/fixture-imports.test.ts` › "finds no re-export in service/data, and does find its fixtures"
+- `service/test/fixture-imports.test.ts` › "goes red when the web façade folder comes back"
+- `service/test/fixture-imports.test.ts` › "reports an entry whose import has gone, so the list can only shrink"
+- `service/kg/core/model-vocabulary.test.ts` › "keeps STAGES as the six stages in funnel order, each with its label"
+- `service/kg/core/model-vocabulary.test.ts` › "keeps LINK_CATEGORIES in the order the category filter renders"
+- `mobile/src/components/settings/settings-split.requests.test.ts` › "leaves the screen as layout: no state, no handler, no sheet, no component but itself"
+- `mobile/src/components/settings/settings-split.requests.test.ts` › "keeps each panel’s state in that panel’s file, and nowhere else"
+- `mobile/src/components/settings/settings-split.requests.test.ts` › "writes the test button, its three-state chip and the failure line once"
+Note: Batch C of the review in Q350: dom-1 with web-6, and mob-5. Imports were repointed by a script that parses each file and follows the re-export chains to where a name is defined: 135 web files (203 import statements) and 60 phone files (107); everything outside import statements was compared byte for byte against the snapshot before it. The guard, run on the tree as it was, reported 113 violations (100 app imports, 13 re-exports) and none after; its allowlist of fixture readers is empty, because both apps load the demo through `seedToGraph`. The settings split is a move: 1,419 of the original 1,473 code lines are carried verbatim by a new file, 33 of the rest being the second copy of the test block; the screen went from 1,619 lines to 124. Not exercised on a device: the four sheets on the settings screen are now drawn inside the panel that opens them rather than beside the page columns. Left on purpose: the phone's "Connected" chip still means a model name is filled in (the web's means a test succeeded), so no shared connection hook; the web's stage list with colours keeps the name `STAGES`; `"./data/*"` stays in the service exports map.
+
+### Q353 — After the structure review: align the model-connection behaviour on the phone with the web's, align the Node floor (the lockfile may be edited), and update the guide page's stale panel.
+`change` · 2026-11-29 · cross · active
+Must stay true: On both apps the Connected chip means a test succeeded for what is in the boxes now: a stored or typed model does not turn it green, and an edit to the address, the model, the key or the provider, or loading a saved server, forgets the last verdict. Both panels run one shared connection form. An answer to a test whose boxes were edited while it was out is dropped: no verdict, nothing saved, no provider switch undone. Switching provider on the phone drops the stored key, as on the web. Every package.json and the lockfile state the same Node floor. The guide's Built with page derives the counts it prints (operations, test files) rather than typing them.
+Guarded by:
+- `service/kg/core/model-connection.test.ts` › "says Not connected when the app reopens with a stored model, and keeps the boxes filled"
+- `service/kg/core/model-connection.test.ts` › "does not turn green because a model id was typed"
+- `service/kg/core/model-connection.test.ts` › "forgets a pass the moment a key is typed"
+- `service/kg/core/model-connection.test.ts` › "drops the key, the model and the address when the provider is switched"
+- `service/kg/core/model-connection.test.ts` › "stores nothing from a test whose address was changed while it was out"
+- `service/kg/core/model-connection.test.ts` › "does not undo a provider switch made while a test was out"
+- `service/kg/core/model-connection.test.ts` › "drops a failure that arrives for boxes that have since changed"
+- `mobile/src/components/settings/settings-split.requests.test.ts` › "binds each control on the model panel to the shared connection form"
+- `mobile/src/components/settings/settings-split.requests.test.ts` › "says in every language that a model id can be typed before a test"
+- `web/src/components/settings/LocalModelPanel.requests.test.ts` › "binds each control on the card to the shared connection form"
+- `service/test/node-version.test.ts` › "clears the floor every package.json declares"
+Note: The phone read "Connected" off a non-empty Model box, so it was green on reopening with a stored model, green above a red failure line, and green after loading a saved server; it kept the old key across a provider switch, and locked the Model field until a test passed. It now follows the web in each case (the reader panels already agreed and are unchanged). The logic is `service/kg/core/model-connection.ts` (a pure state machine and its handlers) behind `service/kg/react/use-model-connection.ts`; the web panel's old handlers and the shared code were replayed over 4,000 random sessions with identical form state, stored settings and call order. One phone string added in all 20 locales, `settings.model.modelHintUntested`, worded as the web's hint. The stale-answer rule is new on both apps (the fields are not disabled during a test): measured before it, a pass arriving after a provider switch saved the old provider's settings back. Root `engines.node` is `>=22.22.0` in package.json and the lockfile, as the web's already was. The guide panel said "57 files, 697 tests", "62" operations and "about three seconds"; it now reads the tool catalogue and the measured structure table. Not exercised on a phone. Left: both apps still show the document reader "Connected" from a stored address with no test.
+
+### Q354 — Reformat the roughly 370 files that fail Prettier, so the code is to one standard.
+`change` · 2026-11-29 · build · active
+Must stay true: Every source file in the three workspaces and the root `scripts/` folder is in Prettier's layout, and the gate and CI's gate job both fail when one is not. Generated files are left to their generators and listed in each workspace's `.prettierignore`.
+Guarded by:
+- `service/test/format-check.test.ts` › "is run by the gate and by CI’s gate job, as the same root script"
+- `service/test/format-check.test.ts` › "covers every workspace and the root scripts folder"
+- `service/test/format-check.test.ts` › "has a config at the root, for the files no workspace owns"
+- `service/test/format-check.test.ts` › "leaves generated files to their generators"
+Note: Measured before, with Prettier 3.9.6: 247 files failed in the service, 121 in the web app (the extension's scripts among them) and 20 on the phone, 388 in all; the documented pre-commit command could not pass on a clean checkout. One run of `npm run format` at the root, then `format:check` added to `gate.sh` and to CI as one root script; a root `.prettierrc.json` (the service's options) covers `scripts/jojo-mark.mjs`. Formatting changes layout only, not behaviour: the full gate passed before and after. Three things needed a hand after the run: three imports in `web/src/lib/reader-relay.test.ts` are kept on one line with `prettier-ignore`, because wrapping them moved the untyped-module error off the line their `@ts-expect-error` covers; one source-reading test in `service/test/run.requests.test.ts` matched a one-line try/catch and now allows either layout; and the guide's line counts were re-measured. Ignored as generated: `service/extract-eval.json`, the two benchmark payloads under the web guide, and the phone's `third-party-notices.json` and `native-inventory.json` (the first is compared byte for byte with its generator's output). The tree as it stood before the run is git tree 343534631162d69f307468b643e2fc94ce84456e, so the reformat can be committed on its own. Root Markdown and `docs/` are outside the check.

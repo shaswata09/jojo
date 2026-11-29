@@ -919,6 +919,7 @@
       "apiKeyHint": "Guardada só neste dispositivo. Nunca entra em um backup nem é enviada para outro lugar além do provedor.",
       "modelPlaceholder": "Descoberto quando você testa a conexão",
       "modelHint": "O que o servidor informou. Altere se você servir mais de um.",
+      "modelHintUntested": "Teste a conexão para o servidor preencher isto, ou digite o id você mesmo.",
       "savedAs": "Salvo como",
       "savedAsHint": "Como este servidor se chama na lista. Por padrão, o modelo.",
       "context": "Janela de contexto",

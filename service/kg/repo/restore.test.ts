@@ -11,6 +11,8 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import type { RestorePlan } from '../core/backup'
+import { fail, ok } from '../core/result'
+import type { Result } from '../core/result'
 import type { Repository } from './repository'
 import type { StoreMeta } from './meta'
 import type { DocumentStore } from './restore'
@@ -56,15 +58,23 @@ const node = (id: string) => ({
   updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
-function stubRepo(result: { ok: boolean; message?: string } = { ok: true }) {
-  const replaceAll = vi.fn(async () =>
-    result.ok ? { ok: true as const, value: undefined } : { ok: false as const, error: { message: result.message ?? 'boom' } },
-  )
+/**
+ * The failing result is a real `fail(...)`, not `{ error: { message } }`.
+ *
+ * The hand-made shape hid a bug: a `KgError`'s `.message` is the sentence
+ * PREFIXED with its code, and the restore spliced that into the toast. A stub
+ * that invents `message` cannot show the prefix, so the test passed while the
+ * user read "storage/unavailable: …".
+ */
+function stubRepo(result: Result<undefined> = ok(undefined)) {
+  const replaceAll = vi.fn(async () => result)
   return { meta: META, replaceAll } as unknown as Repository & { replaceAll: typeof replaceAll }
 }
 
 function stubBlobs() {
-  const replaceAll = vi.fn(async (docs: readonly { path: string; data: Uint8Array }[]) => docs.length)
+  const replaceAll = vi.fn(
+    async (docs: readonly { path: string; data: Uint8Array }[]) => docs.length,
+  )
   // No cast: `DocumentStore` is one method, and the stub has it. This used to
   // widen a stub into the whole browser `VaultBlobs` surface, which is exactly
   // the coupling the structural port removed.
@@ -73,9 +83,17 @@ function stubBlobs() {
 
 const plan = (over: Partial<RestorePlan> = {}): RestorePlan => ({
   exportedAt: '2026-08-22T10:00:00.000Z',
-  nodes: [node('01a02b14-31db-7278-a6d7-c03d325832ba'), node('01a02b14-4e77-7c01-9f3a-118d4c9a77e1')] as never,
+  nodes: [
+    node('01a02b14-31db-7278-a6d7-c03d325832ba'),
+    node('01a02b14-4e77-7c01-9f3a-118d4c9a77e1'),
+  ] as never,
   edges: [],
-  documents: [{ path: 'Documents/app:01a02b14-31db-7278-a6d7-c03d325832ba__CV.pdf', data: new Uint8Array([1, 2, 3]) }],
+  documents: [
+    {
+      path: 'Documents/app:01a02b14-31db-7278-a6d7-c03d325832ba__CV.pdf',
+      data: new Uint8Array([1, 2, 3]),
+    },
+  ],
   ...over,
 })
 
@@ -98,15 +116,38 @@ describe('restoreBackup', () => {
     // The ordering that makes a partial restore survivable. If documents went
     // first, a failed graph swap would leave files belonging to records that do
     // not exist — invisible in the app and impossible to clean up.
-    const repo = stubRepo({ ok: false, message: 'quota' })
+    const repo = stubRepo(fail('storage/quota'))
     const blobs = stubBlobs()
     const out = await restoreBackup(repo, blobs, plan(), '2026-08-22T12:00:00.000Z')
 
     expect(out.ok).toBe(false)
     if (out.ok) return
-    expect(out.message).toContain('quota')
+    // The sentence the error carries for a reader, not the code it carries for a log.
+    expect(out.message).toContain('There is no room left to save.')
     expect(out.message).toContain('Nothing has been changed')
     expect(blobs.replaceAll).not.toHaveBeenCalled()
+  })
+
+  it('says why the swap failed in a sentence, without the error code or a doubled full stop', async () => {
+    // What `replaceAll` really returns when the write queue is stalled. The toast
+    // used to read "The records could not be written: storage/unavailable: Some
+    // of your changes have not reached the disk yet. Try again once saving has
+    // caught up.. Nothing has been changed." — `.message` where `.userMessage`
+    // was meant, and a full stop added after a sentence that already had one.
+    const why =
+      'Some of your changes have not reached the disk yet. Try again once saving has caught up.'
+    const out = await restoreBackup(
+      stubRepo(fail('storage/unavailable', why)),
+      stubBlobs(),
+      plan(),
+      '2026-08-22T12:00:00.000Z',
+    )
+
+    expect(out.ok).toBe(false)
+    if (out.ok) return
+    expect(out.message).toBe(`The records could not be written. ${why} Nothing has been changed.`)
+    expect(out.message).not.toContain('storage/')
+    expect(out.message).not.toContain('..')
   })
 
   it('salvages a damaged row rather than refusing the whole backup', async () => {
@@ -135,13 +176,22 @@ describe('restoreBackup', () => {
     const a = node('01a02b14-31db-7278-a6d7-c03d325832ba')
     const b = { ...node('01a02b14-4e77-7c01-9f3a-118d4c9a77e1'), props: { ...a.props } }
     const c = { ...node('01a02b14-5e77-7c01-9f3a-118d4c9a77e2'), props: { ...a.props } }
-    const out = await restoreBackup(repo, stubBlobs(), plan({ nodes: [a, b, c] as never }), '2026-08-22T12:00:00.000Z')
+    const out = await restoreBackup(
+      repo,
+      stubBlobs(),
+      plan({ nodes: [a, b, c] as never }),
+      '2026-08-22T12:00:00.000Z',
+    )
 
     expect(out.ok).toBe(true)
     if (!out.ok) return
     expect(out.nodes).toBe(3)
     expect(out.skipped).toBe(2)
-    const written = (repo.replaceAll.mock.calls[0] as unknown as [{ nodes: { id: string; props: { slug: string } }[] }])[0]
+    const written = (
+      repo.replaceAll.mock.calls[0] as unknown as [
+        { nodes: { id: string; props: { slug: string } }[] },
+      ]
+    )[0]
     const slugs = written.nodes.map((n) => [n.id, n.props.slug])
     expect(slugs).toEqual([
       [a.id, a.props.slug],
@@ -175,8 +225,9 @@ describe('restoreBackup', () => {
     // back when some are stored where nothing will ever look for them.
     const repo = stubRepo()
     const blobs = {
-      replaceAll: vi.fn(async (docs: readonly { path: string; data: Uint8Array }[]) =>
-        docs.filter((d) => d.path.startsWith('Documents/')).length,
+      replaceAll: vi.fn(
+        async (docs: readonly { path: string; data: Uint8Array }[]) =>
+          docs.filter((d) => d.path.startsWith('Documents/')).length,
       ),
     } satisfies DocumentStore
 
@@ -185,7 +236,10 @@ describe('restoreBackup', () => {
       blobs,
       plan({
         documents: [
-          { path: 'Documents/app:01a02b14-31db-7278-a6d7-c03d325832ba__CV.pdf', data: new Uint8Array([1]) },
+          {
+            path: 'Documents/app:01a02b14-31db-7278-a6d7-c03d325832ba__CV.pdf',
+            data: new Uint8Array([1]),
+          },
           { path: 'somewhere/else.pdf', data: new Uint8Array([2]) },
         ],
       }),

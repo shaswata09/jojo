@@ -1,4 +1,4 @@
-import { bucketOf } from '@/data/timeline'
+import { bucketOf } from '@jojo/service/core/dates'
 import {
   applicationsPath,
   calendarPath,

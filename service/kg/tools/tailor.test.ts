@@ -221,7 +221,6 @@ describe('deleting one by hand', () => {
   })
 })
 
-
 describe('naming the copy in the same write', () => {
   /*
    * Both apps put "(copy)" on the end. Doing that with a follow-up

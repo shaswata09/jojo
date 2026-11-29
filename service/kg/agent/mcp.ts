@@ -29,7 +29,7 @@
  * in the client rather than something a model can recover from.
  */
 
-import { CATALOG, mcpSpecs, toMcpSpec } from './catalog'
+import { CATALOG, IRREVERSIBLE, mcpSpecs, resolveEntry, toMcpSpec } from './catalog'
 import { callTool, renderOutcome } from './execute'
 import type { ToolHost } from './execute'
 
@@ -81,12 +81,15 @@ export type McpOptions = {
  * it, and nothing can take them back. They are also the two the retriever
  * already strips unless asked for by name — the same judgement, applied at a
  * different door.
+ *
+ * The same LIST as well, since both are the catalog's `IRREVERSIBLE`: derived
+ * from `destructive && !undoable` rather than written out here, so a third tool
+ * that nothing can take back is withheld from the day it is added.
  */
-export const MCP_WITHHELD = ['memory.reset', 'memory.clear'] as const
+export const MCP_WITHHELD: readonly string[] = IRREVERSIBLE
 
 /** The policy the MCP link applies: everything except `MCP_WITHHELD`. */
-export const mcpAllowed = (toolName: string): boolean =>
-  !(MCP_WITHHELD as readonly string[]).includes(toolName)
+export const mcpAllowed = (toolName: string): boolean => !MCP_WITHHELD.includes(toolName)
 
 /** JSON-RPC's reserved codes. Only the three that can actually happen here. */
 const METHOD_NOT_FOUND = -32601
@@ -170,7 +173,7 @@ export async function handleMcp(
       // `memory_reset` and `memory.reset` are refused alike. A name that is not
       // a tool at all falls through to `callTool`, which says so in its own
       // words.
-      const entry = CATALOG.find((e) => e.name === p.name || e.wireName === p.name)
+      const entry = resolveEntry(p.name)
       if (entry !== undefined && !allow(entry.name)) {
         return ok(id, {
           content: [

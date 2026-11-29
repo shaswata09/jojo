@@ -73,7 +73,9 @@ describe('the handover day count', () => {
     const asked: [string, unknown][] = []
     const t = (key: string, options: Record<string, unknown> = {}) => {
       asked.push([key, options['count']])
-      return key === 'domain:date.ago.days' ? `«${String(options['count'])}»` : `${key}|${String(options['ago'])}`
+      return key === 'domain:date.ago.days'
+        ? `«${String(options['count'])}»`
+        : `${key}|${String(options['ago'])}`
     }
     const status: HandoverStatus = { state: 'drifted', at, days: 5, writes: 11 }
     expect(domainText(t).handover(status)).toBe('domain:handover.drifted.daysAgo|«5»')
@@ -96,7 +98,10 @@ describe('what a backup holds, through the catalog', () => {
 
   const plans: [string, RestorePlan][] = [
     ['empty', plan({})],
-    ['one of each', plan({ nodes: [node('a')], edges: [{} as never], documents: [doc('Documents/x')] })],
+    [
+      'one of each',
+      plan({ nodes: [node('a')], edges: [{} as never], documents: [doc('Documents/x')] }),
+    ],
     ['several', plan({ nodes: [node('a'), node('b')], edges: [{} as never, {} as never] })],
     ['records unread', plan({ nodes: [node('a')], loss: { records: 2, links: 0, changed: 0 } })],
     ['links unread', plan({ loss: { records: 0, links: 1, changed: 0 } })],
@@ -110,7 +115,8 @@ describe('what a backup holds, through the catalog', () => {
   })
 
   const file = (id: string) => node(id, 'file')
-  const kept = (n: number) => plan({ nodes: Array.from({ length: n }, (_, i) => file(`file:${i}`)) })
+  const kept = (n: number) =>
+    plan({ nodes: Array.from({ length: n }, (_, i) => file(`file:${i}`)) })
   const whole = plan({ nodes: [file('file:a')], documents: [doc('Documents/file:a__CV.pdf')] })
 
   it.each([
@@ -174,14 +180,18 @@ describe('relative days and short dates, through the catalog', () => {
   it('lowercases only Today and Tomorrow when the phrase sits inside a sentence', () => {
     for (const n of [-3, -1, 0, 1, 5]) {
       const iso = addDays(today, n)
-      expect(en.relative(today, iso, { inline: true })).toBe(whenLabel(item(iso), today).toLowerCase())
+      expect(en.relative(today, iso, { inline: true })).toBe(
+        whenLabel(item(iso), today).toLowerCase(),
+      )
     }
   })
 
-  it('writes the priority deck\'s timing as date, then reading', () => {
+  it("writes the priority deck's timing as date, then reading", () => {
     expect(en.priority.timing('due', today, addDays(today, 4))).toBe('Due Nov 20 · in 4 days')
     expect(en.priority.timing('respondBy', today, today)).toBe('Respond by Nov 16 · Today')
-    expect(en.priority.timing('wasDue', today, addDays(today, -1))).toBe('Was due Nov 15 · 1 day overdue')
+    expect(en.priority.timing('wasDue', today, addDays(today, -1))).toBe(
+      'Was due Nov 15 · 1 day overdue',
+    )
     expect(en.priority.timing('on', today, addDays(today, 1))).toBe('Nov 17 · Tomorrow')
     expect(en.priority.headline('recordCall', 'Rice')).toBe('Record the Rice call')
   })
@@ -222,11 +232,19 @@ describe('labels and stored phrases', () => {
       { stage: 'offer', submittedOn: day(2), firstReplyOn: day(3) },
       { stage: 'closed', outcome: 'rejected', submittedOn: day(1) },
       { stage: 'draft' },
-    ].map((over, i) => ({ id: `app:${String(i)}`, roleTag: 'Postdoc', ...over }) as unknown as Application)
+    ].map(
+      (over, i) =>
+        ({ id: `app:${String(i)}`, roleTag: 'Postdoc', ...over }) as unknown as Application,
+    )
     for (const all of [apps, apps.slice(0, 1), []]) {
       const stats = statsFor(all)
       for (const k of stats.kpis) {
-        expect(en.kpi(k)).toEqual({ label: k.label, value: k.value, note: k.note, typical: k.typical })
+        expect(en.kpi(k)).toEqual({
+          label: k.label,
+          value: k.value,
+          note: k.note,
+          typical: k.typical,
+        })
       }
       for (const step of stats.funnel) expect(en.funnel(step.stage)).toBe(step.stage)
       for (const band of stats.outcomes) expect(en.band(band.label)).toBe(band.label)
@@ -236,7 +254,9 @@ describe('labels and stored phrases', () => {
   })
 
   it('says who read a fit and when, as useFit writes it', () => {
-    expect(en.readBy('gemma_4_31b', '2026-11-13', '2026-11-16')).toBe('Read by gemma_4_31b · 3 days ago')
+    expect(en.readBy('gemma_4_31b', '2026-11-13', '2026-11-16')).toBe(
+      'Read by gemma_4_31b · 3 days ago',
+    )
     expect(en.missingSource()).toBe('a document no longer in the Vault')
   })
 
@@ -288,7 +308,8 @@ describe('labels and stored phrases', () => {
 
   it('says the priority deck’s fixed words from the catalog', () => {
     const p = DOMAIN_EN.priority
-    for (const k of Object.keys(p.kind) as (keyof typeof p.kind)[]) expect(en.priority.kind(k)).toBe(p.kind[k])
+    for (const k of Object.keys(p.kind) as (keyof typeof p.kind)[])
+      expect(en.priority.kind(k)).toBe(p.kind[k])
     for (const b of Object.keys(p.button) as (keyof typeof p.button)[])
       expect(en.priority.button(b)).toBe(p.button[b])
     expect(en.priority.noDate()).toBe(p.timing.none)
@@ -358,17 +379,29 @@ describe('labels and stored phrases', () => {
  * a `domain` key, and says in English exactly what the core function says.
  */
 describe('sentences the apps used to show in English', () => {
-  const gap = (subject: string) => ({ kind: 'unread-document' as const, subject, id: subject, instruction: '' })
+  const gap = (subject: string) => ({
+    kind: 'unread-document' as const,
+    subject,
+    id: subject,
+    instruction: '',
+  })
 
   it('asks to read a document exactly as twinOfferCopy does', () => {
-    for (const gaps of [[], [gap('CV.pdf')], [gap('CV.pdf'), gap('bio.pdf')], [gap('a'), gap('b'), gap('c')]]) {
+    for (const gaps of [
+      [],
+      [gap('CV.pdf')],
+      [gap('CV.pdf'), gap('bio.pdf')],
+      [gap('a'), gap('b'), gap('c')],
+    ]) {
       expect(en.twinOffer(gaps)).toEqual(twinOfferCopy(gaps))
     }
   })
 
   it('names a duplicate exactly as duplicateMessage does', () => {
     for (const reason of ['id', 'url', 'name'] as const) {
-      expect(en.duplicate(reason, 'Rice — Statistics')).toBe(duplicateMessage(reason, 'Rice — Statistics'))
+      expect(en.duplicate(reason, 'Rice — Statistics')).toBe(
+        duplicateMessage(reason, 'Rice — Statistics'),
+      )
     }
   })
 

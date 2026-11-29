@@ -119,7 +119,10 @@ describe('a Word document', () => {
   it('does not double-decode an escaped entity', () => {
     // `&amp;lt;` is a literal "&lt;" in the document. Decoding `&amp;` first
     // and then sweeping again would turn it into "<".
-    const out = textFrom('ooxml-word', doc('<w:p><w:r><w:t>&amp;lt;script&amp;gt;</w:t></w:r></w:p>'))
+    const out = textFrom(
+      'ooxml-word',
+      doc('<w:p><w:r><w:t>&amp;lt;script&amp;gt;</w:t></w:r></w:p>'),
+    )
     expect(out).toBe('&lt;script&gt;')
   })
 

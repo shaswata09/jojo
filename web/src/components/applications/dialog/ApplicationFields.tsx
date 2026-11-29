@@ -17,9 +17,10 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { SOURCES, STAGES } from '@/data/seed'
+import { SOURCES } from '@jojo/service/core/model'
+import { STAGES } from '@/lib/stage-visuals'
 import { useRoleVocabulary } from '@jojo/service/react/use-roles'
-import type { RoleTag, Source } from '@/data/seed'
+import type { RoleTag, Source } from '@jojo/service/core/model'
 import { cn } from '@/lib/utils'
 import { useDomain } from '@/i18n/domain'
 

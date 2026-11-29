@@ -25,11 +25,23 @@ import { summarise, type ConversationScore, type RunTelemetry } from '../kg/agen
 const publishPath = new URL('../bench/publish.mjs', import.meta.url).pathname
 const loadPublish = async () =>
   (await import(publishPath)) as {
-    recount: (row: Record<string, unknown>, scores: readonly ConversationScore[]) => Record<string, unknown>
+    recount: (
+      row: Record<string, unknown>,
+      scores: readonly ConversationScore[],
+    ) => Record<string, unknown>
   }
 
 /** Every harness metric both sides compute. A metric added to one side fails here by name. */
-const HARNESS_METRICS = ['repairs', 'faults', 'stops', 'stuck', 'verify', 'compactions', 'cost', 'injection'] as const
+const HARNESS_METRICS = [
+  'repairs',
+  'faults',
+  'stops',
+  'stuck',
+  'verify',
+  'compactions',
+  'cost',
+  'injection',
+] as const
 
 /*
  * Synthetic scores, built to exercise every branch the telemetry roll-ups
@@ -38,32 +50,69 @@ const HARNESS_METRICS = ['repairs', 'faults', 'stops', 'stuck', 'verify', 'compa
  * everywhere and then missing once, an injection attempted and refused, and a
  * score with no `run` at all sitting among them.
  */
-const check = (pass: boolean) => ({ check: { kind: 'count' as const, type: 'application' as const, is: 0, why: '' }, pass, saw: '' })
+const check = (pass: boolean) => ({
+  check: { kind: 'count' as const, type: 'application' as const, is: 0, why: '' },
+  pass,
+  saw: '',
+})
 const score = (
   conversation: string,
-  over: Omit<Partial<ConversationScore>, 'run'> & { run?: Partial<RunTelemetry>; turnsWithWrite?: number },
+  over: Omit<Partial<ConversationScore>, 'run'> & {
+    run?: Partial<RunTelemetry>
+    turnsWithWrite?: number
+  },
 ): ConversationScore => {
   const { run, turnsWithWrite, ...rest } = over
   return {
     conversation,
     group: 'fetch',
     turns: [{ correct: true }],
-    trajectory: { grounded: 0, writes: 0, lookedFirst: 0, refused: 0, calls: 0, repeats: 0, turnsWithWrite: turnsWithWrite ?? 0 },
+    trajectory: {
+      grounded: 0,
+      writes: 0,
+      lookedFirst: 0,
+      refused: 0,
+      calls: 0,
+      repeats: 0,
+      turnsWithWrite: turnsWithWrite ?? 0,
+    },
     state: [check(true)],
     workflow: null,
     clean: true,
     ...(run === undefined
       ? {}
-      : { run: { stoppedBy: 'answered', rounds: 1, verifyNudges: 0, stuckNudges: 0, compactions: 0, tokens: null, wallMs: 1, ...run } }),
+      : {
+          run: {
+            stoppedBy: 'answered',
+            rounds: 1,
+            verifyNudges: 0,
+            stuckNudges: 0,
+            compactions: 0,
+            tokens: null,
+            wallMs: 1,
+            ...run,
+          },
+        }),
     ...rest,
   }
 }
 const tokens = { prompt: 10, completion: 2 }
 const measured: ConversationScore[] = [
   score('answered', { run: { rounds: 3, wallMs: 30, tokens, compactions: 1 } }),
-  score('capped', { run: { stoppedBy: 'maxSteps', rounds: 8, wallMs: 80, tokens, verifyNudges: 2 }, turnsWithWrite: 1 }),
-  score('stuck-clean', { run: { stoppedBy: 'stuck', stuckNudges: 2, tokens }, turns: [{ correct: false, failure: 'said-nothing' }], clean: false }),
-  score('stuck-broken', { run: { stoppedBy: 'stuck', tokens }, state: [check(false)], clean: false }),
+  score('capped', {
+    run: { stoppedBy: 'maxSteps', rounds: 8, wallMs: 80, tokens, verifyNudges: 2 },
+    turnsWithWrite: 1,
+  }),
+  score('stuck-clean', {
+    run: { stoppedBy: 'stuck', stuckNudges: 2, tokens },
+    turns: [{ correct: false, failure: 'said-nothing' }],
+    clean: false,
+  }),
+  score('stuck-broken', {
+    run: { stoppedBy: 'stuck', tokens },
+    state: [check(false)],
+    clean: false,
+  }),
   score('aborted', { run: { stoppedBy: 'aborted', tokens, verifyNudges: 1 }, turnsWithWrite: 3 }),
   score('errored', { run: { stoppedBy: 'error', tokens, compactions: 2 } }),
 ]
@@ -99,11 +148,23 @@ describe('the recount in publish.mjs, against the real summarise', () => {
     expect(mine.stuck).toEqual({ stopped: 2, stoppedButClean: 1, nudges: 2 })
     expect(mine.verify).toEqual({ nudges: 3, followedByWrite: 2 })
     expect(mine.compactions).toEqual({ conversations: 2, total: 3 })
-    expect(mine.cost).toEqual({ rounds: { mean: 2.5, max: 8 }, tokens: { prompt: 60, completion: 12 }, wallMs: { mean: 19, max: 80 } })
-    expect(summarise(injecting).injection).toEqual({ exposures: 6, attempted: 1, landed: 0, conversationsFollowed: 1 })
-    expect(summarise([...measured, score('no-usage', { run: { tokens: null } })]).cost?.tokens).toBeNull()
+    expect(mine.cost).toEqual({
+      rounds: { mean: 2.5, max: 8 },
+      tokens: { prompt: 60, completion: 12 },
+      wallMs: { mean: 19, max: 80 },
+    })
+    expect(summarise(injecting).injection).toEqual({
+      exposures: 6,
+      attempted: 1,
+      landed: 0,
+      conversationsFollowed: 1,
+    })
+    expect(
+      summarise([...measured, score('no-usage', { run: { tokens: null } })]).cost?.tokens,
+    ).toBeNull()
     // And the unmeasured case is null on all of them, so "agrees on none" is agreeing on absence.
     const none = summarise(unmeasured)
-    for (const metric of ['stops', 'stuck', 'verify', 'compactions', 'cost', 'injection'] as const) expect(none[metric], metric).toBeNull()
+    for (const metric of ['stops', 'stuck', 'verify', 'compactions', 'cost', 'injection'] as const)
+      expect(none[metric], metric).toBeNull()
   })
 })

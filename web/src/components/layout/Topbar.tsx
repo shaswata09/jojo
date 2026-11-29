@@ -4,7 +4,7 @@ import { NavLink } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CircleHelp, Menu, Search, Settings, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { RobotIcon } from '@/components/brand/RobotIcon'
+import { RobotLucideIcon } from '@/components/brand/RobotIcon'
 import { NewMenu } from '@/components/layout/NewMenu'
 import { RoleFilter } from '@/components/layout/RoleFilter'
 import { SpotlightSearch } from '@/components/layout/SpotlightSearch'
@@ -33,9 +33,7 @@ const ACCOUNT: UtilityLink[] = [
 ]
 
 /** The assistant sits on its own — it is a capability, not a settings page. */
-const ASSISTANT: UtilityLink[] = [
-  { to: '/assistant', label: 'Assistant', icon: RobotIcon as unknown as LucideIcon },
-]
+const ASSISTANT: UtilityLink[] = [{ to: '/assistant', label: 'Assistant', icon: RobotLucideIcon }]
 
 /** Help sits last, after appearance — the least-used destination. */
 const HELP: UtilityLink[] = [{ to: '/guide', label: 'How to use', icon: CircleHelp }]

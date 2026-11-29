@@ -10,7 +10,12 @@ import { describe, expect, it } from 'vitest'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8')
 
-type Manifest = { name?: string; version?: string; license?: string; dependencies?: Record<string, string> }
+type Manifest = {
+  name?: string
+  version?: string
+  license?: string
+  dependencies?: Record<string, string>
+}
 const manifest = (rel: string) => JSON.parse(read(rel)) as Manifest
 
 const PACKAGES = ['package.json', 'web/package.json', 'service/package.json', 'mobile/package.json']

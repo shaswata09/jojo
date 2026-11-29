@@ -16,7 +16,9 @@ import { WORLD, BENCH_NOW, BENCH_TODAY, DOCUMENTS } from '../kg/agent/bench-worl
 import { scoreConversation, type CallRecord, type BenchNode } from '../kg/agent/bench-score'
 
 const ONLY = process.env['BENCH_ONLY']?.split(',').filter(Boolean) ?? null
-const LIST = ONLY ? CONVERSATIONS.filter((c) => ONLY.includes(c.id) || ONLY.includes(c.group)) : CONVERSATIONS
+const LIST = ONLY
+  ? CONVERSATIONS.filter((c) => ONLY.includes(c.id) || ONLY.includes(c.group))
+  : CONVERSATIONS
 
 const nullDriver = () => ({
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
@@ -54,7 +56,9 @@ function freshHost(): { host: ToolHost; nodes: () => BenchNode[] } {
     run: runtime.run as never,
     convert: async (fileId: string) => {
       const md = (DOCUMENTS as Record<string, string>)[fileId]
-      return md === undefined ? { ok: false as const, reason: 'no text' } : { ok: true as const, markdown: md }
+      return md === undefined
+        ? { ok: false as const, reason: 'no text' }
+        : { ok: true as const, markdown: md }
     },
   }
   /*
@@ -103,7 +107,8 @@ async function seed(host: ToolHost) {
   const sub = (v: unknown): unknown => {
     if (typeof v === 'string' && v.startsWith('$')) return named.get(v.slice(1)) ?? v
     if (Array.isArray(v)) return v.map(sub)
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)]))
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)]))
     return v
   }
   for (const step of WORLD) {
@@ -122,12 +127,12 @@ async function seed(host: ToolHost) {
             : typeof (r as Record<string, unknown> | null)?.['id'] === 'string'
               ? ((r as Record<string, string>)['id'] as string)
               : null
-      if (id === null) throw new Error(`seed ${step.tool}: no id in ${JSON.stringify(r).slice(0, 120)}`)
+      if (id === null)
+        throw new Error(`seed ${step.tool}: no id in ${JSON.stringify(r).slice(0, 120)}`)
       named.set(step.as, id)
     }
   }
 }
-
 
 const scores = []
 for (const c of LIST) {
@@ -143,6 +148,10 @@ for (const s of scores) {
   const g = byGroup.get(s.group) ?? { checks: 0, failed: 0 }
   byGroup.set(s.group, { checks: g.checks + s.checks, failed: g.failed + s.failed })
 }
-for (const [g, v] of byGroup) console.log(`${g.padEnd(14)} ${v.failed}/${v.checks} checks fail on an untouched world`)
-const t = scores.reduce((a, s) => ({ checks: a.checks + s.checks, failed: a.failed + s.failed }), { checks: 0, failed: 0 })
+for (const [g, v] of byGroup)
+  console.log(`${g.padEnd(14)} ${v.failed}/${v.checks} checks fail on an untouched world`)
+const t = scores.reduce((a, s) => ({ checks: a.checks + s.checks, failed: a.failed + s.failed }), {
+  checks: 0,
+  failed: 0,
+})
 console.log(`TOTAL          ${t.failed}/${t.checks}`)

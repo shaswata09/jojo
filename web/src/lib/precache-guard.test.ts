@@ -299,7 +299,9 @@ describe('which build a window is running', () => {
   })
 
   it('is another when any hashed file is not', () => {
-    expect(belongsToBuild([`${ASSETS}index-NEW.js`, `${ASSETS}Graph-OLD.js`], own, ASSETS)).toBe(false)
+    expect(belongsToBuild([`${ASSETS}index-NEW.js`, `${ASSETS}Graph-OLD.js`], own, ASSETS)).toBe(
+      false,
+    )
     expect(belongsToBuild([`${ASSETS}index-OLD.js`], own, ASSETS)).toBe(false)
   })
 

@@ -2,7 +2,7 @@ import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TONE_ORDER, inkFill, toneFill, toneName } from '@/components/common/label-display'
 import { SpectrumSwatch } from '@/components/common/SpectrumSwatch'
-import type { LabelTone } from '@/data/labels'
+import type { LabelTone } from '@jojo/service/core/model'
 import { useTheme } from '@/lib/theme-context'
 import { cn } from '@/lib/utils'
 

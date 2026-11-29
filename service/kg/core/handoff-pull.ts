@@ -45,6 +45,7 @@
  * ciphertext twice, which reveals nothing new.
  */
 
+import { ascii, u32be } from './bytes'
 import { CHUNK_BYTES, createConvoyReceiver, planConvoy, type ConvoyPlan } from './convoy'
 import { PULL_REQUEST_BYTES, type HandoffStatus } from './handoff'
 import { sameTag, type SessionKeys } from './pairing'
@@ -76,15 +77,6 @@ export const MAX_PULL_CHUNKS = Math.ceil(MAX_PULL_BYTES / CHUNK_BYTES) + 1
 /** One sealed chunk is at most this long. Anything longer is not one. */
 export const MAX_SEALED_CHUNK = CHUNK_BYTES + 16
 
-const ascii = (text: string): Uint8Array => {
-  const out = new Uint8Array(text.length)
-  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0x7f
-  return out
-}
-
-const seqBytes = (seq: number): Uint8Array =>
-  new Uint8Array([(seq >>> 24) & 0xff, (seq >>> 16) & 0xff, (seq >>> 8) & 0xff, seq & 0xff])
-
 /**
  * The proof that whoever asks for chunk `seq` holds this session's key.
  *
@@ -100,7 +92,7 @@ export async function pullProof(
 ): Promise<Uint8Array> {
   const info = new Uint8Array(LABEL.length + 4)
   info.set(ascii(LABEL), 0)
-  info.set(seqBytes(seq), LABEL.length)
+  info.set(u32be(seq), LABEL.length)
   return secrets.derive(keys.offererToAnswerer, new Uint8Array(0), info, 32)
 }
 
@@ -111,7 +103,7 @@ export async function encodePullRequest(
   seq: number,
 ): Promise<Uint8Array> {
   const out = new Uint8Array(PULL_REQUEST_BYTES)
-  out.set(seqBytes(seq), 0)
+  out.set(u32be(seq), 0)
   out.set(await pullProof(secrets, keys, seq), 4)
   return out
 }
@@ -223,7 +215,8 @@ export type PullFailure =
   /** The person walked away. */
   | 'pull/cancelled'
 
-export type PullResult<E> = { ok: true; payload: Uint8Array } | { ok: false; error: PullFailure | E }
+export type PullResult<E> =
+  { ok: true; payload: Uint8Array } | { ok: false; error: PullFailure | E }
 
 /**
  * Asks for chunks until the phone hands over the last one.
@@ -244,7 +237,9 @@ export async function runPull<E>({
 }: {
   secrets: Secrets
   keys: SessionKeys
-  fetchChunk: (request: Uint8Array) => Promise<{ ok: true; value: Uint8Array } | { ok: false; error: E }>
+  fetchChunk: (
+    request: Uint8Array,
+  ) => Promise<{ ok: true; value: Uint8Array } | { ok: false; error: E }>
   onBytes?: (bytes: number) => void
   cancelled?: () => boolean
   maxBytes?: number

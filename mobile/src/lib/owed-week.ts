@@ -21,14 +21,36 @@
  * Both are now expressible as an assertion, which is the whole reason this file
  * exists: `owed-week.test.ts` fails on either mutation. The day is a PARAMETER
  * here and is never read from a clock, so a test can turn midnight by hand.
+ *
+ * THE RULE ITSELF IS NOT HERE ANY MORE. The split and the seven dates are
+ * `owedWeek` and `weekDays` in `@jojo/service/core/timeline-view`, which the
+ * web's panel reads too — it had the same rule in a `useMemo`, in exactly the
+ * position this file was written to get out of. What stays is what is the
+ * phone's own: the words. Group labels and weekday names come from this app's
+ * catalog (the browser asks `Intl` for its weekdays), so this module puts them
+ * on what core returns and decides nothing about which item goes where.
  */
 
-import { addDays, partsOf } from '@jojo/service/data/timeline'
+import { partsOf } from '@jojo/service/core/dates'
+import { owedWeek as owedWeekOf, weekDays } from '@jojo/service/core/timeline-view'
 import { i18next } from '@/i18n/i18n'
-import type { TimelineItem } from '@jojo/service/data/timeline'
-import type { ISODate } from '@jojo/service/core/model'
+import type { ISODate, TimelineItem } from '@jojo/service/core/model'
+import type { OwedGroupId } from '@jojo/service/core/timeline-view'
 
 const WEEKDAY_SHORT = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+
+/**
+ * The catalog key for each group's heading.
+ *
+ * A full `Record` over core's ids, so a fifth group is a compile error here
+ * rather than a heading that prints its own key.
+ */
+const GROUP_LABEL: Record<OwedGroupId, string> = {
+  overdue: 'messages:owed.overdue',
+  today: 'messages:owed.today',
+  tomorrow: 'messages:owed.tomorrow',
+  rest: 'messages:owed.rest',
+}
 
 /** One cell of the seven-day strip. */
 export type WeekCell = { iso: ISODate; day: number; label: string }
@@ -60,8 +82,7 @@ export type OwedWeek = {
  * when the clock turns between two lines of one render.
  */
 export function weekStrip(day: ISODate): WeekCell[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const iso = addDays(day, i)
+  return weekDays(day).map((iso) => {
     const { y, m, d } = partsOf(iso)
     // `new Date(y, m - 1, d)` is arithmetic over parts already in hand, not a
     // clock read: local midnight of a date this function was given.
@@ -79,27 +100,13 @@ export function weekStrip(day: ISODate): WeekCell[] {
  * The four groups, what falls past the week, and the three counts in the hint.
  *
  * `all` is every timeline item including completed ones — `doneToday` needs
- * them, and every other line here filters them out first.
+ * them, and core's rule filters them out of everything else. This adds each
+ * group's heading and changes nothing about what is in it.
  */
 export function owedWeek(all: readonly TimelineItem[], day: ISODate): OwedWeek {
-  const openItems = all.filter((i) => !i.completedOn)
-  const overdue = openItems.filter((i) => i.date < day)
-  const today = openItems.filter((i) => i.date === day)
-  const nextDay = addDays(day, 1)
-  const endOfWeek = addDays(day, 6)
-  const tomorrowItems = openItems.filter((i) => i.date === nextDay)
-  const rest = openItems.filter((i) => i.date > nextDay && i.date <= endOfWeek)
-
+  const owed = owedWeekOf(all, day)
   return {
-    groups: [
-      { id: 'overdue', label: i18next.t('messages:owed.overdue'), items: overdue },
-      { id: 'today', label: i18next.t('messages:owed.today'), items: today },
-      { id: 'tomorrow', label: i18next.t('messages:owed.tomorrow'), items: tomorrowItems },
-      { id: 'rest', label: i18next.t('messages:owed.rest'), items: rest },
-    ],
-    later: openItems.filter((i) => i.date > endOfWeek),
-    doneToday: all.filter((i) => i.completedOn === day).length,
-    overdueCount: overdue.length,
-    dueCount: today.length + tomorrowItems.length + rest.length,
+    ...owed,
+    groups: owed.groups.map((group) => ({ ...group, label: i18next.t(GROUP_LABEL[group.id]) })),
   }
 }

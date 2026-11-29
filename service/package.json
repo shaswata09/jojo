@@ -6,7 +6,7 @@
   "type": "module",
   "description": "The shared layer: the knowledge graph, its tools, the agent that drives them, and the React binding. Imported by web and mobile, owned by neither.",
   "//exports": [
-    "Ten entries: six layer stars whose TARGET names the extension, and four exact keys — `./react/kg`, `./react/status`, `./react/agent-runs-provider` and `./react/jobs-provider` — plus `./log`. This line used to read \"Seven entries, one per layer, each a star\", which was wrong in both halves and contradicted the two paragraphs below it that describe the exact keys correctly. A count in prose beside the thing it counts is worth having only if it is the count.",
+    "Layer stars whose TARGET names the extension, exact keys for the `.tsx` files under `./react/` — `./react/kg`, `./react/status`, `./react/agent-runs-provider` and `./react/jobs-provider` — plus `./log`. No count, on purpose. This line used to read \"Seven entries, one per layer, each a star\", then \"Ten entries: six layer stars\" while the map held thirteen and eight: a count in prose beside the thing it counts is worth having only if it is the count, and twice it was not. `scripts/exports-map.mjs` reads the map for `check-no-copies.mjs` and for the Guide's code graph, so neither keeps a list of its own, and it refuses an entry of any other shape.",
     "",
     "That last detail is the whole reason a map is viable at all, and it cost two",
     "probes to find. Metro does not extension-probe THROUGH an exports star, so",
@@ -27,11 +27,11 @@
     "per-file star buys the same spelling with none of that.",
     "",
     "Adding or renaming a layer is a manual edit to this map. There is no error",
-    "until bundle time if you forget. The same goes for the two exact keys under",
-    "`./react/`: a star target names ONE extension, and `kg.tsx` and `status.tsx`",
-    "are the only two files in the package that render, so they are listed by",
-    "hand ahead of the star. An exact key wins over a pattern in every resolver",
-    "here. Write a third .tsx and it will not resolve until it is listed too."
+    "until bundle time if you forget. The same goes for the exact keys under",
+    "`./react/`: a star target names ONE extension, and the `.tsx` files are",
+    "the only files in the package that render, so they are listed by hand",
+    "ahead of the star. An exact key wins over a pattern in every resolver",
+    "here. Write another .tsx and it will not resolve until it is listed too."
   ],
   "exports": {
     "./core/*": "./kg/core/*.ts",
@@ -50,7 +50,7 @@
   },
   "//source": "No build step, and no `main`. Both apps compile the TypeScript themselves — Vite for web, Metro plus babel-preset-expo for mobile — and web's kg compiled clean under mobile's older tsc at full strictness before any of this moved, which is what made shipping source rather than output safe to choose. `npm -w @jojo/service exec tsc -b` is the authority on whether it type-checks; the apps' own programs also pull this source in through their imports, but they do it under their own lib and types settings and without types/portable-globals.d.ts, so that pass is incidental and must not be treated as the check.",
   "scripts": {
-    "lint": "oxlint --config .oxlintrc.json --deny-warnings kg data && node scripts/check-layers.mjs && node scripts/check-platform.mjs && node scripts/check-no-copies.mjs && node scripts/check-compositions.mjs && node scripts/check-projects.mjs && node scripts/check-docs.mjs && node scripts/check-status.mjs && node scripts/check-requests.mjs",
+    "lint": "oxlint --config .oxlintrc.json --deny-warnings kg data scripts bench test && node scripts/check-layers.mjs && node scripts/check-platform.mjs && node scripts/check-no-copies.mjs && node scripts/check-compositions.mjs && node scripts/check-projects.mjs && node scripts/check-docs.mjs && node scripts/check-status.mjs && node scripts/check-requests.mjs",
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

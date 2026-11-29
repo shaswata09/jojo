@@ -93,7 +93,9 @@ export function layerOf(workflow: Workflow): Map<string, number> | null {
    * the target's layer is raised to at least one past the source's, so a node
    * settles at its LONGEST distance by the time its last parent is processed.
    */
-  const remaining = new Map<string, number>(workflow.nodes.map((n) => [n.id, (incoming.get(n.id) ?? []).length]))
+  const remaining = new Map<string, number>(
+    workflow.nodes.map((n) => [n.id, (incoming.get(n.id) ?? []).length]),
+  )
   const layer = new Map<string, number>(workflow.nodes.map((n) => [n.id, 0]))
   const queue = workflow.nodes.filter((n) => remaining.get(n.id) === 0).map((n) => n.id)
 

@@ -140,7 +140,8 @@ const PERIODS: { pattern: RegExp; period: CompPeriod }[] = [
     period: 'hour',
   },
   {
-    pattern: /\b(?:per\s+)?(?:day|daily)\b|\/\s*(?:day|tag|jour|d[ií]a)\b|\bpro\s+tag\b|\bpar\s+jour\b|日給|\/\s*日/i,
+    pattern:
+      /\b(?:per\s+)?(?:day|daily)\b|\/\s*(?:day|tag|jour|d[ií]a)\b|\bpro\s+tag\b|\bpar\s+jour\b|日給|\/\s*日/i,
     period: 'day',
   },
   {
@@ -534,7 +535,9 @@ function readAmount(hit: RegExpExecArray, source: string): Reading | undefined {
       period: stated?.period ?? 'year',
       periodStated: stated !== undefined,
       matched: borrowed
-        ? source.slice(hit.index, hit.index + hit[0].length - giveBack + (range?.[0].length ?? 0)).trim()
+        ? source
+            .slice(hit.index, hit.index + hit[0].length - giveBack + (range?.[0].length ?? 0))
+            .trim()
         : hit[0].trim(),
     },
   }

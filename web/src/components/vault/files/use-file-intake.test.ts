@@ -15,7 +15,10 @@ const page = (name: string, html: string) => new File([html], name, { type: 'tex
 describe('droppedPageNote', () => {
   it('says how many web addresses a dropped page names', async () => {
     const note = await droppedPageNote(
-      page('posting.html', '<!doctype html><img src="https://t.example/b.gif"><link rel=preconnect href="https://t.example/">'),
+      page(
+        'posting.html',
+        '<!doctype html><img src="https://t.example/b.gif"><link rel=preconnect href="https://t.example/">',
+      ),
     )
     expect(note?.title).toBe('posting.html names 2 web addresses')
     expect(note?.description).toMatch(/blocked/)
@@ -37,16 +40,24 @@ describe('droppedPageNote', () => {
   })
 
   it('reads .htm and the singular too', async () => {
-    const note = await droppedPageNote(page('A.HTM', '<div style="background:url(http://t.example/x)">x</div>'))
+    const note = await droppedPageNote(
+      page('A.HTM', '<div style="background:url(http://t.example/x)">x</div>'),
+    )
     expect(note?.title).toBe('A.HTM names 1 web address')
   })
 
   it('says nothing about a self-contained page', async () => {
-    await expect(droppedPageNote(page('kept.html', '<!doctype html><img src="data:image/gif;base64,R0lG"><p>x</p>'))).resolves.toBeNull()
+    await expect(
+      droppedPageNote(
+        page('kept.html', '<!doctype html><img src="data:image/gif;base64,R0lG"><p>x</p>'),
+      ),
+    ).resolves.toBeNull()
   })
 
   it('leaves an .mhtml archive and every other kind alone', async () => {
-    await expect(droppedPageNote(page('saved.mhtml', 'Content-Location: https://t.example/'))).resolves.toBeNull()
+    await expect(
+      droppedPageNote(page('saved.mhtml', 'Content-Location: https://t.example/')),
+    ).resolves.toBeNull()
     await expect(droppedPageNote(page('cv.txt', 'https://t.example/'))).resolves.toBeNull()
   })
 
@@ -61,6 +72,8 @@ describe('the intake', () => {
   it('runs the note for every new page row and shows what it says', async () => {
     const source = (await import('./use-file-intake.ts?raw')).default
     const loop = source.slice(source.indexOf('for (const file of fresh)'))
-    expect(loop).toMatch(/if \(record\.kind === 'page'\) \{\s*void droppedPageNote\(file\)\.then\(\(note\) => \{\s*if \(note\) toast\(note\)/)
+    expect(loop).toMatch(
+      /if \(record\.kind === 'page'\) \{\s*void droppedPageNote\(file\)\.then\(\(note\) => \{\s*if \(note\) toast\(note\)/,
+    )
   })
 })

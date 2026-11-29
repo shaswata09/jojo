@@ -868,6 +868,7 @@
       "apiKeyHint": "Chỉ được giữ trên thiết bị này. Nó không bao giờ được đưa vào bản sao lưu và không bao giờ được gửi tới đâu ngoài nhà cung cấp.",
       "modelPlaceholder": "Được tìm thấy khi bạn kiểm tra kết nối",
       "modelHint": "Giá trị máy chủ báo về. Hãy đổi nếu bạn phục vụ nhiều mô hình.",
+      "modelHintUntested": "Kiểm tra kết nối để điền từ máy chủ, hoặc tự nhập mã.",
       "savedAs": "Lưu với tên",
       "savedAsHint": "Tên của máy chủ này trong danh sách. Mặc định là tên mô hình.",
       "context": "Cửa sổ ngữ cảnh",

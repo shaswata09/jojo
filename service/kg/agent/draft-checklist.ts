@@ -226,9 +226,7 @@ export function readChecklist(
       const rest = raw.length - index
       if (rest > 0) {
         dropped += rest
-        skipped.push(
-          `${String(rest)} more were past the limit of ${String(DRAFT_CHECKLIST_ITEMS)}`,
-        )
+        skipped.push(`${String(rest)} more were past the limit of ${String(DRAFT_CHECKLIST_ITEMS)}`)
       }
       break
     }

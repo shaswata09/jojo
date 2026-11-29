@@ -23,11 +23,12 @@
  * which is why the counter advances on the identity of the open REQUEST rather
  * than on render.
  *
- * Kept out of `dialogs.tsx` so the rule is testable in node: the suite runs
- * without a DOM (`test.environment` in `vite.config.ts` — there is no separate
- * vitest config here) and D20 forbids mounting components, so a rule that lived
- * inside the host could only ever have been checked by clicking — which is
- * exactly how this one got shipped.
+ * Kept out of the host (`components/layout/DialogHost.tsx`, which was the
+ * second half of `lib/dialogs.tsx`) so the rule is testable in node: the suite
+ * runs without a DOM (`test.environment` in `vite.config.ts` — there is no
+ * separate vitest config here) and D20 forbids mounting components, so a rule
+ * that lived inside the host could only ever have been checked by clicking —
+ * which is exactly how this one got shipped.
  */
 
 import type { OpenDialog } from '@/lib/dialogs-context'

@@ -129,7 +129,12 @@ describe('folding single-link records into their parent', () => {
 
   it('counts a file under a date under an application on the application', () => {
     const g = graphOf(
-      [node('app', 'application'), node('role', 'role'), node('date', 'item'), node('file', 'file')],
+      [
+        node('app', 'application'),
+        node('role', 'role'),
+        node('date', 'item'),
+        node('file', 'file'),
+      ],
       [
         ['app', 'role'],
         ['date', 'app'],
@@ -156,10 +161,7 @@ describe('folding single-link records into their parent', () => {
   })
 
   it('never folds a record the caller protects, even with one link', () => {
-    const g = graphOf(
-      [node('me', 'background'), node('app', 'application')],
-      [['me', 'app']],
-    )
+    const g = graphOf([node('me', 'background'), node('app', 'application')], [['me', 'app']])
     const f = foldLeaves(g, { canFold: (n) => n.type !== 'background' && n.type !== 'application' })
     expect(f.visible).toEqual(['me', 'app'])
   })
@@ -430,7 +432,9 @@ describe('the clustered overview layout', () => {
     const tops = L.groups.map((g) => g.y - g.r)
     const band = Math.max(...L.groups.map((g) => g.r))
     for (let i = 1; i < tops.length; i++) {
-      expect(Math.floor((tops[i] ?? 0) / band)).toBeGreaterThanOrEqual(Math.floor((tops[i - 1] ?? 0) / band))
+      expect(Math.floor((tops[i] ?? 0) / band)).toBeGreaterThanOrEqual(
+        Math.floor((tops[i - 1] ?? 0) / band),
+      )
     }
   })
 })
@@ -514,7 +518,10 @@ describe('the focus layout', () => {
     const links: [string, string][] = []
     for (let i = 0; i < n; i++) {
       nodes.push(node(`a${String(i).padStart(3, '0')}`, 'application'), node(`d${i}`, 'item'))
-      links.push([`a${String(i).padStart(3, '0')}`, 'role'], [`d${i}`, `a${String(i).padStart(3, '0')}`])
+      links.push(
+        [`a${String(i).padStart(3, '0')}`, 'role'],
+        [`d${i}`, `a${String(i).padStart(3, '0')}`],
+      )
     }
     return graphOf(nodes, links)
   }
@@ -627,21 +634,24 @@ describe('review 3: what the focus and overview layouts promise at their edges',
   it.each([
     [20, ['c02', 'c17']],
     [30, ['c00', 'c15', 'c29']],
-  ])('keeps each expanded neighbour’s family behind it on a hub’s fan (%i neighbours)', (n, open) => {
-    const F = focusLayout(fanStore(n, 5), 'H', { width: 960, height: 560, expanded: open })
-    const angle = (id: string) => {
-      const p = F.positions.get(id)
-      return p ? Math.atan2(p.y - F.y, p.x - F.x) : NaN
-    }
-    for (const parent of open) {
-      const kids = [...F.parentOf].filter(([, p]) => p === parent).map(([id]) => id)
-      expect(kids).toHaveLength(5)
-      // Mean direction of the family, measured from the centre.
-      const sx = kids.reduce((sum, id) => sum + Math.cos(angle(id)), 0)
-      const sy = kids.reduce((sum, id) => sum + Math.sin(angle(id)), 0)
-      expect(off(Math.atan2(sy, sx), angle(parent))).toBeLessThan(SECTOR_ARC / 2)
-    }
-  })
+  ])(
+    'keeps each expanded neighbour’s family behind it on a hub’s fan (%i neighbours)',
+    (n, open) => {
+      const F = focusLayout(fanStore(n, 5), 'H', { width: 960, height: 560, expanded: open })
+      const angle = (id: string) => {
+        const p = F.positions.get(id)
+        return p ? Math.atan2(p.y - F.y, p.x - F.x) : NaN
+      }
+      for (const parent of open) {
+        const kids = [...F.parentOf].filter(([, p]) => p === parent).map(([id]) => id)
+        expect(kids).toHaveLength(5)
+        // Mean direction of the family, measured from the centre.
+        const sx = kids.reduce((sum, id) => sum + Math.cos(angle(id)), 0)
+        const sy = kids.reduce((sum, id) => sum + Math.sin(angle(id)), 0)
+        expect(off(Math.atan2(sy, sx), angle(parent))).toBeLessThan(SECTOR_ARC / 2)
+      }
+    },
+  )
 
   /** Every record the focus view accounts for: drawn, behind a "+N more" item, or counted as omitted. */
   const accounted = (F: ReturnType<typeof focusLayout>) => {
@@ -663,7 +673,12 @@ describe('review 3: what the focus and overview layouts promise at their edges',
       }
     }
     const hubs = Array.from({ length: 10 }, (_, h) => `h${h}`)
-    const F = focusLayout(graphOf(nodes, links), 'C', { width: 400, height: 700, expanded: hubs, maxNodes: 160 })
+    const F = focusLayout(graphOf(nodes, links), 'C', {
+      width: 400,
+      height: 700,
+      expanded: hubs,
+      maxNodes: 160,
+    })
     expect(F.positions.size).toBeLessThanOrEqual(160)
     expect(accounted(F)).toBe(1 + 10 + 1000)
 
@@ -692,7 +707,12 @@ describe('review 3: what the focus and overview layouts promise at their edges',
       }
     }
     const open = Array.from({ length: 12 }, (_, i) => `p${i}`)
-    const F = focusLayout(graphOf(nodes, links), 'c', { width: 960, height: 620, expanded: open, hubDegree: 100 })
+    const F = focusLayout(graphOf(nodes, links), 'c', {
+      width: 960,
+      height: 620,
+      expanded: open,
+      hubDegree: 100,
+    })
     const ring2 = [...F.hop].filter(([, k]) => k === 2).map(([id]) => id)
     expect(ring2).toHaveLength(240)
     const pts = [...F.positions.values()]
@@ -752,7 +772,9 @@ describe('review 3: what the focus and overview layouts promise at their edges',
   it('treats a real value starting with @ as a value, never as a key the module minted', () => {
     const g = graphOf(
       [
-        ...Array.from({ length: 10 }, (_, i) => node(`o${i}`, 'application', { org: [`@Org${i}`] })),
+        ...Array.from({ length: 10 }, (_, i) =>
+          node(`o${i}`, 'application', { org: [`@Org${i}`] }),
+        ),
         ...['k1', 'k2', 'k3'].map((id) => node(id, 'application', { org: ['@shared'] })),
         node('me', 'background', { org: ['@you'] }),
       ],

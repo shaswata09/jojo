@@ -176,7 +176,17 @@ describe('applicationUpdateInput', () => {
 
 describe('the derivations every hook instance shares (review 3)', () => {
   const app = (id: string, stage: Application['stage'], daysAgo: number) =>
-    ({ id, slug: id, org: id, role: 'R', stage, note: '', lastAction: '', daysAgo, source: 'Referral' }) as Application
+    ({
+      id,
+      slug: id,
+      org: id,
+      role: 'R',
+      stage,
+      note: '',
+      lastAction: '',
+      daysAgo,
+      source: 'Referral',
+    }) as Application
 
   it('builds byId, the counts and the sort once per list, whoever asks', () => {
     const all = [app('a', 'draft', 3), app('b', 'offer', 1)]

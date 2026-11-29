@@ -25,6 +25,8 @@
  * every function that cares about time is handed the instant by its caller.
  */
 
+import { bareHost } from './url'
+
 /* --------------------------------- robots --------------------------------- */
 
 /**
@@ -115,7 +117,9 @@ export function parseRobots(text: string): RobotsRules {
  */
 function normalisePattern(pattern: string): string {
   try {
-    return /^[\x21-\x7e]*$/.test(pattern) ? pattern : encodeURI(pattern).replace(/%25([0-9a-f]{2})/gi, '%$1')
+    return /^[\x21-\x7e]*$/.test(pattern)
+      ? pattern
+      : encodeURI(pattern).replace(/%25([0-9a-f]{2})/gi, '%$1')
   } catch {
     return pattern
   }
@@ -207,13 +211,14 @@ export function pageGapMs(robots: RobotsRules): number {
 /** What has been loaded, per host: the last load's instant, and the day's count. */
 export type PaceBook = Record<string, { last: number; day: string; pages: number }>
 
-/** The host a pace is kept for: lower-case, without `www.`. */
+/**
+ * The host a pace is kept for: lower-case, without `www.`.
+ *
+ * `bareHost` is that rule (`url.ts`); this name stays because a pace book is
+ * what it keys, and because the extension's transcription carries it.
+ */
 export function paceHost(url: string): string | null {
-  try {
-    return new URL(url).hostname.toLowerCase().replace(/^www\./, '')
-  } catch {
-    return null
-  }
+  return bareHost(url)
 }
 
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10)
@@ -284,7 +289,7 @@ export function looksLikeBotWall(page: { title?: string; html?: string; links?: 
   const html = page.html ?? ''
   if (BOT_WALL_TITLE.test(title)) return true
   if (BOT_WALL_STRONG.test(html)) return true
-  const links = page.links ?? (html.match(/<a\b/gi)?.length ?? 0)
+  const links = page.links ?? html.match(/<a\b/gi)?.length ?? 0
   return links < BOT_WALL_FEW_LINKS && BOT_WALL_WEAK.test(html)
 }
 
@@ -294,4 +299,5 @@ export const BOT_WALL_FEW_LINKS = 5
 const BOT_WALL_TITLE =
   /^(?:just a moment|attention required!? \| cloudflare|checking your browser|verifying you are human|please verify you are a human|human verification|pardon our interruption)/i
 const BOT_WALL_STRONG = /cf_chl_opt|\bcf-chl-|incapsula incident id|id=["']challenge-form["']/i
-const BOT_WALL_WEAK = /_Incapsula_Resource|\/cdn-cgi\/challenge-platform\/|hcaptcha\.com|h-captcha|google\.com\/recaptcha|recaptcha\.net|g-recaptcha|challenges\.cloudflare\.com/i
+const BOT_WALL_WEAK =
+  /_Incapsula_Resource|\/cdn-cgi\/challenge-platform\/|hcaptcha\.com|h-captcha|google\.com\/recaptcha|recaptcha\.net|g-recaptcha|challenges\.cloudflare\.com/i

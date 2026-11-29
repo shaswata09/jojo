@@ -16,12 +16,11 @@ import { BACKGROUND_KINDS, DEFAULT_ROLES } from '../core/model'
 
 import type { FileBucket, NodeId, ProfileText } from '../core/model'
 import { checkClaim, indexClaims } from '../core/claim'
-import type { Claim } from '../core/claim'
 import { foldName } from '../core/ref'
 import type { GraphSnapshot } from '../core/snapshot'
 import { s } from '../core/schema'
-import { cleared } from './application-fields'
-import { namesOf, opt } from './support'
+import { storedClaims } from './claim'
+import { cleared, namesOf, opt } from './support'
 import { defineTool } from './tool'
 import type { ToolContext } from './tool'
 
@@ -585,23 +584,6 @@ export const profileBackgroundDelete = defineTool({
 /* -------------------------------------------------------------------------- */
 
 /**
- * The claims already in the graph, in the shape `core/claim.ts` compares.
- *
- * Read from `ctx.memory`, so it includes the claims this transaction has
- * already written — the import adds a dozen in a row and the eleventh has to
- * see the tenth. A claim missing an end is skipped, as `claim.add` skips it.
- */
-function claimsHeld(memory: GraphSnapshot): Claim[] {
-  return memory.ofType('claim').flatMap((n) => {
-    const subject = memory.out(n.id, 'SUBJECT')[0]?.to
-    const object = memory.out(n.id, 'OBJECT')[0]?.to
-    return subject === undefined || object === undefined
-      ? []
-      : [{ subject, predicate: n.props.predicate, object }]
-  })
-}
-
-/**
  * The facts a CV reading proposed, and the relations between them, in one
  * transaction.
  *
@@ -667,9 +649,16 @@ export const profileBackgroundImport = defineTool({
       const subject = ids[link.subject]
       const object = ids[link.object]
       if (subject === undefined || object === undefined) continue
+      /*
+       * The claims already in the graph, by `claim.add`'s own reading of them
+       * (`storedClaims` — a claim missing an end is skipped). Read from
+       * `ctx.memory` on every pass, so it includes the claims this transaction
+       * has already written: the import adds a dozen in a row and the eleventh
+       * has to see the tenth.
+       */
       const verdict = checkClaim(
         { subject, predicate: link.predicate, object },
-        indexClaims(claimsHeld(ctx.memory)),
+        indexClaims(storedClaims(ctx.memory)),
       )
       if (verdict.verdict !== 'new') continue
       related.push(

@@ -13,8 +13,8 @@ import type { ToolHost } from '../agent/execute'
 import type { AgentRun } from '../agent/loop'
 import type { ToolRuntime } from '../tools/runtime'
 import type { Pipeline } from '../core/model'
-import { abortInFlight, listedByBoard, runPipelineRound } from './use-pipelines'
-import type { PipelineLogEntry, RoundDeps } from './use-pipelines'
+import { abortInFlight, listedByBoard, runPipelineRound } from './pipeline-round'
+import type { PipelineLogEntry, RoundDeps } from './pipeline-round'
 
 const host: ToolHost = {
   memory: () => new MutableSnapshot(),

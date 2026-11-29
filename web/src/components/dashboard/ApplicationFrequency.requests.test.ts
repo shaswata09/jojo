@@ -11,8 +11,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { PERIOD_VALUES } from '@jojo/service/core/model'
-import { PERIODS } from '@/data/seed'
+import { PERIODS, PERIOD_VALUES } from '@jojo/service/core/model'
 import en from '@/i18n/locales/en/dashboard.json'
 
 const sources = import.meta.glob('/src/components/dashboard/ApplicationFrequency.tsx', {

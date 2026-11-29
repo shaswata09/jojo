@@ -96,7 +96,7 @@ export function WelcomeDetails({ fresh, onDone }: { fresh: boolean; onDone: () =
    * Skipping used to leave the demo profile exactly where it was — a real
    * person's name, city and live Scholar, GitHub and LinkedIn — and `isBlank`
    * was then false, so this dialog never came back and nothing on the Profile
-   * screen marked those values as anybody else's. `draft/template.ts`
+   * screen marked those values as anybody else's. `kg/core/template.ts`
    * substitutes `fullName` into every cover letter, so the drafts signed off as
    * a stranger.
    *

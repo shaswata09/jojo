@@ -58,8 +58,9 @@ Two consequences worth holding on to:
 Two independent mechanical reasons, neither stylistic:
 
 - `@/` resolves against the **consuming app's** root. A `@/data/timeline` line
-  inside this package binds to `web/src/data` under Vite and to `mobile/src/data`
-  under Metro — not a missing module, the *wrong* module, silently.
+  inside this package bound to `web/src/data/timeline` under Vite and to
+  `mobile/src/data` under Metro — not a missing module, the *wrong* module,
+  silently. (Both folders are deleted now; the hazard is the alias, not them.)
 - Expo's `resolveWithTsConfigPaths` bails out entirely when the importing
   module's path contains `/node_modules/`, which it does for every file in this
   package once it is reached through the workspace symlink. `@/` cannot resolve
@@ -77,14 +78,29 @@ beginning `@jojo/service` from inside the package. See §6 for the transcript.
 
 ## 3. Step 3 — the `src/data` reconciliation
 
-`web/src/data` and `mobile/src/data` had eight shared module names and all eight
+Web's `src/data` and `mobile/src/data` had eight shared module names and all eight
 differed. Step 3 split them three ways:
 
 | Was | Now | What it is |
 |---|---|---|
 | `seed timeline vault scout labels profile` (+ `seed.test.ts`) | `service/data/` | the demo fixtures, the input to `repo/seed.ts` and `tools/memory.ts` |
 | `statistics.ts` `calendar.ts` | `service/kg/core/` | pure domain code that was never fixtures |
-| — | `web/src/data/` | a thin façade, 8 files of `export *`, marked for deletion |
+| — | web's `src/data/` | a thin façade, 8 files of `export *`, marked for deletion |
+
+> **Since deleted (2026-11-29).** The façade row describes Step 3 as it was
+> built, not the tree today. The façade never shrank — by the day it went, 124
+> web files imported through it — and it had stopped being pure: it held
+> `STAGE_DOT` and a `dot`-carrying `STAGES`. Behind it, `service/data` was still
+> re-exporting the model and the date maths and declaring `STAGES`, `PERIODS`
+> and the vault orderings, so 60 phone files imported the domain through the
+> demo dataset as well. All of it was repointed in one change: the vocabulary is
+> declared in `service/kg/core/model-application.ts` and
+> `service/kg/core/model-vault.ts`, both apps import `@jojo/service/core/…` by
+> name, the two web-only names live in `web/src/lib/stage-visuals.ts`, and
+> `data/seed.ts` — left holding nothing but re-exports — is deleted too.
+> `service/scripts/fixture-imports.mjs`, run by `check-layers.mjs`, fails an app
+> file that imports the fixtures without being named and a `service/data` module
+> that re-exports anything.
 
 Counts held: `service` 417 + `web` 190 = **607**, unchanged; `mobile` **333**,
 untouched — it still has its own copy until Step 4. The four tests that moved
@@ -150,7 +166,7 @@ October on the phone.
 |---|---|---|
 | `TODAY` | mobile `data/{seed,timeline,calendar}`, re-exported to 19 app sites | **Deleted.** D26: the clock is the app shell's decision and enters the model through `ctx.now`. `mobile/src/lib/today.ts` already exists; Step 4 repoints the app-side readers there. No fixture may read a clock — `check-platform.mjs` bans it in `data/` and the ban is falsified in §6. Note the plan calls the two `today.ts` files byte-identical: they no longer are, and only because Step 2 rewrote web's two import specifiers to `@jojo/service/…` while mobile's still say `@/kg/…`. The bodies are the same. That is an argument for the "duplicate it knowingly, allowlisted" decision rather than against it, but `check-no-copies.mjs`'s content-hash rule must normalise specifiers or the allowlist entry will be the thing keeping the build green. |
 | `NEW_LABEL_TONES` | mobile `data/labels.ts`, read by `SettingsScreen.tsx` | **Keep as the rotation, and see §3.4 — the ordering change reported by two prior documents is not real.** The rotation array moves nowhere; `tools/keyword.ts` owns it as `NEW_KEYWORD_TONES`. Step 4 points `SettingsScreen` at that. **Superseded by §4.5:** it points at `LABEL_TONE_VALUES` instead, because the swatch picker was never rendering the rotation's *role* — it was rendering the vocabulary, and only the rotation's completeness made that look right. |
-| `frequencyByPeriod` | mobile `data/seed.ts`, read by `StatisticsScreen.tsx` | **Deleted, deliberately, and web deleted it first** — see the comment surviving at `service/data/seed.ts:310`. It was a frozen three-range table of invented counts. `kg/core/statistics.ts` counts from the store instead. Step 4 rewrites `StatisticsScreen` against `statsFor`. Behavioural checklist: the frequency chart still renders. |
+| `frequencyByPeriod` | mobile `data/seed.ts`, read by `StatisticsScreen.tsx` | **Deleted, deliberately, and web deleted it first** — a comment recorded it in the service's `data/seed.ts` until that file was itself deleted on 2026-11-29. It was a frozen three-range table of invented counts. `kg/core/statistics.ts` counts from the store instead. Step 4 rewrites `StatisticsScreen` against `statsFor`. Behavioural checklist: the frequency chart still renders. |
 | `stageColor` | mobile `data/seed.ts`, read by `components/ui/Chip.tsx` | **Moves into mobile's own code, unchanged — it is not `STAGE_DOT` and must not be resolved into it.** See §3.4b: they look interchangeable and are not. `stageColor(stage, palette)` is a two-line lookup into a theme object the app passes in, which makes it app code that happened to be filed under `data/`. **Superseded by §4.4:** measured at Step 4 it has zero importers anywhere — `Chip.tsx` declares a local `const stageColor` and imports only the `Stage` type — so it was deleted rather than moved, and `STAGE_DOT` keeps its `dot` field unread by the phone. |
 | `RoleBucket` | mobile `data/seed.ts`, no consumer outside `src/data` | **Deleted.** Free — it existed only to type `frequencyByPeriod`. |
 | `remindersOf` | mobile `data/timeline.ts`, no consumer outside `src/data` | **Deleted.** Free. `followUpsOf` in `core/dates.ts` is the surviving selector. |
@@ -180,7 +196,12 @@ happen is how a real one gets explained away.
 Flagged here because it is the one thing Step 3 moved that mobile cannot use, and
 the resemblance to `stageColor` makes it a trap for whoever does Step 4.
 
-`STAGE_DOT` in `service/data/seed.ts` maps a stage to `'bg-stage-draft'` and five
+> **Resolved since.** `STAGE_DOT` and the `dot`-carrying stage list are web's
+> own, in `web/src/lib/stage-visuals.ts`; the portable `STAGES` is declared in
+> `service/kg/core/model-application.ts` with no `dot`; and `data/seed.ts` is
+> deleted. What follows is the hazard as Step 3 left it.
+
+`STAGE_DOT` in the service's `data/seed.ts` maps a stage to `'bg-stage-draft'` and five
 siblings — **Tailwind class names**, as the comment above it says. `STAGES[].dot`
 carries the same strings. `kg/react/use-applications.ts` reads it. Mobile's
 `stageColor(stage, palette)` returns `palette.stage[stage]`: a colour value out of
@@ -367,7 +388,7 @@ teal-green-amber-red-grey to teal-amber-red-green-grey.
 ### 4.6 `frequencyByPeriod` and the module its deletion pulled down
 
 `StatisticsScreen.tsx` read the frozen `frequencyByPeriod` table, which web
-deleted deliberately at Step 3 (`data/seed.ts` still carries the note). §3.3 says
+deleted deliberately at Step 3 (`data/seed.ts` carried the note until it was deleted). §3.3 says
 to rewrite the screen "against `statsFor`" — but `statsFor` returns role TOTALS
 and the panel plots applications over TIME, so there was nothing there to rewrite
 against.
@@ -741,8 +762,9 @@ exemption outlived it. An entry here that stops matching means the two files
 diverged — the normal, permitted end state for two apps' files — so it is silent.
 
 **`lib/today.ts` was the entry the plan named, and it is not one.** It is no
-longer byte-identical: web reads `partsOf` from `@/data/timeline` and mobile from
-`@jojo/service/data/timeline`, which canonicalise to the same thing, but its
+longer byte-identical: web read `partsOf` from `@/data/timeline` and mobile from
+`@jojo/service/data/timeline` (both read `@jojo/service/core/dates` since
+2026-11-29), which canonicalised to the same thing, but its
 header comment names the tree it is describing and the two trees now have
 different names. It is a near-twin, and a near-twin is exactly what this guard
 does not claim to catch. Its duplication is intended anyway — D26 makes the clock

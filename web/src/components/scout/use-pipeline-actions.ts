@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PipelineDraft } from '@/components/scout/PipelineDialog'
-import type { Pipeline } from '@/data/scout'
+import type { Pipeline } from '@jojo/service/core/model'
 import type { useScout } from '@jojo/service/react/use-scout'
 import type { PipelinesState } from '@jojo/service/react/use-pipelines'
 import { useToast } from '@/lib/toast-context'

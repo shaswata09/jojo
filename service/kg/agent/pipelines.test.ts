@@ -13,7 +13,15 @@ import { MutableSnapshot } from '../core/snapshot'
 import { edgeId } from '../core/ref'
 import { SCOUT_TOOLS, TWIN_TOOLS } from '../core/proposal'
 import type { ToolHost } from './execute'
-import { PIPELINE_PROMPTS, proposalTitle, proposingHost, toolsForKind } from './pipelines'
+import type { Pipeline } from '../core/model'
+import {
+  PIPELINE_PROMPTS,
+  pipelinePrompt,
+  proposalTitle,
+  proposingHost,
+  roundPrompt,
+  toolsForKind,
+} from './pipelines'
 
 type Call = { name: string; input: unknown }
 
@@ -32,7 +40,11 @@ function fakeHost(overrides: Partial<ToolHost> = {}) {
   return { host, calls }
 }
 
-const sink = { pipelineId: 'pipeline-1' as never, kind: 'twin' as const, rationale: () => 'because' }
+const sink = {
+  pipelineId: 'pipeline-1' as never,
+  kind: 'twin' as const,
+  rationale: () => 'because',
+}
 
 describe('what each pipeline is offered', () => {
   it('gives a twin every read and its own writes, and none of the scout’s', () => {
@@ -217,7 +229,9 @@ describe('refusing a job the person has already seen', () => {
    * something a small local model does reliably.
    */
   it('recognises a saved posting under a different spelling of its link', () => {
-    const { wrapped, calls } = scoutOn(withPosting('https://www.linkedin.com/jobs/view/4021234567/'))
+    const { wrapped, calls } = scoutOn(
+      withPosting('https://www.linkedin.com/jobs/view/4021234567/'),
+    )
     const result = wrapped.run('scout.posting.save' as never, {
       url: 'https://www.linkedin.com/jobs/search/?currentJobId=4021234567&keywords=x',
     })
@@ -227,10 +241,12 @@ describe('refusing a job the person has already seen', () => {
   })
 
   it('still proposes a job it has not seen', () => {
-    const { wrapped, calls } = scoutOn(withPosting('https://www.linkedin.com/jobs/view/4021234567/'))
-    expect(wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok).toBe(
-      true,
+    const { wrapped, calls } = scoutOn(
+      withPosting('https://www.linkedin.com/jobs/view/4021234567/'),
     )
+    expect(
+      wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok,
+    ).toBe(true)
     expect(calls).toHaveLength(1)
   })
 
@@ -253,9 +269,9 @@ describe('refusing a job the person has already seen', () => {
       updatedAt: at,
     })
     const { wrapped } = scoutOn(m)
-    expect(wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok).toBe(
-      false,
-    )
+    expect(
+      wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok,
+    ).toBe(false)
   })
 
   /*
@@ -316,7 +332,16 @@ describe('refusing a job the person has already seen', () => {
       m.putNode({
         id: 'proposal:9' as never,
         type: 'proposal',
-        props: { slug: 'z', kind: 'scout', tool: 'scout.posting.save', input: JSON.stringify(input), title: 'Save posting', rationale: '', status, proposedAt: at },
+        props: {
+          slug: 'z',
+          kind: 'scout',
+          tool: 'scout.posting.save',
+          input: JSON.stringify(input),
+          title: 'Save posting',
+          rationale: '',
+          status,
+          proposedAt: at,
+        },
         createdAt: at,
         updatedAt: at,
       })
@@ -328,20 +353,42 @@ describe('refusing a job the person has already seen', () => {
       const result = wrapped.run('scout.posting.save' as never, hej)
       expect(result.ok).toBe(false)
       expect(calls).toHaveLength(0)
-      if (!result.ok) expect(result.errors[0]?.message).toContain('already suggested from another board')
+      if (!result.ok)
+        expect(result.errors[0]?.message).toContain('already suggested from another board')
     })
 
     it('is refused when it is already an application', () => {
       const m = new MutableSnapshot()
-      m.putNode({ id: 'org:1' as never, type: 'organisation', props: { slug: 'ksu', name: 'Kansas State University' }, createdAt: at, updatedAt: at })
       m.putNode({
-        id: 'app:1' as never,
-        type: 'application',
-        props: { slug: 'ksu', role: 'Assistant Professor', roleTag: 'Assistant Professor', stage: 'draft', note: '', lastAction: '', lastActionAt: at, location: 'Manhattan, Kansas' } as never,
+        id: 'org:1' as never,
+        type: 'organisation',
+        props: { slug: 'ksu', name: 'Kansas State University' },
         createdAt: at,
         updatedAt: at,
       })
-      m.putEdge({ id: edgeId('app:1' as never, 'AT', 'org:1' as never), from: 'app:1' as never, rel: 'AT', to: 'org:1' as never, createdAt: at } as never)
+      m.putNode({
+        id: 'app:1' as never,
+        type: 'application',
+        props: {
+          slug: 'ksu',
+          role: 'Assistant Professor',
+          roleTag: 'Assistant Professor',
+          stage: 'draft',
+          note: '',
+          lastAction: '',
+          lastActionAt: at,
+          location: 'Manhattan, Kansas',
+        } as never,
+        createdAt: at,
+        updatedAt: at,
+      })
+      m.putEdge({
+        id: edgeId('app:1' as never, 'AT', 'org:1' as never),
+        from: 'app:1' as never,
+        rel: 'AT',
+        to: 'org:1' as never,
+        createdAt: at,
+      } as never)
       const { wrapped } = scoutOn(m)
       const result = wrapped.run('scout.posting.save' as never, hej)
       expect(result.ok).toBe(false)
@@ -350,7 +397,12 @@ describe('refusing a job the person has already seen', () => {
 
     it('still proposes a different search at the same employer', () => {
       const { wrapped } = scoutOn(proposalOf(cra))
-      expect(wrapped.run('scout.posting.save' as never, { ...hej, title: 'Associate Professor of Statistics' }).ok).toBe(true)
+      expect(
+        wrapped.run('scout.posting.save' as never, {
+          ...hej,
+          title: 'Associate Professor of Statistics',
+        }).ok,
+      ).toBe(true)
     })
   })
 
@@ -410,9 +462,9 @@ describe('refusing a job the person has already seen', () => {
       updatedAt: at,
     })
     const { wrapped, calls } = scoutOn(m)
-    expect(wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok).toBe(
-      false,
-    )
+    expect(
+      wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok,
+    ).toBe(false)
     expect(calls).toHaveLength(0)
   })
 
@@ -435,16 +487,16 @@ describe('refusing a job the person has already seen', () => {
       updatedAt: at,
     })
     const { wrapped } = scoutOn(m)
-    expect(wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok).toBe(
-      false,
-    )
+    expect(
+      wrapped.run('scout.posting.save' as never, { url: 'https://example.test/jobs/9' }).ok,
+    ).toBe(false)
   })
 
   it('does not dedupe a twin’s writes, which are not jobs', () => {
     const { host, calls } = fakeHost()
-    expect(proposingHost(host, sink).run('application.note.set' as never, { id: 'a', note: 'x' }).ok).toBe(
-      true,
-    )
+    expect(
+      proposingHost(host, sink).run('application.note.set' as never, { id: 'a', note: 'x' }).ok,
+    ).toBe(true)
     expect(calls).toHaveLength(1)
   })
 })
@@ -470,7 +522,13 @@ describe('naming a proposal', () => {
     withOrg.putNode({
       id: 'app:1' as never,
       type: 'application',
-      props: { slug: 'baylor-cs', role: 'CS', stage: 'draft', note: '', roleTag: 'Assistant Professor' } as never,
+      props: {
+        slug: 'baylor-cs',
+        role: 'CS',
+        stage: 'draft',
+        note: '',
+        roleTag: 'Assistant Professor',
+      } as never,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     })
@@ -492,6 +550,26 @@ describe('naming a proposal', () => {
     expect(proposalTitle(memory, 'application.note.set', {})).toBe('Edit note')
   })
 
+  it('says the verb alone for a record that has only a slug to its name', () => {
+    /*
+     * The card's subject comes from the tools layer's naming rule now, and that
+     * rule's general form ends in the slug — right for a toast that must name
+     * something, wrong for a card, which would read "… · buy-stamps". The card
+     * asks for the name a person gave and takes nothing in its place.
+     */
+    const withSticky = new MutableSnapshot()
+    withSticky.putNode({
+      id: 'sticky:1' as never,
+      type: 'stickyNote',
+      props: { slug: 'buy-stamps', text: 'Buy stamps', tone: 'amber' } as never,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    const verb = proposalTitle(withSticky, 'sticky.note.update', {})
+    expect(verb).not.toContain('·')
+    expect(proposalTitle(withSticky, 'sticky.note.update', { id: 'sticky:1' })).toBe(verb)
+  })
+
   it('uses what a create calls itself', () => {
     expect(proposalTitle(memory, 'timeline.item.create', { title: 'Follow up with Rice' })).toBe(
       'Add to the timeline · Follow up with Rice',
@@ -501,5 +579,141 @@ describe('naming a proposal', () => {
   it('does not crash on an input that is not an object', () => {
     expect(proposalTitle(memory, 'application.note.set', null)).toBeTruthy()
     expect(proposalTitle(memory, 'unknown.tool', {})).toBe('unknown.tool')
+  })
+})
+
+/*
+ * What ONE round is told: the kind's standing instructions plus this
+ * pipeline's own words. It was `promptFor`, a private function in the hook file
+ * (`react/use-pipelines.ts`), reachable only through a whole round; it is
+ * `roundPrompt` here now, so each sentence it adds can be held on its own.
+ */
+describe('what one round is told (roundPrompt)', () => {
+  const at = '2026-01-01T00:00:00.000Z'
+  const scout: Pipeline = {
+    id: 'pipeline:s',
+    name: 'Rust jobs in Berlin',
+    source: '—',
+    schedule: 'daily',
+    filter: '—',
+    enabled: true,
+    kind: 'scout',
+  }
+  const twin: Pipeline = { ...scout, id: 'pipeline:t', name: 'Me', kind: 'twin' }
+  const empty = () => new MutableSnapshot()
+
+  /** A profile holding only the two switches `sectorRule` reads. */
+  const withSectors = (includeAcademia: boolean, includeIndustry: boolean) => {
+    const m = new MutableSnapshot()
+    m.putNode({
+      id: 'profile:me' as never,
+      type: 'profile',
+      props: { slug: 'me', includeAcademia, includeIndustry } as never,
+      createdAt: at,
+      updatedAt: at,
+    })
+    return m
+  }
+
+  /** A CV in the Vault that nothing has been read from yet. */
+  const withUnreadCv = () => {
+    const m = new MutableSnapshot()
+    m.putNode({
+      id: 'file:cv' as never,
+      type: 'file',
+      props: {
+        slug: 'cv',
+        name: 'CV.pdf',
+        kind: 'pdf',
+        bucket: 'Applications',
+        size: '90 KB',
+      } as never,
+      createdAt: at,
+      updatedAt: at,
+    })
+    return m
+  }
+
+  it('opens with the kind’s standing instructions and names the search', () => {
+    expect(roundPrompt(scout, 'scout', empty())).toBe(
+      `${PIPELINE_PROMPTS.scout} The saved search is called “Rust jobs in Berlin”.`,
+    )
+  })
+
+  it('quotes what the person typed as their filter, and leaves a blank one out', () => {
+    const told = roundPrompt({ ...scout, filter: 'remote, Rust' }, 'scout', empty())
+    expect(told).toContain('The person described what matters to them as: “remote, Rust”.')
+    expect(roundPrompt(scout, 'scout', empty())).not.toContain('described what matters')
+  })
+
+  it('lists the boards that may be read, as addresses, and leaves a forbidden one out', () => {
+    const told = roundPrompt(
+      { ...scout, source: 'cra.org/ads, linkedin.com/jobs' },
+      'scout',
+      empty(),
+    )
+    expect(told.endsWith('The boards to read, one at a time: https://cra.org/ads.')).toBe(true)
+    expect(told).not.toContain('linkedin')
+  })
+
+  it('tells a search whose every board is forbidden to work from the records', () => {
+    const told = roundPrompt({ ...scout, source: 'linkedin.com/jobs' }, 'scout', empty())
+    expect(told).toContain(
+      'None of the boards this search names may be read automatically, so do not call board.search',
+    )
+    expect(told).not.toContain('The boards to read')
+  })
+
+  it('says a source that is prose is not an address, quoting it', () => {
+    const told = roundPrompt({ ...scout, source: 'the usual places' }, 'scout', empty())
+    expect(told).toContain(
+      'They described where to look as “the usual places”, which is not an address you can open',
+    )
+  })
+
+  it('appends the profile’s sector rule to a scout round, ahead of the boards', () => {
+    const told = roundPrompt({ ...scout, source: 'cra.org/ads' }, 'scout', withSectors(true, false))
+    const rule = told.indexOf('Only academic postings are wanted')
+    expect(rule).toBeGreaterThan(-1)
+    expect(rule).toBeLessThan(told.indexOf('The boards to read'))
+    // Both switches on is no preference, and says nothing.
+    expect(roundPrompt(scout, 'scout', withSectors(true, true))).toBe(
+      roundPrompt(scout, 'scout', empty()),
+    )
+  })
+
+  it('gives a twin neither the sector rule nor a board list', () => {
+    const told = roundPrompt({ ...twin, source: 'cra.org/ads' }, 'twin', withSectors(true, false))
+    expect(told).not.toContain('Only academic postings')
+    expect(told).not.toContain('The boards to read')
+  })
+
+  it('tells an auto twin its writes land, and tells a scout the same thing either way', () => {
+    expect(
+      roundPrompt(twin, 'twin', empty(), { auto: true }).startsWith(pipelinePrompt('twin', true)),
+    ).toBe(true)
+    expect(roundPrompt(twin, 'twin', empty()).startsWith(PIPELINE_PROMPTS.twin)).toBe(true)
+    expect(roundPrompt(scout, 'scout', empty(), { auto: true })).toBe(
+      roundPrompt(scout, 'scout', empty()),
+    )
+  })
+
+  it('hands a twin the gaps it computed, counting only a document that can be opened', () => {
+    const read = 'Read “CV.pdf” with vault.file.read'
+    // Absent `hasDocument` means the record is believed, and this one has no bytes on it.
+    expect(roundPrompt(twin, 'twin', withUnreadCv())).not.toContain(read)
+    expect(roundPrompt(twin, 'twin', withUnreadCv(), { hasDocument: () => false })).not.toContain(
+      read,
+    )
+    const seen: string[] = []
+    const told = roundPrompt(twin, 'twin', withUnreadCv(), {
+      hasDocument: (fileId) => {
+        seen.push(fileId)
+        return true
+      },
+    })
+    expect(told).toContain(read)
+    // Asked by id, which is what the web's blob index is keyed on.
+    expect(seen).toEqual(['file:cv'])
   })
 })

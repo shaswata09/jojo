@@ -123,10 +123,7 @@ const searches: [string, Search][] = [
     'ten sent, two replied, two calls',
     { applications: [...many(2, { ...replied, stage: 'interview' }), ...many(8)] },
   ],
-  [
-    'ten sent, five replied, none a call',
-    { applications: [...many(5, replied), ...many(5)] },
-  ],
+  ['ten sent, five replied, none a call', { applications: [...many(5, replied), ...many(5)] }],
   [
     'referrals and postdocs far ahead of job boards and industry',
     {
@@ -136,7 +133,13 @@ const searches: [string, Search][] = [
       ],
     },
   ],
-  ['every follow-up done, a day ago', { applications: [app({ ...replied, daysAgo: 1 })], timeline: [followUp('2026-09-01', '2026-09-02')] }],
+  [
+    'every follow-up done, a day ago',
+    {
+      applications: [app({ ...replied, daysAgo: 1 })],
+      timeline: [followUp('2026-09-01', '2026-09-02')],
+    },
+  ],
 ]
 
 describe('the next steps, through the catalog', () => {
@@ -169,7 +172,11 @@ describe('the next steps, through the catalog', () => {
 
 describe('the search-health radar, through the catalog', () => {
   it.each(searches)('says what searchHealthFor says: %s', (_, s) => {
-    for (const a of searchHealthFor({ applications: s.applications, timeline: s.timeline ?? [], today: TODAY })) {
+    for (const a of searchHealthFor({
+      applications: s.applications,
+      timeline: s.timeline ?? [],
+      today: TODAY,
+    })) {
       expect(en.health(a)).toEqual({ axis: a.axis, basis: a.basis, suggestion: a.suggestion })
       expect(en.axis(a.id)).toBe(a.axis)
     }

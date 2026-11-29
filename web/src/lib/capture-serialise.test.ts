@@ -62,7 +62,9 @@ function lift(name: string, ...scope: string[]): (...values: unknown[]) => unkno
   }
   if (end === -1) throw new Error(`could not find the end of ${name}`)
   // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
-  return new Function(...scope, `${code.slice(at, end)}; return ${name}`) as (...values: unknown[]) => unknown
+  return new Function(...scope, `${code.slice(at, end)}; return ${name}`) as (
+    ...values: unknown[]
+  ) => unknown
 }
 
 describe('the last look at the returned string', () => {
@@ -121,7 +123,8 @@ describe('elements whose text the serialiser writes literally', () => {
   })
 
   it('become a <pre> of the same text, which is escaped when written out', () => {
-    const payload = '</xmp><script>alert(1)</script><img src=x onerror=alert(1)><style>@import url(http://e.test/x.css)</style>'
+    const payload =
+      '</xmp><script>alert(1)</script><img src=x onerror=alert(1)><style>@import url(http://e.test/x.css)</style>'
     const found = ['XMP', 'NOEMBED', 'NOFRAMES', 'PLAINTEXT'].map((tag) => element(tag, payload))
     let selector = ''
     const doc = {
@@ -134,21 +137,44 @@ describe('elements whose text the serialiser writes literally', () => {
     const escapeRawText = lift('escapeRawText', 'doc', 'inert')(doc, inert) as () => void
     escapeRawText()
 
-    expect(selector.split(',').map((s) => s.trim()).sort()).toEqual(['noembed', 'noframes', 'plaintext', 'xmp'])
+    expect(
+      selector
+        .split(',')
+        .map((s) => s.trim())
+        .sort(),
+    ).toEqual(['noembed', 'noframes', 'plaintext', 'xmp'])
     for (const node of found) {
       expect(node.replacedBy?.tagName, node.tagName).toBe('PRE')
       expect(node.replacedBy?.textContent, node.tagName).toBe(payload)
     }
     // Hidden where browsers never showed the original.
-    expect(found.map((node) => 'hidden' in (node.replacedBy?.attributes ?? {}))).toEqual([false, true, true, false])
+    expect(found.map((node) => 'hidden' in (node.replacedBy?.attributes ?? {}))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ])
   })
 
   it('leave no raw-text element unhandled between them and the strip list', () => {
     // The HTML serialiser's literal-text set. `style` is written back from the
     // CSSOM with `<` escaped (see `rulesOf`); the rest are stripped or escaped.
-    const literal = ['style', 'script', 'xmp', 'iframe', 'noembed', 'noframes', 'plaintext', 'noscript']
+    const literal = [
+      'style',
+      'script',
+      'xmp',
+      'iframe',
+      'noembed',
+      'noframes',
+      'plaintext',
+      'noscript',
+    ]
     const stripped: readonly string[] = CAPTURE_STRIP_TAGS
-    const escaped = /querySelectorAll\('([^']*)'\)\) \{\s*const pre/.exec(code)?.[1].split(',').map((s) => s.trim()) ?? []
+    const escaped =
+      /querySelectorAll\('([^']*)'\)\) \{\s*const pre/
+        .exec(code)?.[1]
+        .split(',')
+        .map((s) => s.trim()) ?? []
     for (const tag of literal) {
       expect(tag === 'style' || stripped.includes(tag) || escaped.includes(tag), tag).toBe(true)
     }
@@ -189,7 +215,12 @@ describe('a kept page written out as a file', () => {
   })
 
   it('neutralises every spelling of the two tags the parser would read', () => {
-    for (const tag of ['<META http-equiv=refresh content=0;url=http://e/>', '<meta\thttp-equiv="refresh">', '<link/rel=preconnect href=http://e/>', '<LINK\nrel=dns-prefetch href=//e>']) {
+    for (const tag of [
+      '<META http-equiv=refresh content=0;url=http://e/>',
+      '<meta\thttp-equiv="refresh">',
+      '<link/rel=preconnect href=http://e/>',
+      '<LINK\nrel=dns-prefetch href=//e>',
+    ]) {
       const out = saved(`<!doctype html><head>${tag}</head>`)
       expect(out.slice(out.indexOf('-->')).match(/<meta\b/gi), tag).toHaveLength(3)
       expect(out, tag).not.toMatch(/<link\b/i)
@@ -199,7 +230,10 @@ describe('a kept page written out as a file', () => {
   it('opens with its own head whatever precedes the page’s doctype', () => {
     for (const lead of ['﻿', ' ', ' ', '<!-->', '<!-- a --!>']) {
       const out = saved(`${lead}<!doctype html><img src="http://evil.test/b">`)
-      expect(out.indexOf('http-equiv="Content-Security-Policy"'), JSON.stringify(lead)).toBeLessThan(out.indexOf(lead === '﻿' ? '<img' : lead))
+      expect(
+        out.indexOf('http-equiv="Content-Security-Policy"'),
+        JSON.stringify(lead),
+      ).toBeLessThan(out.indexOf(lead === '﻿' ? '<img' : lead))
       expect(out.startsWith('<!doctype html>\n<!-- Saved by the jojo extension')).toBe(true)
     }
   })

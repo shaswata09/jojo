@@ -1,11 +1,5 @@
 import { useMemo } from 'react'
-import {
-  cvMessages,
-  cvPasses,
-  mergeBackground,
-  missedMessages,
-  readCv,
-} from '../agent/read-cv'
+import { cvMessages, cvPasses, mergeBackground, missedMessages, readCv } from '../agent/read-cv'
 import type { BackgroundDraft, RelationDraft } from '../agent/read-cv'
 import { linkProfile } from '../agent/link-profile'
 import type { LinkResult } from '../agent/link-profile'
@@ -59,7 +53,6 @@ import type { Cancellation } from '../agent/loop'
  * first. A version of this that called `profile.background.add` itself would
  * make that sentence false.
  */
-
 
 /**
  * Sending one turn to whichever model is configured.
@@ -165,7 +158,13 @@ export function readCvWith<S extends Cancellation>({
   turn,
   readDocument,
 }: ReadCvDeps<S>): (options: ReadCvOptions<S>) => Promise<CvOutcome> {
-  return async ({ fileId, name, settings, onStep, signal }: ReadCvOptions<S>): Promise<CvOutcome> => {
+  return async ({
+    fileId,
+    name,
+    settings,
+    onStep,
+    signal,
+  }: ReadCvOptions<S>): Promise<CvOutcome> => {
     /* ----------------------------- 1. read ----------------------------- */
     onStep?.('Opening the document')
     const document = await readDocument(fileId)
@@ -233,9 +232,7 @@ export function readCvWith<S extends Cancellation>({
     if (merged.length === 0) {
       return {
         ok: false,
-        reason:
-          skipped[0] ??
-          'Nothing in that document could be read as a fact about you.',
+        reason: skipped[0] ?? 'Nothing in that document could be read as a fact about you.',
       }
     }
 
@@ -248,12 +245,7 @@ export function readCvWith<S extends Cancellation>({
      */
     if (!signal?.aborted && (passes.length > 1 || skipped.length > 0)) {
       onStep?.('Checking for anything missed')
-      const reply = await turn(
-        settings,
-        missedMessages(name, markdown, merged, kind),
-        [],
-        signal,
-      )
+      const reply = await turn(settings, missedMessages(name, markdown, merged, kind), [], signal)
       if (reply.ok && reply.text !== null && reply.text.trim() !== '') {
         const read = readCv(reply.text)
         // A second look that finds nothing is the commonest correct outcome,

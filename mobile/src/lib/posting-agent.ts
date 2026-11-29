@@ -9,10 +9,11 @@ import {
   postingMessages,
 } from '@jojo/service/agent/read-posting'
 import type { PostingDraft } from '@jojo/service/agent/read-posting'
-import { canonicalPostingUrl } from '@jojo/service/core/capture'
+import { canonicalPostingUrl } from '@jojo/service/core/posting-url'
 import { sizeLabel } from '@jojo/service/core/files'
+import { bareHost } from '@jojo/service/core/url'
 import { useVault } from '@/lib/store-context'
-import type { VaultFile } from '@jojo/service/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { writeCapture } from '@/lib/capture'
 import { agentTurn } from '@/lib/llm'
 import type { ModelSettings } from '@/lib/llm'
@@ -75,11 +76,10 @@ export type ReadPostingOptions = {
 function nameFor(draft: PostingDraft, url: string): string {
   const stem = [draft.org, draft.role].filter(Boolean).join(' — ')
   if (stem) return `${stem}.html`
-  try {
-    return `${new URL(url).hostname.replace(/^www\./, '')}.html`
-  } catch {
-    return 'Job posting.html'
-  }
+  // `bareHost` is null for a string that does not parse, which is the only case
+  // the generic name is for.
+  const host = bareHost(url)
+  return host === null ? 'Job posting.html' : `${host}.html`
 }
 
 export function useReadPosting(): (options: ReadPostingOptions) => Promise<PostingOutcome> {

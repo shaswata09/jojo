@@ -13,7 +13,7 @@ import { IconButton } from '@/components/ui/Button'
 import { TourTarget } from '@/components/tour/TourTarget'
 import { MenuSheet } from '@/components/ui/Menu'
 import { Txt } from '@/components/ui/Text'
-import { bucketOf } from '@jojo/service/data/timeline'
+import { bucketOf } from '@jojo/service/core/dates'
 import { useCreateActions, useRunCreateAction } from '@/lib/create-actions'
 import { navigationRef } from '@/navigation/ref'
 import { useApplications, useScout, useTimeline } from '@/lib/store-context'
@@ -28,7 +28,7 @@ import { GraphScreen } from '@/screens/GraphScreen'
 import { GuideScreen } from '@/screens/guide/GuideScreen'
 import { JobScoutScreen } from '@/screens/JobScoutScreen'
 import { MoreScreen } from '@/screens/MoreScreen'
-import { hostOf } from '@jojo/service/core/capture'
+import { exactHost } from '@jojo/service/core/capture'
 import { PostingBrowserScreen } from '@/screens/PostingBrowserScreen'
 import { ProfileScreen } from '@/screens/ProfileScreen'
 import { SearchScreen } from '@/screens/SearchScreen'
@@ -370,7 +370,7 @@ export function RootNavigator() {
           name="PostingBrowser"
           component={PostingBrowserScreen}
           options={({ route }) => ({
-            title: hostOf(route.params.url),
+            title: exactHost(route.params.url),
             headerBackTitle: '',
           })}
         />

@@ -17,8 +17,14 @@ const NOW = '2026-10-12T09:00:00.000Z'
 
 function world() {
   const driver = {
-    open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
-    readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
+    open: async () => ({
+      ok: true as const,
+      value: { version: 1, from: 0, migrated: [], crossTab: false },
+    }),
+    readAll: async () => ({
+      ok: true as const,
+      value: { nodes: [], edges: [], meta: [], ops: [] },
+    }),
     commit: async () => ({ ok: true as const, value: undefined }),
     replace: async () => ({ ok: true as const, value: undefined }),
     seedIfPristine: async () => ({ ok: true as const, value: true }),
@@ -32,7 +38,14 @@ function world() {
   const repo = createRepository({
     driver: driver as unknown as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
@@ -52,10 +65,17 @@ const formatted = (w: ReturnType<typeof world>) => {
     note: 'Ask about it',
     noteFormat: '0-3:b::',
   }).output as NodeId
-  const person = w.run('vault.person.create', { name: 'Anita', note: 'Ask about it', noteFormat: '0-3:b::' })
-    .output as NodeId
-  const app = w.run('application.create', { org: 'Rice', role: 'AP', roleTag: 'Faculty', stage: 'interview' })
-    .output as NodeId
+  const person = w.run('vault.person.create', {
+    name: 'Anita',
+    note: 'Ask about it',
+    noteFormat: '0-3:b::',
+  }).output as NodeId
+  const app = w.run('application.create', {
+    org: 'Rice',
+    role: 'AP',
+    roleTag: 'Faculty',
+    stage: 'interview',
+  }).output as NodeId
   w.run('application.update', {
     id: app,
     stage: 'offer',
@@ -93,14 +113,19 @@ describe('Undo (Q268)', () => {
     ] as const) {
       const w = world()
       const id = w.run(tool, { ...extra, note: 'Ask about' }).output as NodeId
-      const update = tool === 'timeline.item.create' ? 'timeline.item.update' : 'vault.person.update'
+      const update =
+        tool === 'timeline.item.create' ? 'timeline.item.update' : 'vault.person.update'
       const bolded = w.run(update, { id, note: 'Ask about', noteFormat: '0-3:b::' })
       // The phone, later, adds to the text alone; the bold stays on "Ask".
       w.run(update, { id, note: 'Ask about it' })
 
       expect(bolded.undo?.()).toBe('nothing')
       const props = w.repo.getSnapshot().node(id)?.props as { note: string; noteFormat?: never }
-      expect(runsOf(props.note, props.noteFormat).filter((r) => r.bold).map((r) => r.text)).toEqual(['Ask'])
+      expect(
+        runsOf(props.note, props.noteFormat)
+          .filter((r) => r.bold)
+          .map((r) => r.text),
+      ).toEqual(['Ask'])
     }
   })
 })

@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { STAGES } from '@jojo/service/data/seed'
+import { STAGES } from '@jojo/service/core/model'
 import { hoveredColumn } from '@/lib/board-drop'
 import { keyboardOverlap } from '@/lib/keyboard-overlap'
 
@@ -150,7 +150,9 @@ describe('a blocked button beside text', () => {
     const field = read('components/ui/Field.tsx')
     expect(field).toMatch(/<View style=\{stacked \? styles\.settingStacked : styles\.settingRow\}>/)
     expect(field).toMatch(/<View style=\{stacked \? undefined : s\.fill\}>/)
-    const settings = read('screens/SettingsScreen.tsx')
+    // The data panel, where the Reset row went when the Settings screen was
+    // split into a file per panel (review mob-5).
+    const settings = read('components/settings/DataPanel.tsx')
     expect(settings).toMatch(
       /focusId="settings\.data\.reset"[\s\S]{0,200}stacked=\{isEmpty\}[\s\S]{0,300}blocker=\{isEmpty \? t\('settings\.data\.resetBlocker'\)/,
     )

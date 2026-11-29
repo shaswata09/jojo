@@ -94,7 +94,12 @@ describe('the interval', () => {
 
   it('never leaves 0–1', () => {
     // Floating point at n = 1 lands just under zero, which formats as '-0%'.
-    for (const [c, o] of [[0, 1], [1, 1], [1, 2], [0, 3]]) {
+    for (const [c, o] of [
+      [0, 1],
+      [1, 1],
+      [1, 2],
+      [0, 3],
+    ]) {
       const i = wilson(c!, o!)
       expect(i.low).toBeGreaterThanOrEqual(0)
       expect(i.high).toBeLessThanOrEqual(1)
@@ -118,7 +123,11 @@ describe('refusing to compare', () => {
      * Bundling those into an "unknown" arm invents a slice nobody chose and
      * then reports findings about it.
      */
-    const rows = [...arm('Referral', 5, 5), ...arm('Job board', 5, 0), ...Array.from({ length: 20 }, () => app({}))]
+    const rows = [
+      ...arm('Referral', 5, 5),
+      ...arm('Job board', 5, 0),
+      ...Array.from({ length: 20 }, () => app({})),
+    ]
     const found = compare(rows, REPLIED)
     expect(found?.arms.map((a) => a.label).sort()).toEqual(['Job board', 'Referral'])
     expect(found?.arms.reduce((t, a) => t + a.of, 0)).toBe(10)
@@ -227,7 +236,11 @@ describe('the splits the app actually makes', () => {
     const drafts = Array.from({ length: 30 }, () =>
       app({ stage: 'draft', source: 'Referral', appliedOn: undefined }),
     )
-    const found = comparisonsFor([...arm('Referral', 20, 16), ...arm('Job board', 40, 4), ...drafts])
+    const found = comparisonsFor([
+      ...arm('Referral', 20, 16),
+      ...arm('Job board', 40, 4),
+      ...drafts,
+    ])
     const source = found.find((c) => c.dimension === 'where they came from')
     expect(source?.arms.find((a) => a.label === 'Referral')?.of).toBe(20)
   })
@@ -257,7 +270,8 @@ describe('many looks at the same records', () => {
       roleTag: ROLES[Math.floor(rnd() * ROLES.length)] as Application['roleTag'],
       firstReplyOn: rnd() < p ? '2026-08-15' : undefined,
     })
-  const falseFinding = (rows: readonly Application[]) => comparisonsFor(rows).some((c) => c.confident)
+  const falseFinding = (rows: readonly Application[]) =>
+    comparisonsFor(rows).some((c) => c.confident)
 
   it('rarely invents a finding from a search with no real difference', () => {
     /*
@@ -323,6 +337,9 @@ describe('many looks at the same records', () => {
 
   it('still finds a difference that is really there', () => {
     const found = comparisonsFor([...arm('Referral', 20, 16), ...arm('Job board', 40, 4)])
-    expect(found.find((c) => c.measure === 'replied' && c.dimension === 'where they came from')?.confident).toBe(true)
+    expect(
+      found.find((c) => c.measure === 'replied' && c.dimension === 'where they came from')
+        ?.confident,
+    ).toBe(true)
   })
 })

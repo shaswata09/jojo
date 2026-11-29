@@ -32,7 +32,10 @@ function previewWidth() {
 
 /** The `lg` column and the modal's share of it, read out of index.css. */
 function sharedModal() {
-  const lg = /@media \(min-width: 64rem\)\s*\{\s*:root\s*\{\s*--page-content: calc\(min\(100vw, (\d+)px\) - ([\d.]+)rem - (\d+)px - ([\d.]+)rem\);/.exec(css)
+  const lg =
+    /@media \(min-width: 64rem\)\s*\{\s*:root\s*\{\s*--page-content: calc\(min\(100vw, (\d+)px\) - ([\d.]+)rem - (\d+)px - ([\d.]+)rem\);/.exec(
+      css,
+    )
   const share = /--modal-width: calc\(var\(--page-content\) \* ([\d.]+)\);/.exec(css)
   if (!lg || !share) throw new Error('index.css no longer spells the shell widths this reads')
   const [, cap, pad, rail, gap] = lg.map(Number)

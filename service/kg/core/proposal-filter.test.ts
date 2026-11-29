@@ -19,7 +19,9 @@ import type { ProposalFilter } from './proposal-filter'
 import type { Proposal } from './model-scout'
 
 let n = 0
-const card = (over: Partial<Proposal> & { org?: string; location?: string; summary?: string } = {}): Proposal => {
+const card = (
+  over: Partial<Proposal> & { org?: string; location?: string; summary?: string } = {},
+): Proposal => {
   const { org, location, summary, ...rest } = over
   n += 1
   return {
@@ -42,10 +44,20 @@ const card = (over: Partial<Proposal> & { org?: string; location?: string; summa
   } as Proposal
 }
 const reading = (fields: Record<string, string>, keywords: { id: string; name: string }[] = []) =>
-  JSON.stringify({ ok: true, fields, keywords, missing: [], via: 'reader', readAt: '2026-11-20T09:01:00Z' })
+  JSON.stringify({
+    ok: true,
+    fields,
+    keywords,
+    missing: [],
+    via: 'reader',
+    readAt: '2026-11-20T09:01:00Z',
+  })
 
 const facts = (p: Proposal, pipeline = 'Faculty search') => proposalFacts(p, pipeline)
-const filter = (over: Partial<ProposalFilter>): ProposalFilter => ({ ...NO_PROPOSAL_FILTER, ...over })
+const filter = (over: Partial<ProposalFilter>): ProposalFilter => ({
+  ...NO_PROPOSAL_FILTER,
+  ...over,
+})
 
 describe('which suggestions still need the person', () => {
   it('keeps a pending card active, and closes a discarded or failed one', () => {
@@ -154,7 +166,12 @@ describe('filtering the suggestions', () => {
   })
 
   it('offers only the values some card carries, most common first, types in a fixed order', () => {
-    const facets = proposalFacets(all, NO_PROPOSAL_FILTER, (id) => `name of ${id}`, (t) => t)
+    const facets = proposalFacets(
+      all,
+      NO_PROPOSAL_FILTER,
+      (id) => `name of ${id}`,
+      (t) => t,
+    )
     expect(facets.pipelines.map((v) => [v.value, v.label, v.count])).toEqual([
       ['pipe:2', 'name of pipe:2', 2],
       ['pipe:1', 'name of pipe:1', 1],
@@ -169,7 +186,12 @@ describe('filtering the suggestions', () => {
   })
 
   it('keeps a picked value listed after its last card has gone, so it can be turned off', () => {
-    const facets = proposalFacets([], filter({ roleTags: ['Lecturer'], keywords: ['label:gone'] }), (id) => id, (t) => t)
+    const facets = proposalFacets(
+      [],
+      filter({ roleTags: ['Lecturer'], keywords: ['label:gone'] }),
+      (id) => id,
+      (t) => t,
+    )
     expect(facets.roleTags).toEqual([{ value: 'Lecturer', label: 'Lecturer', count: 0 }])
     expect(facets.keywords).toEqual([{ value: 'label:gone', label: 'label:gone', count: 0 }])
   })

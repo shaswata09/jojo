@@ -29,8 +29,8 @@
  * `kg/core` is pure TypeScript — no DOM, no Node, and no wall-clock reads, all
  * checked by `scripts/check-platform.mjs`. So the stamp every event needs comes
  * in as an argument, and the UTF-8 byte counting that line folding requires is
- * written out longhand rather than borrowed from `TextEncoder`, exactly as
- * `backup.ts` hand-rolls base64 for the same reason.
+ * written out longhand (`utf8Size` in `core/utf8.ts`) rather than borrowed from
+ * `TextEncoder`, exactly as `backup.ts` hand-rolls base64 for the same reason.
  *
  * ## Times are floating, deliberately
  *
@@ -45,6 +45,7 @@
 import { addDays } from './dates'
 import { displayName } from './model'
 import type { Application, Instant, OfferApplication, TimelineItem, TimelineKind } from './model'
+import { utf8Size } from './utf8'
 
 /** What the calendar file is called when it lands in someone's downloads. */
 export const ICS_FILENAME = 'jojo-dates.ics'
@@ -108,14 +109,6 @@ function escapeText(value: string): string {
   )
 }
 
-/** UTF-8 length of one code point, without a `TextEncoder` to ask. */
-function byteLength(codePoint: number): number {
-  if (codePoint < 0x80) return 1
-  if (codePoint < 0x800) return 2
-  if (codePoint < 0x10000) return 3
-  return 4
-}
-
 /**
  * Content lines are folded at 75 OCTETS, not 75 characters — and the split may
  * not land inside a character.
@@ -134,7 +127,7 @@ function fold(line: string): string {
   let limit = 75
 
   for (const ch of line) {
-    const size = byteLength(ch.codePointAt(0) ?? 0)
+    const size = utf8Size(ch.codePointAt(0) ?? 0)
     if (bytes + size > limit) {
       out.push(current)
       current = ''
@@ -258,9 +251,7 @@ function offersOf(input: Omit<CalendarInput, 'at'>): OfferApplication[] {
       a.stage !== 'closed' &&
       !input.items.some(
         (i) =>
-          i.kind === 'deadline' &&
-          i.date === a.offer?.respondBy &&
-          i.applicationIds.includes(a.id),
+          i.kind === 'deadline' && i.date === a.offer?.respondBy && i.applicationIds.includes(a.id),
       ),
   )
 }

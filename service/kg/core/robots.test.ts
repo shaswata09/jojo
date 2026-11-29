@@ -32,7 +32,9 @@ describe('reading a robots.txt', () => {
   }
 
   it('reads nothing into a file that is not a robots.txt', () => {
-    expect(parseRobots('<!doctype html><html><body><a href="/x">x</a></body></html>')).toEqual(ALLOW_ALL)
+    expect(parseRobots('<!doctype html><html><body><a href="/x">x</a></body></html>')).toEqual(
+      ALLOW_ALL,
+    )
     expect(parseRobots('')).toEqual(ALLOW_ALL)
   })
 
@@ -43,7 +45,9 @@ describe('reading a robots.txt', () => {
   })
 
   it('knows where a site keeps it', () => {
-    expect(robotsAddress('https://careercenter.cra.org/jobs?page=2')).toBe('https://careercenter.cra.org/robots.txt')
+    expect(robotsAddress('https://careercenter.cra.org/jobs?page=2')).toBe(
+      'https://careercenter.cra.org/robots.txt',
+    )
     expect(robotsAddress('http://localhost:8877/jobs')).toBe('http://localhost:8877/robots.txt')
     expect(robotsAddress('ftp://a.test/x')).toBeNull()
     expect(robotsAddress('nonsense')).toBeNull()

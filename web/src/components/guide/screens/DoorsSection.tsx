@@ -4,7 +4,7 @@ import { Panel, PanelTitle } from '@/components/common/Panel'
 import { Kbd } from '@/components/guide/Kbd'
 import { Doors } from '@/components/guide/screens/Doors'
 import { Code, Go } from '@/components/guide/screens/ScreenParts'
-import { S } from '@/components/guide/screens/sections'
+import { SCREEN_IDS as S } from '@/lib/guide-sections'
 import {
   applicationsPath,
   assistantPath,

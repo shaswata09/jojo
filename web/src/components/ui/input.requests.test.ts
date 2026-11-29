@@ -37,7 +37,9 @@ describe('Q298 — placeholders read as placeholders, not as entered values', ()
   })
 
   it('is what the background forms are built from', () => {
-    expect(background).toMatch(/import \{ Field, TextareaField \} from '@\/components\/common\/Field'/)
+    expect(background).toMatch(
+      /import \{ Field, TextareaField \} from '@\/components\/common\/Field'/,
+    )
     expect(field).toContain("import { Input } from '@/components/ui/input'")
     expect(field).toContain("import { Textarea } from '@/components/ui/textarea'")
     expect(background).toMatch(/placeholder=\{t\('background\.form\.whenPlaceholder'\)\}/)

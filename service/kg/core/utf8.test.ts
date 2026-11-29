@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { decodeUtf8 } from './utf8'
+import { decodeUtf8, utf8Length, utf8Size } from './utf8'
 
 /*
  * Declared rather than imported, because this package compiles with
@@ -123,5 +123,54 @@ describe('decodeUtf8', () => {
         oracle.decode(new Uint8Array(bytes)),
       )
     }
+  })
+})
+
+/*
+ * The lengths, against the same oracle and for the same reason: Node has a
+ * `TextEncoder` and the phone does not, so what is worth asserting is agreement
+ * with the real encoder rather than with a table the author also wrote.
+ */
+describe('utf8Length and utf8Size', () => {
+  const encoded = (text: string) => new TextEncoder().encode(text).byteLength
+
+  it('agrees with the platform encoder at every width', () => {
+    for (const text of [
+      '',
+      'CV.pdf',
+      'é',
+      'Rice — Statistics',
+      '履歴書',
+      '𝄞',
+      'a\u00e9\u20ac\ud834\udd1e',
+    ]) {
+      expect(utf8Length(text), text).toBe(encoded(text))
+    }
+  })
+
+  it('changes width exactly where UTF-8 does', () => {
+    // Either side of each boundary, which is where an off-by-one would sit.
+    const edges: [number, number][] = [
+      [0x00, 1],
+      [0x7f, 1],
+      [0x80, 2],
+      [0x7ff, 2],
+      [0x800, 3],
+      [0xffff, 3],
+      [0x10000, 4],
+      [0x10ffff, 4],
+    ]
+    for (const [codePoint, size] of edges) {
+      expect(utf8Size(codePoint), codePoint.toString(16)).toBe(size)
+      // None of these is a surrogate, so each is a string the encoder takes as it is.
+      expect(encoded(String.fromCodePoint(codePoint)), codePoint.toString(16)).toBe(size)
+    }
+  })
+
+  it('counts a surrogate pair once, and a lone surrogate as the replacement it becomes', () => {
+    expect(utf8Length('\ud83d\ude00')).toBe(4)
+    // An encoder writes U+FFFD for half a pair: three bytes, not one or four.
+    expect(utf8Length('\ud83d')).toBe(encoded('\ud83d'))
+    expect(utf8Length('a\ude00b')).toBe(encoded('a\ude00b'))
   })
 })

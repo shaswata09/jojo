@@ -10,6 +10,23 @@ import type { PostingReading } from './model-scout'
 export const LINK_CATEGORY_VALUES = ['Posting', 'Institution', 'Person', 'Guide'] as const
 export type LinkCategory = (typeof LINK_CATEGORY_VALUES)[number]
 
+/**
+ * Spread from the model's value tuple rather than written out again.
+ *
+ * The list here is the UI's ordering — it is what the category filter renders
+ * left to right — and the tuple above is what `validate.ts` checks a
+ * stored row against. They were the same four strings written twice, which is
+ * one deploy away from a category that saves and never appears.
+ *
+ * A mutable array of the union, which is the type the filters and pickers in
+ * both apps are written against; the `as const` tuple is not assignable to it.
+ * It was declared in `data/vault.ts`, beside the demo links, until 2026-11-29 —
+ * as were `FILE_BUCKETS` and `SNIPPET_TAGS` below — so a screen that wanted the
+ * four category names imported them from the fixtures. They are the model's
+ * orderings and sit beside the tuples they are spread from.
+ */
+export const LINK_CATEGORIES: LinkCategory[] = [...LINK_CATEGORY_VALUES]
+
 export type VaultLink = {
   id: string
   title: string
@@ -52,6 +69,9 @@ export const FILE_BUCKET_VALUES = [
   'Admin',
 ] as const
 export type FileBucket = (typeof FILE_BUCKET_VALUES)[number]
+
+/** The drawers as the filters read them. See `LINK_CATEGORIES` for why it is a spread. */
+export const FILE_BUCKETS: FileBucket[] = [...FILE_BUCKET_VALUES]
 
 /**
  * `page` is the fifth, and it is the first kind whose bytes jojo produced rather
@@ -119,6 +139,9 @@ export const SNIPPET_TAG_VALUES = [
   'Teaching statement',
 ] as const
 export type SnippetTag = (typeof SNIPPET_TAG_VALUES)[number]
+
+/** The tags as the pickers read them. See `LINK_CATEGORIES` for why it is a spread. */
+export const SNIPPET_TAGS: SnippetTag[] = [...SNIPPET_TAG_VALUES]
 
 export type Snippet = {
   id: string

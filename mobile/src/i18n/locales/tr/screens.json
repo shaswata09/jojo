@@ -917,6 +917,7 @@
       "apiKeyHint": "Yalnızca bu cihazda saklanır. Asla bir yedeğe konmaz ve sağlayıcı dışında hiçbir yere gönderilmez.",
       "modelPlaceholder": "Bağlantıyı test ettiğinizde bulunur",
       "modelHint": "Sunucunun bildirdiği. Birden fazla model sunuyorsanız değiştirin.",
+      "modelHintUntested": "Bunu sunucudan doldurmak için bağlantıyı test edin ya da kimliği kendiniz yazın.",
       "savedAs": "Kayıt adı",
       "savedAsHint": "Bu sunucunun listedeki adı. Varsayılan olarak model adıdır.",
       "context": "Bağlam penceresi",

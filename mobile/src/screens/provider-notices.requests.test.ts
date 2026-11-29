@@ -14,7 +14,7 @@
  * - The privacy notice had no link from the phone. More now opens the
  *   published copy at core's `PRIVACY_URL`.
  */
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -27,6 +27,18 @@ const strip = (src: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
 const read = (file: string) => strip(readFileSync(path.join(HERE, file), 'utf8'))
+/**
+ * The Settings screen was split into a file per panel (review mob-5), so what
+ * these tests pinned in `SettingsScreen.tsx` is read where it moved to — and a
+ * "nowhere on Settings" claim is still made about all of it.
+ */
+const PANELS = '../components/settings'
+const everySettingsFile = () => [
+  'SettingsScreen.tsx',
+  ...readdirSync(path.join(HERE, PANELS))
+    .filter((f) => f.endsWith('.tsx'))
+    .map((f) => `${PANELS}/${f}`),
+]
 const screensEn = JSON.parse(
   readFileSync(path.join(HERE, '..', 'i18n', 'locales', 'en', 'screens.json'), 'utf8'),
 ) as {
@@ -35,13 +47,21 @@ const screensEn = JSON.parse(
 }
 
 describe('the cloud notice, in the reader’s language', () => {
-  const settings = read('SettingsScreen.tsx')
+  const notice = read(`${PANELS}/CloudTerms.tsx`)
 
   it('reads core’s sentences through this screen’s translator', () => {
-    expect(settings).toMatch(
+    expect(notice).toMatch(
       /cloudTerms\(provider, \(key, options\) => t\(`settings\.cloudNotice\.\$\{key\}`, options\)\)/,
     )
-    expect(settings).not.toMatch(/cloudTerms\(provider\)/)
+    // The `screens` catalog, which is where `settings.cloudNotice.*` lives.
+    expect(notice).toMatch(/const \{ t \} = useTranslation\('screens'\)/)
+    // And the model panel is what draws it, for a cloud provider.
+    expect(read(`${PANELS}/ModelPanel.tsx`)).toMatch(
+      /\{provider\.cloud \? <CloudTerms provider=\{provider\} \/> : null\}/,
+    )
+    for (const file of everySettingsFile()) {
+      expect(read(file), file).not.toMatch(/cloudTerms\(provider\)/)
+    }
   })
 
   it('holds the notice in the English core writes it in', () => {
@@ -51,7 +71,7 @@ describe('the cloud notice, in the reader’s language', () => {
 
 describe('a model server somewhere else', () => {
   it('gets a notice under the address when it is not on this phone’s network', () => {
-    const settings = read('SettingsScreen.tsx')
+    const settings = read(`${PANELS}/ModelPanel.tsx`)
     expect(settings).toMatch(/!provider\.fixedEndpoint && isRemoteEndpoint\(endpoint\) \?/)
     expect(settings).toContain("t('settings.model.remote')")
     expect(screensEn.settings.model['remote']).toMatch(/not on this device or your local network/)

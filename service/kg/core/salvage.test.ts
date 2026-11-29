@@ -189,24 +189,35 @@ describe('briefs and the confirmation reference', () => {
   })
 
   it('accepts well-formed briefs', () => {
-    const briefs = [{ applicationId: 'application:1', highlights: ['teaching'], note: 'Due 15 Oct' }]
+    const briefs = [
+      { applicationId: 'application:1', highlights: ['teaching'], note: 'Due 15 Oct' },
+    ]
     const out = validateRows([personRow({ briefs })], [])
     expect(out.skipped).toEqual([])
     expect(out.nodes[0]?.props).toMatchObject({ briefs })
   })
 
   it('drops malformed briefs on restore and keeps the person', () => {
-    const out = validateRows([personRow({ briefs: [{ applicationId: 'application:1', highlights: 'teaching' }] })], [], {
-      salvage: true,
-    })
+    const out = validateRows(
+      [personRow({ briefs: [{ applicationId: 'application:1', highlights: 'teaching' }] })],
+      [],
+      {
+        salvage: true,
+      },
+    )
     expect(out.nodes).toHaveLength(1)
     expect(out.nodes[0]?.props).toMatchObject({ name: 'Prof. Ngozi Okafor' })
     expect(out.nodes[0]?.props).not.toHaveProperty('briefs')
-    expect(out.skipped[0]?.message).toBe('Came back without the highlights and notes kept for their applications.')
+    expect(out.skipped[0]?.message).toBe(
+      'Came back without the highlights and notes kept for their applications.',
+    )
   })
 
   it('refuses a brief past the bounds the tool enforces', () => {
-    const out = validateRows([personRow({ briefs: [{ applicationId: 'application:1', note: 'n'.repeat(5_000) }] })], [])
+    const out = validateRows(
+      [personRow({ briefs: [{ applicationId: 'application:1', note: 'n'.repeat(5_000) }] })],
+      [],
+    )
     expect(out.nodes).toEqual([])
   })
 })
@@ -222,7 +233,13 @@ describe('a snippet’s body formatting', () => {
     type: 'snippet',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    props: { slug: 'letter-rice', title: 'Letter for Rice', tag: 'Cover letter', body: 'Dear committee,', ...props },
+    props: {
+      slug: 'letter-rice',
+      title: 'Letter for Rice',
+      tag: 'Cover letter',
+      body: 'Dear committee,',
+      ...props,
+    },
   })
   const malformed = [{ start: 'zero', end: 4, bold: true }]
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { activeFilterCount, isUnfiled, unfiledCount, visibleFiles } from './filters'
 import type { FileFilters } from './filters'
-import type { VaultFile } from '@/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 
 const file = (id: string, patch: Partial<VaultFile> = {}): VaultFile => ({
   id,

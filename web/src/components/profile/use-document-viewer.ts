@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { VaultFile } from '@/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { useFileDelete } from '@/lib/use-file-delete'
 import { useVaultBlobs } from '@/lib/vault-blobs'
 

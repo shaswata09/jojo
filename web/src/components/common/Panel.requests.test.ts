@@ -25,7 +25,9 @@ const strip = (src: string) =>
 /** `{ 'sm:px': '5', px: '4', … }` for every padding and negative-margin utility in a class string. */
 const spacing = (classes: string) => {
   const out: Record<string, string> = {}
-  for (const m of classes.matchAll(/(?:^|\s)((?:sm:|lg:|xl:)?)(-?)(p|m)([xyblrt]?)-(\d+(?:\.\d+)?)\b/g)) {
+  for (const m of classes.matchAll(
+    /(?:^|\s)((?:sm:|lg:|xl:)?)(-?)(p|m)([xyblrt]?)-(\d+(?:\.\d+)?)\b/g,
+  )) {
     const [, bp, neg, kind, side, size] = m
     out[`${bp}${neg}${kind}${side}`] = size!
   }
@@ -45,7 +47,9 @@ const bleedsCleanly = (classes: string, sides: string[]) => {
   return s
 }
 
-const panelPadding = spacing(/className=\{cn\('surface rounded-lg ([^']*)'/.exec(strip(panel))?.[1] ?? '')
+const panelPadding = spacing(
+  /className=\{cn\('surface rounded-lg ([^']*)'/.exec(strip(panel))?.[1] ?? '',
+)
 
 describe('a scroller on a card’s edge (Q048)', () => {
   it('reads the panel’s padding', () => {
@@ -63,9 +67,10 @@ describe('a scroller on a card’s edge (Q048)', () => {
   })
 
   it('Owed this week puts its bar on the card’s right and bottom edges', () => {
-    const scroller = /className="(-mx-4 -mb-4 max-h-\[30rem\] overflow-x-hidden overflow-y-auto[^"]*)"/.exec(
-      strip(owedThisWeek),
-    )?.[1]
+    const scroller =
+      /className="(-mx-4 -mb-4 max-h-\[30rem\] overflow-x-hidden overflow-y-auto[^"]*)"/.exec(
+        strip(owedThisWeek),
+      )?.[1]
     expect(scroller).toBeDefined()
     const s = bleedsCleanly(scroller!, ['x', 'b'])
     expect(s['-mx']).toBe(panelPadding.px)

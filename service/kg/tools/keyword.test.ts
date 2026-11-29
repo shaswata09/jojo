@@ -23,7 +23,10 @@ import type { NodeId } from '../core/model'
 const NOW = '2026-08-25T09:00:00.000Z'
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -41,12 +44,21 @@ function world() {
   const repo = createRepository({
     driver: nullDriver() as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
 
-  const okOr = <T>(out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] }): T => {
+  const okOr = <T>(
+    out: { ok: true; output: T } | { ok: false; errors: readonly { message: string }[] },
+  ): T => {
     if (!out.ok) throw new Error(out.errors.map((e) => e.message).join('; '))
     return out.output
   }
@@ -127,6 +139,37 @@ describe('taking a keyword off a record', () => {
 })
 
 /*
+ * One application, one name. Every `application.*` toast, the journal row under
+ * it and the proposal card that preceded it call the record 'UH — Researcher';
+ * the three tagging tools named the same record 'Researcher — UH', because
+ * their `nameOf` was a second copy of the naming rule with the two halves the
+ * other way round. The spelling a person is shown is the employer first.
+ */
+describe('tagging names the record the way every other toast does', () => {
+  const said = (out: { ok: true; announcement: { description?: string } } | { ok: false }) =>
+    out.ok ? out.announcement.description : undefined
+
+  it('calls an application by employer, then role', () => {
+    const w = world()
+    const noteSaved = TOOLS['application.note.set'].describe
+    expect(said(w.runtime.run('keyword.attach', { record: w.app, keyword: w.keyword }))).toBe(
+      'UH — Researcher',
+    )
+    expect(
+      said(w.runtime.run('keyword.record.set', { record: w.app, keywords: [w.keyword] })),
+    ).toBe('UH — Researcher')
+    expect(said(w.runtime.run('keyword.detach', { record: w.app, keyword: w.keyword }))).toBe(
+      'UH — Researcher',
+    )
+    // The same string an application's own tools announce it by.
+    const m = w.repo.getSnapshot()
+    expect(noteSaved({ id: w.app, note: '' } as never, undefined as never, m, m).description).toBe(
+      'UH — Researcher',
+    )
+  })
+})
+
+/*
  * A get-or-create says which it did. "Referral added" over a keyword that was
  * already there told the person — and the verify gate — about a write that
  * did not happen. `before` is the store without this call's write.
@@ -136,8 +179,12 @@ describe('keyword.create says when it found one', () => {
     const { repo, keyword } = world()
     const describeCreate = TOOLS['keyword.create'].describe
     const before = repo.getSnapshot()
-    expect(describeCreate({ name: ' referral ' }, keyword, before, before).title).toBe('referral already there')
-    expect(describeCreate({ name: 'Remote' }, 'kw:new' as NodeId, before, before).title).toBe('Remote added')
+    expect(describeCreate({ name: ' referral ' }, keyword, before, before).title).toBe(
+      'referral already there',
+    )
+    expect(describeCreate({ name: 'Remote' }, 'kw:new' as NodeId, before, before).title).toBe(
+      'Remote added',
+    )
     // A runtime that does not pass `before` yet keeps the old sentence.
     expect(describeCreate({ name: 'Referral' }, keyword, before).title).toBe('Referral added')
   })

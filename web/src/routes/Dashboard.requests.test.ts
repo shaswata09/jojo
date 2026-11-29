@@ -20,6 +20,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import { owedWeek } from '@jojo/service/core/timeline-view'
 import applicationsEn from '@/i18n/locales/en/applications.json'
 
 const sources = import.meta.glob('/src/**/*.tsx', {
@@ -56,10 +57,19 @@ describe('the dashboard content (Q004)', () => {
   })
 
   it('flags overdue work by its date and lists it first', () => {
-    expect(owed).toMatch(/const overdue = openItems\.filter\(\(i\) => i\.date < today\)/)
+    // The split left the panel for core's `owedWeek` (shared with the phone),
+    // so the rule is RUN here rather than read out of a `useMemo`: an open item
+    // dated before the day is overdue, the day's own is not, and overdue is the
+    // first group.
+    const week = owedWeek([{ date: '2026-10-12' }, { date: '2026-10-11' }], '2026-10-12')
+    expect(week.groups[0]).toEqual({ id: 'overdue', items: [{ date: '2026-10-11' }] })
+    // And the panel draws exactly those groups, in that order, each under its
+    // own catalog heading.
+    expect(owed).toMatch(/const owed = owedWeek\(all, today\)/)
     expect(owed).toMatch(
-      /groups: \[\s*\{ id: 'overdue', label: t\('owed\.groups\.overdue'\), items: overdue \}/,
+      /groups: owed\.groups\.map\(\(group\) => \(\{ \.\.\.group, label: t\(GROUP_LABEL\[group\.id\]\) \}\)\)/,
     )
+    expect(owed).toMatch(/overdue: 'owed\.groups\.overdue'/)
   })
 })
 

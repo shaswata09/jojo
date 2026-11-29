@@ -382,7 +382,12 @@ describe('a capture nobody is watching', () => {
  */
 describe('asking whether the extension is there', () => {
   beforeEach(freshPage)
-  const model = { url: 'https://api.openai.com/v1/chat/completions', method: 'POST', headers: {}, body: '{}' }
+  const model = {
+    url: 'https://api.openai.com/v1/chat/completions',
+    method: 'POST',
+    headers: {},
+    body: '{}',
+  }
 
   it('waits for a cold worker when the bridge has marked the page', async () => {
     vi.useFakeTimers()
@@ -402,7 +407,9 @@ describe('asking whether the extension is there', () => {
     vi.useFakeTimers()
     const call = callModel(model)
     await vi.advanceTimersByTimeAsync(401)
-    await expect(call).resolves.toMatchObject({ failed: { reason: expect.stringContaining('did not answer') } })
+    await expect(call).resolves.toMatchObject({
+      failed: { reason: expect.stringContaining('did not answer') },
+    })
   })
 
   it('does not ask again once the extension has answered', async () => {
@@ -425,7 +432,12 @@ describe('asking whether the extension is there', () => {
 describe('a board scan that is stopped', () => {
   it('stops waiting and says it was cancelled', async () => {
     let fire: (() => void) | undefined
-    const stop = { aborted: false, onAbort: (fn: () => void) => { fire = fn } }
+    const stop = {
+      aborted: false,
+      onAbort: (fn: () => void) => {
+        fire = fn
+      },
+    }
     const scan = scanBoard('https://careercenter.cra.org/jobs/', stop)
     expect(posted.at(-1)).toMatchObject({ scan: 'https://careercenter.cra.org/jobs/' })
     fire?.()
@@ -436,7 +448,9 @@ describe('a board scan that is stopped', () => {
   it('takes a real AbortSignal too, and an already-stopped one never waits', async () => {
     const controller = new AbortController()
     controller.abort()
-    await expect(scanBoard('https://careercenter.cra.org/jobs/', controller.signal)).resolves.toEqual({
+    await expect(
+      scanBoard('https://careercenter.cra.org/jobs/', controller.signal),
+    ).resolves.toEqual({
       ok: false,
       reason: 'The read was cancelled.',
     })

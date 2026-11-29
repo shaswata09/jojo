@@ -305,7 +305,8 @@ export function isReportable(value: unknown): value is Reportable {
     } else if (rule === 'small-count') {
       // A whole number in a small range: what a count of jojo's own things is.
       // Anything else — a fraction, a timestamp — is a fingerprint.
-      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > MAX_SMALL_COUNT) return false
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > MAX_SMALL_COUNT)
+        return false
     } else if (
       /*
        * A string is allowed ONLY when it is a value this file declares for
@@ -388,8 +389,7 @@ export const ERROR_KINDS = [
  * read, and it is checked against the list above before it is allowed out.
  */
 export function errorKind(thrown: unknown): (typeof ERROR_KINDS)[number] {
-  const name =
-    thrown instanceof Error && typeof thrown.name === 'string' ? thrown.name : ''
+  const name = thrown instanceof Error && typeof thrown.name === 'string' ? thrown.name : ''
   return (ERROR_KINDS as readonly string[]).includes(name)
     ? (name as (typeof ERROR_KINDS)[number])
     : 'other'
@@ -424,7 +424,9 @@ type RuleFor<T> = [T] extends [boolean]
  * that the type does not declare is one too.
  */
 const PARAM_RULES: {
-  readonly [E in AnalyticsEvent]: { readonly [K in keyof EventParams[E]]-?: RuleFor<EventParams[E][K]> }
+  readonly [E in AnalyticsEvent]: {
+    readonly [K in keyof EventParams[E]]-?: RuleFor<EventParams[E][K]>
+  }
 } = {
   app_opened: {},
   screen_viewed: { screen: SCREENS },

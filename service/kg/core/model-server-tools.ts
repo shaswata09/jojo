@@ -7,7 +7,7 @@
  * `model-server-turn.ts` and are not part of that surface.
  */
 
-import { safeParse } from './model-server-protocol'
+import { parseJson } from './json-reply'
 
 /* -------------------------------------------------------------------------- */
 /* Tool-calling                                                                */
@@ -97,7 +97,7 @@ export function readToolCalls(message: unknown): ToolCall[] {
          */
         id: typeof id === 'string' && id.length > 0 ? id : nextCallId(),
         name,
-        args: text.trim() === '' ? {} : safeParse(text),
+        args: text.trim() === '' ? {} : parseJson(text),
         raw: text,
       }
     })

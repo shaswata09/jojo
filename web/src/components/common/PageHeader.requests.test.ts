@@ -14,7 +14,11 @@ const strip = (src: string) =>
 const header = strip(pageHeader)
 
 const routes = import.meta.glob(
-  ['/src/routes/*.tsx', '/src/components/scout/ScoutHeader.tsx', '/src/components/assistant/AgentHeader.tsx'],
+  [
+    '/src/routes/*.tsx',
+    '/src/components/scout/ScoutHeader.tsx',
+    '/src/components/assistant/AgentHeader.tsx',
+  ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>
 

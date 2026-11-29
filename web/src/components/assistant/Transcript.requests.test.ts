@@ -39,6 +39,8 @@ describe('Q142 — tool calls read as JSON', () => {
   })
 
   it('pretty-prints a structured result, in a block that keeps the indentation', () => {
-    expect(agentTraceSource).toMatch(/<pre\b[^>]*whitespace-pre[^>]*>\s*\{JSON\.stringify\(detail\.value, null, 2\)\}/)
+    expect(agentTraceSource).toMatch(
+      /<pre\b[^>]*whitespace-pre[^>]*>\s*\{JSON\.stringify\(detail\.value, null, 2\)\}/,
+    )
   })
 })

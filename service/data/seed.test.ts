@@ -36,7 +36,8 @@ import { createRepository } from '../kg/repo/repository'
 import { seedToGraph } from '../kg/repo/seed'
 import { TOOLS } from '../kg/tools/index'
 import { createToolRuntime } from '../kg/tools/runtime'
-import { applicationsLabel, displayName, filedUnderLabel } from './seed'
+import { displayName } from '../kg/core/model'
+import type { Application } from '../kg/core/model'
 import { domainText, englishT } from '../kg/core/domain-text'
 import { applications } from './demo-applications'
 
@@ -171,6 +172,43 @@ describe('memory.reset and the first-run boot compile one graph', () => {
   })
 })
 
+/*
+ * THE ENGLISH REFERENCE, kept in this file and exported from nowhere.
+ *
+ * `applicationsLabel` and `filedUnderLabel` were exported from `data/seed.ts`,
+ * the module that called itself fixtures only. By the time that file was
+ * emptied (2026-11-29) neither had a production caller: both apps draw the
+ * line through `domain.picked` and the 'filed' catalog in
+ * `kg/core/domain-text.ts`, in the language on screen. What they still do is
+ * say what that catalog has to say in English, and this file is the one place
+ * that asks — so they live here, as the reference the translated wording is
+ * compared against, rather than in core as API nothing calls.
+ */
+/**
+ * 'Rice — ML engineer and Baylor', or '5 applications'. Empty for none.
+ *
+ * `FILED_UNDER` and `ABOUT` are many-to-many, so every surface that names what
+ * a record is filed under has the same list to render and the same place to
+ * stop rendering it: two names is worth reading, and "Rice, Baylor, UH, UNT
+ * and Stripe" is longer than the control it has to fit in. A picker trigger on
+ * a phone, a combobox trigger in a narrow web column and four toasts all drew
+ * that line for themselves; this is the one place it is drawn.
+ *
+ * Takes applications rather than ids because the caller is the one holding the
+ * index, and an id whose record has gone should vanish from the list rather
+ * than turn into a blank between two commas.
+ */
+function applicationsLabel(apps: readonly Pick<Application, 'org' | 'role'>[]) {
+  if (apps.length === 0) return ''
+  if (apps.length <= 2) return apps.map(displayName).join(' and ')
+  return `${String(apps.length)} applications`
+}
+
+/** 'filed under Rice and Baylor', or 'unfiled'. For the toast that confirms it. */
+function filedUnderLabel(apps: readonly Pick<Application, 'org' | 'role'>[]) {
+  return apps.length === 0 ? 'unfiled' : `filed under ${applicationsLabel(apps)}`
+}
+
 describe('applicationsLabel', () => {
   const app = (org: string) => ({ org, role: '' })
 
@@ -190,7 +228,12 @@ describe('applicationsLabel', () => {
   // apps now render `domain.picked`, which must say the same thing in English.
   it('says in English what the translated picker label says', () => {
     const en = domainText(englishT)
-    for (const apps of [[], [app('Rice')], [app('Rice'), app('Baylor')], [app('a'), app('b'), app('c')]]) {
+    for (const apps of [
+      [],
+      [app('Rice')],
+      [app('Rice'), app('Baylor')],
+      [app('a'), app('b'), app('c')],
+    ]) {
       expect(en.picked(apps.map(displayName))).toBe(applicationsLabel(apps))
     }
   })

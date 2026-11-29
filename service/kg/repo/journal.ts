@@ -29,6 +29,7 @@ import type {
   StoredEdge,
   StoredNode,
 } from '../core/model'
+import { isRow } from '../core/validate-records'
 
 /**
  * `before` and `after` are whole records, not patches.
@@ -285,8 +286,24 @@ export const changesNothing = (entry: Pick<JournalEntry, 'nodes' | 'edges'>): bo
 
 /* --------------------------------- reading -------------------------------- */
 
-const isRow = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+/**
+ * A delta's wrapper: an id, and two images that are each a record or `null`.
+ *
+ * Structure only — what is INSIDE an image is not looked at, for the reason
+ * `readJournalRows` gives. A trimmed delta (`before: null, after: null`) passes.
+ *
+ * It exists because `Array.isArray(nodes)` was the whole check, and the
+ * elements are then used as objects by code that runs on every open:
+ * `trimJournal` reads `d.id` off every delta older than the undo window, and
+ * `deletedImage` in `repository.ts` does the same during a revert. One stored
+ * row holding `nodes: [null]` threw a TypeError inside `ready()`, and `boot()`
+ * rejected — no `corrupt` outcome, no recovery panel, an app that does not open.
+ */
+const isDelta = (value: unknown): boolean =>
+  isRow(value) &&
+  typeof value['id'] === 'string' &&
+  (value['before'] === null || isRow(value['before'])) &&
+  (value['after'] === null || isRow(value['after']))
 
 /**
  * Journal rows off disk, envelope-checked and nothing more.
@@ -297,7 +314,8 @@ const isRow = (value: unknown): value is Record<string, unknown> =>
  * validator over it would reject the entries that document exactly the change
  * that makes them look wrong. The envelope is checked because a row that is not
  * an object at all would take the audit log's renderer down, and because
- * `revert` reaches into `nodes` and `edges` and needs them to be arrays.
+ * `revert` reaches into `nodes` and `edges` and needs them to be arrays of
+ * deltas — see `isDelta`, which checks the wrapper and leaves the images alone.
  *
  * A row that fails is dropped rather than reported: an unreadable audit entry is
  * a lost note about a change, not a lost change. `validateRows` is the path
@@ -318,6 +336,7 @@ export function readJournalRows(rows: readonly unknown[]): JournalEntry[] {
     if (typeof id !== 'string' || typeof at !== 'string') continue
     if (typeof tool !== 'string' || typeof label !== 'string') continue
     if (!Array.isArray(nodes) || !Array.isArray(edges)) continue
+    if (!nodes.every(isDelta) || !edges.every(isDelta)) continue
 
     entries.push({
       id,
@@ -325,7 +344,11 @@ export function readJournalRows(rows: readonly unknown[]): JournalEntry[] {
       tool,
       input: row['input'],
       label,
-      calls: Array.isArray(calls) ? (calls as ToolName[]) : [],
+      // Filtered rather than cast, for the same reason as the deltas: the
+      // inspector renders each one as a tool name.
+      calls: Array.isArray(calls)
+        ? calls.filter((call): call is ToolName => typeof call === 'string')
+        : [],
       nodes: nodes as RecordDelta<StoredNode>[],
       edges: edges as RecordDelta<StoredEdge>[],
       // Carried, and it is the one field here that is not just envelope.
@@ -383,7 +406,8 @@ function readReverts(value: unknown): { reverts?: NonNullable<JournalEntry['reve
 function readHeld(value: unknown): { held?: NonNullable<JournalEntry['held']> } {
   if (!isRow(value)) return {}
   const { nodes, edges } = value
-  if (!Array.isArray(nodes) || !Array.isArray(edges) || !nodes.every(isRow) || !edges.every(isRow)) return {}
+  if (!Array.isArray(nodes) || !Array.isArray(edges) || !nodes.every(isRow) || !edges.every(isRow))
+    return {}
   return { held: { nodes: nodes as StoredNode[], edges: edges as StoredEdge[] } }
 }
 
@@ -427,9 +451,20 @@ type Image = Record<string, unknown>
  * A text and its formatting are a group because spans are offsets into that
  * exact text: reverting one without the other misplaces every span.
  */
-const FIELD_GROUPS: { readonly [T in NodeType]?: readonly (readonly (keyof NodePropsByType[T] & string)[])[] } = {
+const FIELD_GROUPS: {
+  readonly [T in NodeType]?: readonly (readonly (keyof NodePropsByType[T] & string)[])[]
+} = {
   application: [
-    ['stage', 'submittedOn', 'appliedOn', 'firstReplyOn', 'stageDates', 'outcome', 'offer', 'offerNoteFormat'],
+    [
+      'stage',
+      'submittedOn',
+      'appliedOn',
+      'firstReplyOn',
+      'stageDates',
+      'outcome',
+      'offer',
+      'offerNoteFormat',
+    ],
     ['note', 'noteFormat'],
   ],
   file: [['note', 'noteFormat']],
@@ -499,7 +534,9 @@ function revertDelta<T extends StoredNode | StoredEdge>(
   const now = live ?? null
   // Untouched since: the stored image goes back exactly, byte for byte.
   if (sameImage(now, delta.after)) {
-    return now === null && delta.before === null ? null : { id: delta.id, before: now, after: delta.before }
+    return now === null && delta.before === null
+      ? null
+      : { id: delta.id, before: now, after: delta.before }
   }
   // The entry created it: undoing the creation removes it, whatever has been
   // written to its own fields since. Already gone is nothing to do. Whether a
@@ -562,11 +599,16 @@ function keepReferenced(
   // The entry's own associations, by the record they hang from.
   const madeFor = new Map<string, string[]>()
   for (const d of edges) {
-    if (d.after !== null || d.before === null || EDGE_SCHEMA[d.before.rel].fromCardinality !== 'many') continue
+    if (
+      d.after !== null ||
+      d.before === null ||
+      EDGE_SCHEMA[d.before.rel].fromCardinality !== 'many'
+    )
+      continue
     madeFor.set(d.before.from, [...(madeFor.get(d.before.from) ?? []), d.before.to])
   }
 
-  for (let grew = true; grew; ) {
+  for (let grew = true; grew;) {
     grew = false
     for (const id of removing) {
       if (kept.has(id)) continue
@@ -636,7 +678,12 @@ export function revertDraft(
     calls: entry.calls,
     nodes: kept.nodes,
     edges: kept.edges,
-    reverts: { id: entry.id, of: entry.reverts?.of ?? entry.label, undone, root: rootOf(entry, byIdOf(audit)) },
+    reverts: {
+      id: entry.id,
+      of: entry.reverts?.of ?? entry.label,
+      undone,
+      root: rootOf(entry, byIdOf(audit)),
+    },
   }
 }
 
@@ -701,7 +748,9 @@ export function undoneFor(
 ): boolean {
   const find = byIdOf(audit)
   if (redoable.some((e) => e.reverts?.undone === true && rootOf(e, find) === id)) return true
-  return audit.find((e) => e.reverts !== undefined && rootOf(e, find) === id)?.reverts?.undone === true
+  return (
+    audit.find((e) => e.reverts !== undefined && rootOf(e, find) === id)?.reverts?.undone === true
+  )
 }
 
 /* ---------------------------------- rings --------------------------------- */

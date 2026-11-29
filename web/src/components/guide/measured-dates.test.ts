@@ -8,9 +8,13 @@ const label = (m: string) => ({ a: 'Gemma 4 31B', b: 'GPT-OSS 120B', c: 'MiniMax
 describe('saying when a published table was measured', () => {
   it('says the one date when there is no per-model record, or every model shares it', () => {
     expect(measuredText('2026-10-23T21:28:00Z', undefined, label)).toBe('October 23, 2026')
-    expect(measuredText('2026-10-23T21:28:00Z', { a: '2026-10-23T10:00:00Z', b: '2026-10-23T12:00:00Z' }, label)).toBe(
-      'October 23, 2026',
-    )
+    expect(
+      measuredText(
+        '2026-10-23T21:28:00Z',
+        { a: '2026-10-23T10:00:00Z', b: '2026-10-23T12:00:00Z' },
+        label,
+      ),
+    ).toBe('October 23, 2026')
   })
 
   it('says each model’s own date when they differ, naming the models that share one', () => {
@@ -37,13 +41,22 @@ describe('saying when a published table was measured', () => {
      * dropped model would name it in the footer of a table it is not in.
      */
     const tables = [
-      ['tool-bench', bench.report.map((r) => r.model), (bench as { measured?: Record<string, string> }).measured],
-      ['tool-eval', toolEval.rows.map((r) => r.model), (toolEval as { measured?: Record<string, string> }).measured],
+      [
+        'tool-bench',
+        bench.report.map((r) => r.model),
+        (bench as { measured?: Record<string, string> }).measured,
+      ],
+      [
+        'tool-eval',
+        toolEval.rows.map((r) => r.model),
+        (toolEval as { measured?: Record<string, string> }).measured,
+      ],
     ] as const
     for (const [name, models, measured] of tables) {
       if (measured === undefined) continue
       expect(Object.keys(measured).sort(), name).toEqual([...new Set(models)].sort())
-      for (const [model, at] of Object.entries(measured)) expect(Number.isNaN(Date.parse(at)), `${name}: ${model}`).toBe(false)
+      for (const [model, at] of Object.entries(measured))
+        expect(Number.isNaN(Date.parse(at)), `${name}: ${model}`).toBe(false)
     }
   })
 })

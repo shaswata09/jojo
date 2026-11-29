@@ -2,12 +2,10 @@ import { useRef } from 'react'
 import { FolderOpen, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { SELECT_CLASS } from '@/components/ui/select-class'
 import { pickedFiles } from '@/lib/file-input'
 import { asChoice, choiceOf, type PdfChoice } from './use-pdf-files'
-import type { VaultFile } from '@/data/vault'
-
-export const SELECT_CLASS =
-  'h-8 cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+import type { VaultFile } from '@jojo/service/core/model'
 
 /**
  * The two ways a PDF gets into the editor: off the vault, or off the machine.

@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import type { TimelineItem } from '@/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { DEADLINE_DETAIL, applicationDeadlineOf } from './deadline'
 
 const item = (id: string, over: Partial<TimelineItem>): TimelineItem => ({

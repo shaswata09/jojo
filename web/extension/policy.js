@@ -80,9 +80,4 @@ export const CAPTURE_SCHEMES = ['http:', 'https:']
  * Loopback is allowed separately and in code, because a local model server is on
  * a port the user chose and no list can name it.
  */
-export const MODEL_HOSTS = [
-  'api.anthropic.com',
-  'api.openai.com',
-  'openrouter.ai',
-  'api.groq.com',
-]
+export const MODEL_HOSTS = ['api.anthropic.com', 'api.openai.com', 'openrouter.ai', 'api.groq.com']

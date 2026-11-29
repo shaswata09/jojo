@@ -136,7 +136,11 @@ describe('what does move it', () => {
     // though it is the same set. Asserted on a graph with no edges, because with
     // edges the link indices move too and would carry the assertion on their
     // own: the point here is that the node half of the key is ordered.
-    const loose = (ids: string[]) => makeGraph(ids.map((id) => ({ id })), [])
+    const loose = (ids: string[]) =>
+      makeGraph(
+        ids.map((id) => ({ id })),
+        [],
+      )
     expect(keyOf(loose(['c', 'b', 'a']))).not.toBe(keyOf(loose(['a', 'b', 'c'])))
   })
 
@@ -166,9 +170,7 @@ describe('what does move it', () => {
 
     // The premise, both halves: same visible shape, same drawn size.
     expect(structureOf(fewer).links).toEqual(structureOf(more).links)
-    expect(nodeRadius(fewer.byId.get('hub')!.degree)).toBe(
-      nodeRadius(more.byId.get('hub')!.degree),
-    )
+    expect(nodeRadius(fewer.byId.get('hub')!.degree)).toBe(nodeRadius(more.byId.get('hub')!.degree))
     expect(fewer.byId.get('hub')!.degree).not.toBe(more.byId.get('hub')!.degree)
 
     expect(keyOf(fewer)).not.toBe(keyOf(more))
@@ -219,7 +221,10 @@ describe('the drawn-set cap', () => {
   const star = (n: number) =>
     makeGraph(
       Array.from({ length: n }, (_, i) => ({ id: `n${String(i).padStart(5, '0')}` })),
-      Array.from({ length: n - 1 }, (_, i) => ['n00000', `n${String(i + 1).padStart(5, '0')}`] as [string, string]),
+      Array.from(
+        { length: n - 1 },
+        (_, i) => ['n00000', `n${String(i + 1).padStart(5, '0')}`] as [string, string],
+      ),
     )
 
   it('draws everything, and reports nothing dropped, below the cap', () => {

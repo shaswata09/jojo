@@ -35,7 +35,11 @@ async function load(env: Record<string, string>) {
   return import('./analytics')
 }
 
-const ALLOWED_BUILD = { VITE_ANALYTICS: 'true', VITE_FIREBASE_APP_ID: '1:2:web:3', VITE_ANALYTICS_ID: 'G-TEST' }
+const ALLOWED_BUILD = {
+  VITE_ANALYTICS: 'true',
+  VITE_FIREBASE_APP_ID: '1:2:web:3',
+  VITE_ANALYTICS_ID: 'G-TEST',
+}
 
 let fake: ReturnType<typeof fakeWindow>
 beforeEach(() => {
@@ -89,7 +93,11 @@ describe('Q175: analytics records only when enabled', () => {
   })
 
   it('stays off in a build without the capability, even after a yes', async () => {
-    const analytics = await load({ VITE_ANALYTICS: '', VITE_FIREBASE_APP_ID: '1:2:web:3', VITE_ANALYTICS_ID: 'G-TEST' })
+    const analytics = await load({
+      VITE_ANALYTICS: '',
+      VITE_FIREBASE_APP_ID: '1:2:web:3',
+      VITE_ANALYTICS_ID: 'G-TEST',
+    })
     fake.store.set(ASKED, new Date(0).toISOString())
     analytics.setAnalyticsEnabled(true)
     expect(analytics.ANALYTICS_CAPABILITY).toBe('off')

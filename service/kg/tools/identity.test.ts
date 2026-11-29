@@ -55,7 +55,12 @@ function harness() {
     seededAt: null,
     handoverAt: null,
   }
-  const repo = createRepository({ driver: nullDriver(), snapshot: new MutableSnapshot(), meta, now })
+  const repo = createRepository({
+    driver: nullDriver(),
+    snapshot: new MutableSnapshot(),
+    meta,
+    now,
+  })
   return { repo, runtime: createToolRuntime({ repo, now }) }
 }
 
@@ -107,7 +112,10 @@ describe("the application form's own deadline", () => {
   it('does not change when undo re-inserts its ABOUT edge behind another item', () => {
     const h = harness()
     const app = okOr(
-      h.runtime.run('application.create', { ...draft('Rice', 'Statistics'), deadline: '2026-11-01' }),
+      h.runtime.run('application.create', {
+        ...draft('Rice', 'Statistics'),
+        deadline: '2026-11-01',
+      }),
     )
     const own = h.repo.getSnapshot().many(app, 'ABOUT', 'in', 'timelineItem')[0]
     if (!own) throw new Error('the form minted no deadline')

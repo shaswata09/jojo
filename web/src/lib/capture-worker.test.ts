@@ -12,7 +12,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-type Listener = (message: unknown, sender: unknown, sendResponse: (value: unknown) => void) => boolean
+type Listener = (
+  message: unknown,
+  sender: unknown,
+  sendResponse: (value: unknown) => void,
+) => boolean
 type Store = Record<string, unknown>
 
 afterEach(() => {
@@ -43,8 +47,10 @@ async function boot(options: { failGet?: boolean; slowSet?: number; failWrite?: 
           return out
         },
         set: async (values: Store) => {
-          if (options.slowSet !== undefined) await new Promise((r) => setTimeout(r, options.slowSet))
-          if (options.failWrite !== undefined && options.failWrite in values) throw new Error('quota exceeded')
+          if (options.slowSet !== undefined)
+            await new Promise((r) => setTimeout(r, options.slowSet))
+          if (options.failWrite !== undefined && options.failWrite in values)
+            throw new Error('quota exceeded')
           Object.assign(store, structuredClone(values))
         },
       },
@@ -68,7 +74,9 @@ async function boot(options: { failGet?: boolean; slowSet?: number; failWrite?: 
   if (listeners.length !== 1) throw new Error('background.js registered no message listener')
   const send = (message: unknown, own = false) =>
     new Promise<unknown>((resolve) => {
-      const sender = own ? { id: 'ext', url: 'chrome-extension://ext/popup.html' } : { id: 'ext', url: 'https://jojo.test/' }
+      const sender = own
+        ? { id: 'ext', url: 'chrome-extension://ext/popup.html' }
+        : { id: 'ext', url: 'https://jojo.test/' }
       const async = listeners[0]!(message, sender, resolve)
       if (!async) resolve('no answer')
     })
@@ -78,7 +86,12 @@ async function boot(options: { failGet?: boolean; slowSet?: number; failWrite?: 
 describe('every verb answers', () => {
   it('with a reason when something inside it throws, rather than leaving the caller waiting', async () => {
     const { send } = await boot({ failGet: true })
-    for (const type of ['jojo:peek-captures', 'jojo:take-captures', 'jojo:ack-captures', 'jojo:read-document']) {
+    for (const type of [
+      'jojo:peek-captures',
+      'jojo:take-captures',
+      'jojo:ack-captures',
+      'jojo:read-document',
+    ]) {
       await expect(send({ type, ids: [] }), type).resolves.toMatchObject({
         ok: false,
         reason: 'storage is unavailable',
@@ -114,11 +127,15 @@ describe('the crash-reporting verb', () => {
       reason: 'quota exceeded',
     })
     await new Promise((r) => setTimeout(r, 0))
-    const kept = (await send({ type: 'jojo:crash-reporting', on: true })) as { crashes: Record<string, unknown>[] }
+    const kept = (await send({ type: 'jojo:crash-reporting', on: true })) as {
+      crashes: Record<string, unknown>[]
+    }
     expect(kept.crashes).toEqual([
       { at: expect.any(String), verb: 'jojo:delete-capture', message: 'quota exceeded' },
     ])
-    const cleared = (await send({ type: 'jojo:crash-reporting', on: true, clear: true })) as { crashes: unknown[] }
+    const cleared = (await send({ type: 'jojo:crash-reporting', on: true, clear: true })) as {
+      crashes: unknown[]
+    }
     expect(cleared.crashes).toEqual([])
   })
 
@@ -126,12 +143,18 @@ describe('the crash-reporting verb', () => {
     const { send } = await boot({ failWrite: 'jojo.captures' })
     await send({ type: 'jojo:delete-capture', id: 'x' }, true)
     await new Promise((r) => setTimeout(r, 0))
-    await expect(send({ type: 'jojo:crash-reporting', on: true })).resolves.toEqual({ on: true, crashes: [] })
+    await expect(send({ type: 'jojo:crash-reporting', on: true })).resolves.toEqual({
+      on: true,
+      crashes: [],
+    })
   })
 
   it('records nothing while it is off, which is the default', async () => {
     const { send } = await boot({ failGet: false })
-    await expect(send({ type: 'jojo:crash-reporting' })).resolves.toEqual({ on: false, crashes: [] })
+    await expect(send({ type: 'jojo:crash-reporting' })).resolves.toEqual({
+      on: false,
+      crashes: [],
+    })
   })
 })
 

@@ -15,12 +15,17 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-const MANIFESTS = ['package.json', 'service/package.json', 'web/package.json', 'mobile/package.json']
+const MANIFESTS = [
+  'package.json',
+  'service/package.json',
+  'web/package.json',
+  'mobile/package.json',
+]
 
 const dependenciesOf = (rel: string): string[] => {
   const json = JSON.parse(readFileSync(path.join(ROOT, rel), 'utf8')) as Record<string, unknown>
-  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((key) =>
-    Object.keys((json[key] as Record<string, string> | undefined) ?? {}),
+  return ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap(
+    (key) => Object.keys((json[key] as Record<string, string> | undefined) ?? {}),
   )
 }
 

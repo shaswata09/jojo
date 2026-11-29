@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { RoleTag } from '@jojo/service/data/seed'
+import type { RoleTag } from '@jojo/service/core/model'
 import { RolesContext } from '@/lib/roles-context'
 
 /**

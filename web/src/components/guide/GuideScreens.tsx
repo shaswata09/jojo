@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { ApplicationsScreen } from '@/components/guide/screens/ApplicationsScreen'
 import { DoorsSection } from '@/components/guide/screens/DoorsSection'
 import { OnThisPage } from '@/components/guide/OnThisPage'
-import { SECTIONS } from '@/components/guide/screens/sections'
+import { SCREENS_SECTIONS as SECTIONS } from '@/lib/guide-sections'
 import {
   CalendarScreen,
   ScoutScreen,
@@ -39,8 +39,8 @@ import { useTitle } from '@/lib/links'
  * — the six in the sidebar, the two behind its tiles, the four in the top bar —
  * because "which cluster is that page in" is the question this page exists to
  * answer, and it is the one seam a reader and a debugger already share. Every
- * section's `id` comes from `screens/sections.ts`, which is also what the jump
- * list reads.
+ * section's `id` comes from `SCREEN_IDS` in `lib/guide-sections.ts`, which is
+ * also what the jump list reads.
  */
 export function GuideScreens() {
   const { t } = useTranslation('guide')

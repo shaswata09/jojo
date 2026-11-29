@@ -31,7 +31,10 @@ describe('the transfer scene leaving (leaks-1)', () => {
   it('disposes what the picture made: its material, its plane, and both cached textures', () => {
     // Everything disposed in one unmount cleanup, which runs inside R3F's
     // teardown — before the renderer itself goes.
-    const cleanup = code.slice(code.indexOf('function Picture'), code.indexOf('function DisposeRenderer'))
+    const cleanup = code.slice(
+      code.indexOf('function Picture'),
+      code.indexOf('function DisposeRenderer'),
+    )
     for (const disposal of [
       /parts\.material\.dispose\(\)/,
       /parts\.geometry\.dispose\(\)/,

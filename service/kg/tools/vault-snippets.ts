@@ -73,7 +73,8 @@ export const vaultSnippetUpdate = defineTool({
     format: s.optional(
       s.string({
         label: 'Text formatting',
-        description: 'Written by the snippet editor. Leave this out; the existing formatting is kept.',
+        description:
+          'Written by the snippet editor. Leave this out; the existing formatting is kept.',
       }),
     ),
     applicationIds,
@@ -159,8 +160,10 @@ export const vaultSnippetDuplicate = defineTool({
     // that kept `**` and `##` would show them as typed. The spans move with the
     // text — stripping marks shifts every offset, and the copy's bold used to
     // land on the wrong characters.
-    const body = source.props.tailored === undefined ? source.props.body : stripMarks(source.props.body)
-    const format = body === source.props.body ? bodyFormat : retextFormat(source.props.body, body, bodyFormat)
+    const body =
+      source.props.tailored === undefined ? source.props.body : stripMarks(source.props.body)
+    const format =
+      body === source.props.body ? bodyFormat : retextFormat(source.props.body, body, bodyFormat)
     ctx.tx.put({
       id,
       type: 'snippet',

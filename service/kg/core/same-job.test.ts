@@ -31,19 +31,30 @@ describe('the same job on two boards', () => {
 
   it('is recognised by its posting ID or address before anything else', () => {
     expect(
-      sameJob({ org: 'Rice', postingId: 'R0012345' }, { org: 'Rice University', postingId: 'Req # R0012345' }),
+      sameJob(
+        { org: 'Rice', postingId: 'R0012345' },
+        { org: 'Rice University', postingId: 'Req # R0012345' },
+      ),
     ).toBe('id')
     expect(sameJob({ url: cra.url }, { url: `${cra.url}?utm_source=email` })).toBe('url')
   })
 
   it('ignores a title that carries the employer and the city', () => {
-    const titled = { org: 'Kansas State University', role: 'Assistant Professor KANSAS STATE UNIVERSITY MANHATTAN, Kansas', location: 'Manhattan, Kansas' }
+    const titled = {
+      org: 'Kansas State University',
+      role: 'Assistant Professor KANSAS STATE UNIVERSITY MANHATTAN, Kansas',
+      location: 'Manhattan, Kansas',
+    }
     expect(sameJob(titled, hej)).toBe('listing')
   })
 })
 
 /** A different listing: its own URL, so only the listing rule can match. */
-const other = (over: Record<string, string>) => ({ ...academicCareers, url: 'https://academiccareers.com/job/183000/other/', ...over })
+const other = (over: Record<string, string>) => ({
+  ...academicCareers,
+  url: 'https://academiccareers.com/job/183000/other/',
+  ...over,
+})
 
 describe('different jobs that look alike', () => {
   it('are kept apart when the subject differs', () => {
@@ -52,7 +63,9 @@ describe('different jobs that look alike', () => {
   })
 
   it('are kept apart when the rank differs', () => {
-    expect(sameJob(academicCareers, other({ role: 'Associate Professor of Computer Science' }))).toBeNull()
+    expect(
+      sameJob(academicCareers, other({ role: 'Associate Professor of Computer Science' })),
+    ).toBeNull()
   })
 
   it('are kept apart when the campus differs', () => {
@@ -60,8 +73,15 @@ describe('different jobs that look alike', () => {
   })
 
   it('are kept apart at two employers that share most of a name', () => {
-    expect(sameEmployerStrict('University of Texas at Austin', 'University of Texas at Dallas')).toBe(false)
-    expect(sameJob({ ...academicCareers, org: 'University of Texas at Austin' }, other({ org: 'University of Texas at Dallas' }))).toBeNull()
+    expect(
+      sameEmployerStrict('University of Texas at Austin', 'University of Texas at Dallas'),
+    ).toBe(false)
+    expect(
+      sameJob(
+        { ...academicCareers, org: 'University of Texas at Austin' },
+        other({ org: 'University of Texas at Dallas' }),
+      ),
+    ).toBeNull()
   })
 
   it('need a role to compare: an employer and a city are not a job', () => {
@@ -71,7 +91,9 @@ describe('different jobs that look alike', () => {
 
 describe('one employer, spelled two ways', () => {
   it('matches one name inside the other, and initials', () => {
-    expect(sameEmployerStrict('Kansas State University', 'Kansas State University, Manhattan')).toBe(true)
+    expect(
+      sameEmployerStrict('Kansas State University', 'Kansas State University, Manhattan'),
+    ).toBe(true)
     expect(sameEmployerStrict('KSU', 'Kansas State University')).toBe(true)
     expect(sameEmployerStrict('The University of Tennessee', 'University of Tennessee')).toBe(true)
   })
@@ -81,9 +103,13 @@ describe('employers whose names share their words', () => {
   it('keeps apart names that hold the same words in another order', () => {
     expect(sameEmployerStrict('Texas A&M University', 'University of Texas')).toBe(false)
     expect(sameEmployerStrict('Miami University', 'University of Miami')).toBe(false)
-    expect(sameEmployerStrict('Washington University in St. Louis', 'University of Washington')).toBe(false)
+    expect(
+      sameEmployerStrict('Washington University in St. Louis', 'University of Washington'),
+    ).toBe(false)
     const role = 'Assistant Professor of Economics'
-    expect(sameJob({ org: 'Miami University', role }, { org: 'University of Miami', role })).toBeNull()
+    expect(
+      sameJob({ org: 'Miami University', role }, { org: 'University of Miami', role }),
+    ).toBeNull()
   })
 
   it('does not let a bare generic word stand for an employer', () => {
@@ -105,7 +131,12 @@ describe('a posting ID on its own', () => {
    * the two says they are the same place.
    */
   it('does not join two employers that happen to share a number', () => {
-    expect(sameJob({ org: 'Rice', role: 'x', postingId: 'JR100234' }, { org: 'Duke', role: 'y', postingId: 'JR100234' })).toBeNull()
+    expect(
+      sameJob(
+        { org: 'Rice', role: 'x', postingId: 'JR100234' },
+        { org: 'Duke', role: 'y', postingId: 'JR100234' },
+      ),
+    ).toBeNull()
     expect(sameJob({ postingId: 'R0012345' }, { postingId: 'R0012345' })).toBeNull()
   })
 
@@ -113,10 +144,20 @@ describe('a posting ID on its own', () => {
     expect(
       sameJob(
         { org: 'Miami University', role: 'x', postingId: 'JR1', url: 'https://jobs.example.edu/a' },
-        { org: 'University of Miami', role: 'y', postingId: 'JR1', url: 'https://www.jobs.example.edu/b' },
+        {
+          org: 'University of Miami',
+          role: 'y',
+          postingId: 'JR1',
+          url: 'https://www.jobs.example.edu/b',
+        },
       ),
     ).toBe('id')
-    expect(sameJob({ org: 'Rice University', role: 'x', postingId: 'JR1' }, { org: 'Rice', role: 'y', postingId: 'JR1' })).toBe('id')
+    expect(
+      sameJob(
+        { org: 'Rice University', role: 'x', postingId: 'JR1' },
+        { org: 'Rice', role: 'y', postingId: 'JR1' },
+      ),
+    ).toBe('id')
   })
 
   /*
@@ -132,7 +173,12 @@ describe('a posting ID on its own', () => {
       url: 'https://boards.greenhouse.io/anthropic/jobs/4020305008',
       postingId: 'R1023',
     }
-    const stripe = { org: 'Stripe', role: 'Data Scientist', url: 'https://boards.greenhouse.io/stripe/jobs/5550001', postingId: 'R1023' }
+    const stripe = {
+      org: 'Stripe',
+      role: 'Data Scientist',
+      url: 'https://boards.greenhouse.io/stripe/jobs/5550001',
+      postingId: 'R1023',
+    }
     expect(sameJob(anthropic, stripe)).toBeNull()
     expect(findDuplicate([{ id: 'a', ...anthropic }], stripe)).toBeUndefined()
 
@@ -153,25 +199,53 @@ describe('a posting ID on its own', () => {
   })
 
   it('does not count the AcademicCareers or CRA board as the site both agree on', () => {
-    const rice = { org: 'Rice University', role: 'x', url: 'https://www.academiccareers.com/job/111/a/', postingId: 'Req 2041' }
-    const baylor = { org: 'Baylor University', role: 'y', url: 'https://www.academiccareers.com/job/222/b/', postingId: '2041' }
+    const rice = {
+      org: 'Rice University',
+      role: 'x',
+      url: 'https://www.academiccareers.com/job/111/a/',
+      postingId: 'Req 2041',
+    }
+    const baylor = {
+      org: 'Baylor University',
+      role: 'y',
+      url: 'https://www.academiccareers.com/job/222/b/',
+      postingId: '2041',
+    }
     expect(sameJob(rice, baylor)).toBeNull()
     expect(findDuplicate([{ id: 'c', ...rice }], baylor)).toBeUndefined()
-    const onCra = (u: typeof rice, n: string) => ({ ...u, url: `https://careercenter.cra.org/job/${n}` })
+    const onCra = (u: typeof rice, n: string) => ({
+      ...u,
+      url: `https://careercenter.cra.org/job/${n}`,
+    })
     expect(sameJob(onCra(rice, 'a-1'), onCra(baylor, 'b-2'))).toBeNull()
   })
 
   it('still counts one tenant of a board as one site', () => {
     expect(
       sameJob(
-        { org: 'Mistral AI', role: 'x', postingId: 'R7', url: 'https://jobs.lever.co/mistral/abc-123' },
-        { org: 'Mistral', role: 'y', postingId: 'R7', url: 'https://jobs.lever.co/mistral/def-456?lever-source=x' },
+        {
+          org: 'Mistral AI',
+          role: 'x',
+          postingId: 'R7',
+          url: 'https://jobs.lever.co/mistral/abc-123',
+        },
+        {
+          org: 'Mistral',
+          role: 'y',
+          postingId: 'R7',
+          url: 'https://jobs.lever.co/mistral/def-456?lever-source=x',
+        },
       ),
     ).toBe('id')
     // The employer field spelled two unrelated ways: only the tenant agrees.
     expect(
       sameJob(
-        { org: 'Acme Robotics', role: 'x', postingId: 'R7', url: 'https://boards.greenhouse.io/acme/jobs/1' },
+        {
+          org: 'Acme Robotics',
+          role: 'x',
+          postingId: 'R7',
+          url: 'https://boards.greenhouse.io/acme/jobs/1',
+        },
         { org: 'ACR', role: 'y', postingId: 'R7', url: 'https://boards.greenhouse.io/acme/jobs/2' },
       ),
     ).toBe('id')
@@ -188,7 +262,9 @@ describe('a name that leads a longer one', () => {
   it('does not merge a name with a different employer that starts with it', () => {
     expect(sameEmployerStrict('Rice', 'Rice Bank')).toBe(false)
     expect(sameEmployerStrict('Duke', 'Duke Energy')).toBe(false)
-    expect(sameEmployerStrict('Institute of Physics', 'Institute of Physics Publishing')).toBe(false)
+    expect(sameEmployerStrict('Institute of Physics', 'Institute of Physics Publishing')).toBe(
+      false,
+    )
     expect(sameEmployerStrict('Rice University', 'Rice Bank')).toBe(false)
     const role = 'Data Scientist'
     expect(sameJob({ org: 'Rice', role }, { org: 'Rice Bank', role })).toBeNull()
@@ -199,6 +275,8 @@ describe('a name that leads a longer one', () => {
     expect(sameEmployerStrict('Rice', 'Rice University, Houston')).toBe(true)
     expect(sameEmployerStrict('Stripe', 'Stripe, Inc.')).toBe(true)
     expect(sameEmployerStrict('Stripe', 'Stripe Inc')).toBe(true)
-    expect(sameEmployerStrict('Kansas State University', 'Kansas State University, Manhattan')).toBe(true)
+    expect(
+      sameEmployerStrict('Kansas State University', 'Kansas State University, Manhattan'),
+    ).toBe(true)
   })
 })

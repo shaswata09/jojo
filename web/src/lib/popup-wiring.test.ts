@@ -318,7 +318,8 @@ describe('the popup, when the worker is awake', () => {
       'That page is too big to keep, even with its images and fonts left out — the limit is 8 MB.'
     const popup = mount({
       tab: page,
-      reply: (m) => (m.type === 'jojo:capture-tab' ? { response: { ok: false, reason } } : awake(m)),
+      reply: (m) =>
+        m.type === 'jojo:capture-tab' ? { response: { ok: false, reason } } : awake(m),
     })
     await popup.start()
     await popup.at('capture').fire('click')

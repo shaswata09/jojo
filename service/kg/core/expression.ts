@@ -86,8 +86,7 @@ export type EvalResult =
    * two numbers and is handed back four has been told, in the same reply as the
    * answer, without the evaluator having had to guess.
    */
-  | { ok: true; value: number; numbers: readonly number[] }
-  | EvalFailure
+  { ok: true; value: number; numbers: readonly number[] } | EvalFailure
 
 const fail = (error: string, at?: number): EvalFailure =>
   at === undefined ? { ok: false, error } : { ok: false, error, at }
@@ -454,7 +453,10 @@ class Parser {
        * saved only by the `.toLowerCase()` above, which is luck rather than a
        * guard.
        */
-      if (Object.hasOwn(CONSTANTS, name) && !(this.peek()?.kind === 'op' && this.peek()?.value === '(')) {
+      if (
+        Object.hasOwn(CONSTANTS, name) &&
+        !(this.peek()?.kind === 'op' && this.peek()?.value === '(')
+      ) {
         return { ok: true, value: CONSTANTS[name] as number }
       }
 
@@ -492,7 +494,10 @@ class Parser {
       if (Object.hasOwn(UNARY_FNS, name)) {
         const unary = UNARY_FNS[name] as (x: number) => number
         if (args.length !== 1) {
-          return fail(`${name}() takes exactly one number; it was given ${String(args.length)}.`, t.at)
+          return fail(
+            `${name}() takes exactly one number; it was given ${String(args.length)}.`,
+            t.at,
+          )
         }
         return { ok: true, value: unary(args[0] as number) }
       }

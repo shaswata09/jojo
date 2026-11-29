@@ -1,6 +1,6 @@
 import { SNOOZE_STEPS, snoozeAnchor } from '@/components/common/snooze'
 import { menuItemClass } from '@/components/common/RowMenu'
-import { addDays } from '@/data/timeline'
+import { addDays } from '@jojo/service/core/dates'
 import { TODAY } from '@/lib/today'
 import { useDomain } from '@/i18n/domain'
 

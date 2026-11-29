@@ -56,7 +56,8 @@ export const ROBOTS_CASES: readonly RobotsCase[] = [
   },
   {
     name: 'two * groups are merged',
-    robots: 'User-agent: *\nDisallow: /a\n\nUser-agent: x\nDisallow: /\n\nUser-agent: *\nDisallow: /b\n',
+    robots:
+      'User-agent: *\nDisallow: /a\n\nUser-agent: x\nDisallow: /\n\nUser-agent: *\nDisallow: /b\n',
     urls: [
       ['https://a.test/a', false],
       ['https://a.test/b', false],
@@ -116,13 +117,21 @@ ${Array.from({ length: 30 }, (_, i) => `<a href="/jobs/${String(1000 + i)}">Job 
 <form><div class="g-recaptcha"></div></form></body></html>`
 
 export const BOT_WALL_CASES: readonly BotWallCase[] = [
-  { name: 'Cloudflare’s "Just a moment…"', page: { title: 'Just a moment...', html: '' }, wall: true },
+  {
+    name: 'Cloudflare’s "Just a moment…"',
+    page: { title: 'Just a moment...', html: '' },
+    wall: true,
+  },
   {
     name: 'Cloudflare’s challenge markup, whatever the title',
     page: { title: 'careercenter.cra.org', html: '<script>window._cf_chl_opt={cvId:"3"}</script>' },
     wall: true,
   },
-  { name: 'Cloudflare’s block page', page: { title: 'Attention Required! | Cloudflare' }, wall: true },
+  {
+    name: 'Cloudflare’s block page',
+    page: { title: 'Attention Required! | Cloudflare' },
+    wall: true,
+  },
   {
     name: 'an Imperva interstitial: its resource and nothing else',
     page: {
@@ -138,7 +147,10 @@ export const BOT_WALL_CASES: readonly BotWallCase[] = [
   },
   {
     name: 'an hCaptcha interstitial',
-    page: { title: 'Verify', html: '<div class="h-captcha" data-sitekey="x"></div><script src="https://hcaptcha.com/1/api.js"></script>' },
+    page: {
+      title: 'Verify',
+      html: '<div class="h-captcha" data-sitekey="x"></div><script src="https://hcaptcha.com/1/api.js"></script>',
+    },
     wall: true,
   },
   {
@@ -156,6 +168,10 @@ export const BOT_WALL_CASES: readonly BotWallCase[] = [
     page: { title: 'Jobs', html: '<div class="g-recaptcha"></div>', links: 60 },
     wall: false,
   },
-  { name: 'an ordinary page', page: { title: 'Faculty positions', html: '<a href="/x">x</a>' }, wall: false },
+  {
+    name: 'an ordinary page',
+    page: { title: 'Faculty positions', html: '<a href="/x">x</a>' },
+    wall: false,
+  },
   { name: 'nothing at all', page: {}, wall: false },
 ]

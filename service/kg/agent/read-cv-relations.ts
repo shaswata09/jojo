@@ -91,7 +91,10 @@ export function relationMessages(
   const long = markdown.length > RELATIONS_BUDGET
   const text = long ? markdown.slice(0, RELATIONS_BUDGET) : markdown
   const listed = entries
-    .map((b, i) => `${String(i + 1)}. ${b.kind}: ${b.title}${b.where === undefined ? '' : ` — ${b.where}`}`)
+    .map(
+      (b, i) =>
+        `${String(i + 1)}. ${b.kind}: ${b.title}${b.where === undefined ? '' : ` — ${b.where}`}`,
+    )
     .join('\n')
 
   return [

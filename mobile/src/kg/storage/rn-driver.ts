@@ -107,9 +107,7 @@ type Persisted = { version: number; rows: Rows }
  * driver was the one caller that could never reach it.
  */
 type Loaded =
-  | { kind: 'absent' }
-  | { kind: 'rows'; rows: Rows }
-  | { kind: 'unreadable'; detail: string }
+  { kind: 'absent' } | { kind: 'rows'; rows: Rows } | { kind: 'unreadable'; detail: string }
 
 async function load(): Promise<Loaded> {
   const raw = await AsyncStorage.getItem(KEY)

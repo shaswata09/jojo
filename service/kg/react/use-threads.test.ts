@@ -249,7 +249,9 @@ describe('entriesForMessages', () => {
 describe('nextContextThrough', () => {
   const you = (text: string): ThreadEntry => ({ kind: 'you', text })
   const answer = (text: string): ThreadEntry => ({ kind: 'answer', text })
-  const entries = Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? you(`q${String(i)}`) : answer(`a${String(i)}`)))
+  const entries = Array.from({ length: 20 }, (_, i) =>
+    i % 2 === 0 ? you(`q${String(i)}`) : answer(`a${String(i)}`),
+  )
 
   it('moves forward from where the last summary reached', () => {
     // Six already covered, of which three are the person's turns and were
@@ -399,7 +401,11 @@ describe('what the model thought, in a saved conversation', () => {
       { role: 'user', content: 'Which are at interview?' },
       { role: 'assistant', content: 'Baylor.' },
     ])
-    expect(toAgentEntries(thread)[1]).toEqual({ kind: 'thought', id: 't1', text: 'The user wants the interview stage.' })
+    expect(toAgentEntries(thread)[1]).toEqual({
+      kind: 'thought',
+      id: 't1',
+      text: 'The user wants the interview stage.',
+    })
   })
 
   it('counts as no message when a compaction measures the thread', () => {
@@ -426,9 +432,19 @@ describe('what the model thought, in a saved conversation', () => {
 describe('readThreads', () => {
   const NOW = '2026-11-14T09:00:00.000Z'
   let clock = Date.UTC(2026, 10, 14)
-  const node = <T extends NodeType>(type: T, props: NodePropsByType[T], at = NOW): StoredNode<T> => {
+  const node = <T extends NodeType>(
+    type: T,
+    props: NodePropsByType[T],
+    at = NOW,
+  ): StoredNode<T> => {
     clock += 1
-    return { id: newNodeId(type, clock), type, props, createdAt: at, updatedAt: at } as StoredNode<T>
+    return {
+      id: newNodeId(type, clock),
+      type,
+      props,
+      createdAt: at,
+      updatedAt: at,
+    } as StoredNode<T>
   }
   const thread = (title: string, at = NOW) =>
     node('thread', { slug: title, title, entries: [{ kind: 'you', text: title }] }, at)
@@ -611,6 +627,8 @@ describe('a conversation the store has capped', () => {
     expect(shown).toEqual(theirs)
     // The marker's line is part of the head, so the boundary arithmetic takes
     // it back out with the replayed turns rather than counting it as covered.
-    expect(nextContextThrough(last.entries, last.contextThrough, replayed)).toBe(last.contextThrough)
+    expect(nextContextThrough(last.entries, last.contextThrough, replayed)).toBe(
+      last.contextThrough,
+    )
   })
 })

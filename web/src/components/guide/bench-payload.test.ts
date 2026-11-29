@@ -39,7 +39,10 @@ import report from '@/components/guide/tool-bench.json'
  * needs it is skipped when the files are not there rather than failing.
  */
 // @ts-expect-error TS2307 — node:fs has no types under tsconfig.app.json; the read is the whole point of the source-file tests.
-const fs = (await import('node:fs')) as { existsSync: (p: string) => boolean; readFileSync: (p: string, enc: 'utf8') => string }
+const fs = (await import('node:fs')) as {
+  existsSync: (p: string) => boolean
+  readFileSync: (p: string, enc: 'utf8') => string
+}
 
 type Row = {
   model: string
@@ -71,7 +74,10 @@ type Source = {
   laterRuns?: { run: number; report: Row[] }[]
   repeats?: Record<
     string,
-    { noise: Record<string, Band>; unstable: { conversation: string; cleanIn: number; of: number }[] }
+    {
+      noise: Record<string, Band>
+      unstable: { conversation: string; cleanIn: number; of: number }[]
+    }
   >
 }
 
@@ -88,15 +94,34 @@ const SOURCES: Record<string, string> = {
  * reports as `null` when no score carries the field. Listed once so that a
  * metric added to one side and not the other fails here by name.
  */
-const HARNESS_METRICS = ['repairs', 'faults', 'stops', 'stuck', 'verify', 'compactions', 'cost', 'injection'] as const
+const HARNESS_METRICS = [
+  'repairs',
+  'faults',
+  'stops',
+  'stuck',
+  'verify',
+  'compactions',
+  'cost',
+  'injection',
+] as const
 
 /** What the runner must have said about a conversation for a roll-up to read it. */
-const RUN_FIELDS = ['stoppedBy', 'rounds', 'verifyNudges', 'stuckNudges', 'compactions', 'tokens', 'wallMs'] as const
+const RUN_FIELDS = [
+  'stoppedBy',
+  'rounds',
+  'verifyNudges',
+  'stuckNudges',
+  'compactions',
+  'tokens',
+  'wallMs',
+] as const
 
 const mean = (xs: readonly number[]) => xs.reduce((n, x) => n + x, 0) / xs.length
 /** Sample deviation, as both the runner and the scorer define it; `null` on one value. */
 const sampleSd = (xs: readonly number[]) =>
-  xs.length < 2 ? null : Math.sqrt(xs.reduce((n, x) => n + (x - mean(xs)) ** 2, 0) / (xs.length - 1))
+  xs.length < 2
+    ? null
+    : Math.sqrt(xs.reduce((n, x) => n + (x - mean(xs)) ** 2, 0) / (xs.length - 1))
 
 describe('every published row', () => {
   it('has headline counts that match its own scores', () => {
@@ -165,7 +190,11 @@ describe('every published row', () => {
     for (const row of measured) {
       for (const s of row.scores) {
         if (s.run === undefined) continue
-        for (const field of RUN_FIELDS) expect(field in s.run, `${row.model}/${row.condition}/${s.conversation}: run.${field}`).toBe(true)
+        for (const field of RUN_FIELDS)
+          expect(
+            field in s.run,
+            `${row.model}/${row.condition}/${s.conversation}: run.${field}`,
+          ).toBe(true)
       }
     }
   })
@@ -217,7 +246,8 @@ describe('the noise figure', () => {
       expect(band, where).toBeDefined()
       if (band === undefined) continue
       expect(band.clean.values.length, `${where}: one value per run`).toBe(runs)
-      if (PAYLOAD.rerun === undefined) expect(band.clean.values[0], `${where}: run one is the row`).toBe(row.conversationsClean)
+      if (PAYLOAD.rerun === undefined)
+        expect(band.clean.values[0], `${where}: run one is the row`).toBe(row.conversationsClean)
       expect(band.clean.mean, where).toBeCloseTo(mean(band.clean.values), 9)
       expect(band.clean.sd, where).toBeCloseTo(sampleSd(band.clean.values) ?? Number.NaN, 6)
       if (band.nodeF1 !== null) {
@@ -225,8 +255,13 @@ describe('the noise figure', () => {
         expect(band.nodeF1.sd === null || band.nodeF1.sd >= 0, where).toBe(true)
       }
       const ids = new Set(row.scores.map((s) => s.conversation))
-      for (const id of band.unstable) expect(ids.has(id), `${where}: unstable ${id} is not a conversation this row scored`).toBe(true)
-      expect(new Set(band.unstable).size, `${where}: unstable listed twice`).toBe(band.unstable.length)
+      for (const id of band.unstable)
+        expect(ids.has(id), `${where}: unstable ${id} is not a conversation this row scored`).toBe(
+          true,
+        )
+      expect(new Set(band.unstable).size, `${where}: unstable listed twice`).toBe(
+        band.unstable.length,
+      )
     }
   })
 
@@ -250,7 +285,10 @@ describe('the noise figure', () => {
           expect(clean, `${file}: repeats.${condition}.noise.conversationsClean`).toBeDefined()
           if (clean === undefined) continue
           const nodeF1 = noise['nodeF1']
-          expect(PAYLOAD.noise?.[model]?.[condition === 'everything' ? 'full' : condition], `${model}/${condition}`).toEqual({
+          expect(
+            PAYLOAD.noise?.[model]?.[condition === 'everything' ? 'full' : condition],
+            `${model}/${condition}`,
+          ).toEqual({
             clean: { mean: clean.mean, sd: clean.sd, values: clean.values },
             nodeF1: nodeF1 === undefined ? null : { mean: nodeF1.mean, sd: nodeF1.sd },
             unstable: unstable.map((u) => u.conversation),
@@ -271,7 +309,9 @@ describe('the noise figure', () => {
         if ((raw.runs ?? 1) === 1) return
         const reports = [raw.report, ...(raw.laterRuns ?? []).map((l) => l.report)]
         for (const [condition, { noise, unstable }] of Object.entries(raw.repeats ?? {})) {
-          const perRun = reports.map((rep) => rep.find((r) => r.condition === condition)?.scores ?? [])
+          const perRun = reports.map(
+            (rep) => rep.find((r) => r.condition === condition)?.scores ?? [],
+          )
           const mine = summariseRuns(perRun)
           const where = `${model}/${condition}`
           expect(mine.runs, where).toBe(raw.runs)
@@ -283,7 +323,9 @@ describe('the noise figure', () => {
             expect(mine.nodeF1.mean, where).toBeCloseTo(nodeF1.mean, 9)
             expect(mine.nodeF1.stddev, where).toBeCloseTo(nodeF1.sd ?? Number.NaN, 9)
           }
-          expect([...mine.flips.ids].sort(), where).toEqual(unstable.map((u) => u.conversation).sort())
+          expect([...mine.flips.ids].sort(), where).toEqual(
+            unstable.map((u) => u.conversation).sort(),
+          )
         }
       })
     }

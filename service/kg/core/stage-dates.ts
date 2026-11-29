@@ -124,7 +124,9 @@ export function stagesToDate(a: Reachable): Stage[] {
     a.stage === 'closed'
       ? Math.max(
           STAGE_VALUES.indexOf(LIVED[reachedOf(a)] ?? 'submitted'),
-          ...STAGE_VALUES.map((s, i) => (s !== 'closed' && stageDateOf(a, s) !== undefined ? i : 0)),
+          ...STAGE_VALUES.map((s, i) =>
+            s !== 'closed' && stageDateOf(a, s) !== undefined ? i : 0,
+          ),
         )
       : STAGE_VALUES.indexOf(a.stage)
   return STAGE_VALUES.filter(

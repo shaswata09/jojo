@@ -5,19 +5,14 @@ import type { FormEvent } from 'react'
 import { Field, FormField } from '@/components/common/Field'
 import { LabelChips, LabelPicker } from '@/components/common/LabelPicker'
 import { Button } from '@/components/ui/button'
+import { SELECT_CLASS_FULL } from '@/components/ui/select-class'
 import { ApplicationPicker } from '@/components/vault/ApplicationPicker'
-import { normalizeUrl, parseUrl } from '@/components/vault/links/url'
-import { LINK_CATEGORIES } from '@/data/vault'
-import type { LinkCategory, VaultLink } from '@/data/vault'
+import { normalizeUrl, parseUrl } from '@jojo/service/core/url'
+import { LINK_CATEGORIES } from '@jojo/service/core/model'
+import type { LinkCategory, VaultLink } from '@jojo/service/core/model'
 import { useVault } from '@jojo/service/react/use-vault'
 import { useToast } from '@/lib/toast-context'
 import { announceRefusal } from '@/components/common/write-result'
-
-/**
- * Height and border of a Field's input, which a bare `select` cannot inherit.
- */
-const SELECT_CLASS =
-  'h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 /**
  * Correcting a saved link, in place.
@@ -112,7 +107,7 @@ export function LinkEditor({ link, onDone }: { link: VaultLink; onDone: () => vo
             id={categoryId}
             value={category}
             onChange={(event) => setCategory(event.target.value as LinkCategory)}
-            className={SELECT_CLASS}
+            className={SELECT_CLASS_FULL}
           >
             {LINK_CATEGORIES.map((c) => (
               <option key={c} value={c}>

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { fileLinks, filesOf, moduleLabel, neighboursOf, nextPick, picksOnKey, strokeFor } from './code-graph-view'
+import {
+  fileLinks,
+  filesOf,
+  moduleLabel,
+  neighboursOf,
+  nextPick,
+  picksOnKey,
+  strokeFor,
+} from './code-graph-view'
 
 const graph = {
   files: [
@@ -16,7 +24,10 @@ const graph = {
 
 describe('the code graph panel', () => {
   it('lists what a module uses and what uses it, busiest first', () => {
-    expect(neighboursOf(graph, 'web/routes').uses.map((l) => l.id)).toEqual(['service/kg/core', 'web/lib'])
+    expect(neighboursOf(graph, 'web/routes').uses.map((l) => l.id)).toEqual([
+      'service/kg/core',
+      'web/lib',
+    ])
     expect(neighboursOf(graph, 'service/kg/core').usedBy).toEqual([
       { id: 'web/routes', count: 3 },
       { id: 'web/lib', count: 1 },
@@ -46,7 +57,8 @@ describe('picking a module from the keyboard', () => {
   it('picks with Enter or Space, like a button, and with nothing else', () => {
     expect(picksOnKey('Enter')).toBe(true)
     expect(picksOnKey(' ')).toBe(true)
-    for (const key of ['Tab', 'Escape', 'ArrowDown', 'Delete', 'Backspace', 'a']) expect(picksOnKey(key), key).toBe(false)
+    for (const key of ['Tab', 'Escape', 'ArrowDown', 'Delete', 'Backspace', 'a'])
+      expect(picksOnKey(key), key).toBe(false)
   })
 
   it('picks a module, and picking it again clears it — the same as a click', () => {

@@ -47,7 +47,9 @@ describe('the rich note field’s conversions (Q268)', () => {
 
   it('opens again on the formatting it saved', () => {
     const saved = noteValue([{ text: 'Ask ' }, { text: 'about', bold: true }])
-    expect(noteHtml(saved.text, saved.format)).toBe('<p>Ask <span style="font-weight: 700">about</span></p>')
+    expect(noteHtml(saved.text, saved.format)).toBe(
+      '<p>Ask <span style="font-weight: 700">about</span></p>',
+    )
   })
 })
 
@@ -94,7 +96,9 @@ describe('each form keeps the formatting with the text (Q268)', () => {
 
   it('a timeline item opens on its stored formatting and saves it, on edit and on create', () => {
     const code = strip(itemForm)
-    expect(code).toMatch(/encodeFormat\(graph\.node\(editingId as NodeId, 'timelineItem'\)\?\.props\.noteFormat\)/)
+    expect(code).toMatch(
+      /encodeFormat\(graph\.node\(editingId as NodeId, 'timelineItem'\)\?\.props\.noteFormat\)/,
+    )
     expect(code).toMatch(/const write = \{ \.\.\.patch, format: noteFormat \}/)
     expect(code).toMatch(/update\(editingId, write\)/)
     expect(code).toMatch(/saved = add\(write\)/)
@@ -102,7 +106,9 @@ describe('each form keeps the formatting with the text (Q268)', () => {
 
   it('a person opens on their stored formatting and saves it', () => {
     const code = strip(peopleTool)
-    expect(code).toMatch(/encodeFormat\(graph\.node\(person\.id as NodeId, 'person'\)\?\.props\.noteFormat\)/)
+    expect(code).toMatch(
+      /encodeFormat\(graph\.node\(person\.id as NodeId, 'person'\)\?\.props\.noteFormat\)/,
+    )
     expect(code).toMatch(/onSave\(\{ \.\.\.draft, name: draft\.name\.trim\(\), format \}\)/)
   })
 })
@@ -114,6 +120,8 @@ describe('the snippet editor’s hint (Q268)', () => {
     expect(code).toMatch(/hint=\{t\('snippets\.editor\.text\.hint'\)\}/)
     const hint = vaultEn.snippets.editor.text.hint
     expect(hint).not.toMatch(/the formatting buttons do not/)
-    expect(hint).toMatch(/^Size, colour, bold, italic, underline and strikethrough are saved with the text\./)
+    expect(hint).toMatch(
+      /^Size, colour, bold, italic, underline and strikethrough are saved with the text\./,
+    )
   })
 })

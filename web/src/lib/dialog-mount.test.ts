@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { OpenDialog } from '@/lib/dialogs-context'
-import dialogsSource from '@/lib/dialogs.tsx?raw'
+import dialogsSource from '@/components/layout/DialogHost.tsx?raw'
 import { NO_MOUNT, mountKey, nextMount } from './dialog-mount'
 
 /** What `open('application', …)` puts in state — a NEW object per call. */

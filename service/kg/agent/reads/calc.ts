@@ -52,12 +52,17 @@ export const calcEval = defineRead({
   effect: 'read',
   input: s.object({
     expressions: s.array(
-      s.string({ min: 1, label: 'Expression', description: 'One expression, for example mean(58000, 72000).' }),
+      s.string({
+        min: 1,
+        label: 'Expression',
+        description: 'One expression, for example mean(58000, 72000).',
+      }),
       {
         min: 1,
         max: 20,
         label: 'Expressions',
-        description: 'The expressions to work out. Send several at once when an answer needs several figures.',
+        description:
+          'The expressions to work out. Send several at once when an answer needs several figures.',
       },
     ),
   }),

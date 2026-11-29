@@ -23,7 +23,7 @@ import { PdfSaveBar } from './PdfSaveBar'
 import { PdfPageView } from './PdfPageView'
 import { asChoice, usePdfFiles, type PdfChoice } from './use-pdf-files'
 import type { Quad } from '@/lib/pdf/geometry'
-import type { FileBucket } from '@/data/vault'
+import type { FileBucket } from '@jojo/service/core/model'
 import { fileBucketLabel } from '@/components/vault/files/bucket-label'
 
 type Tool = 'highlight' | 'comment'

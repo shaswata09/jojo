@@ -22,7 +22,6 @@ import {
   withoutRetired,
 } from './provider'
 
-
 describe('NVIDIA, retired (Q345)', () => {
   /*
    * build.nvidia.com was a provider here until the owner removed it: NVIDIA's
@@ -39,7 +38,12 @@ describe('NVIDIA, retired (Q345)', () => {
 
   it('drops stored settings that still name it, and keeps any other provider', () => {
     const empty = { provider: 'openai-compatible', endpoint: '', model: '' }
-    const stale = { provider: 'nvidia', endpoint: 'https://integrate.api.nvidia.com/v1', model: 'm', apiKey: 'nvapi-x' }
+    const stale = {
+      provider: 'nvidia',
+      endpoint: 'https://integrate.api.nvidia.com/v1',
+      model: 'm',
+      apiKey: 'nvapi-x',
+    }
     expect(withoutRetired(stale, empty)).toBe(empty)
     const groq = { provider: 'groq', endpoint: 'https://api.groq.com/openai/v1', model: 'm' }
     expect(withoutRetired(groq, empty)).toBe(groq)
@@ -64,7 +68,11 @@ describe('billing and keys', () => {
     // Both true at once for Groq and OpenRouter: a free tier with limits, and
     // billing above it. The consent notice reads this to avoid telling
     // somebody on a free tier that they are paying.
-    expect(PROVIDERS.filter((p) => p.freeTier).map((p) => p.id).sort()).toEqual(['groq', 'openrouter'])
+    expect(
+      PROVIDERS.filter((p) => p.freeTier)
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual(['groq', 'openrouter'])
     expect(PROVIDERS.filter((p) => !p.cloud).every((p) => !p.freeTier)).toBe(true)
   })
 
@@ -88,7 +96,9 @@ describe('the terms each hosted provider links to (2026-11-21)', () => {
    * rather than the agreement the API is offered under.
    */
   it('names the agreement that governs the API', () => {
-    expect(providerMeta('groq').termsUrl).toBe('https://console.groq.com/docs/legal/services-agreement')
+    expect(providerMeta('groq').termsUrl).toBe(
+      'https://console.groq.com/docs/legal/services-agreement',
+    )
     expect(providerMeta('openai').termsUrl).toBe('https://openai.com/policies/services-agreement/')
     for (const p of PROVIDERS.filter((x) => x.cloud)) {
       expect(p.termsUrl, p.id).toMatch(/^https:\/\//)
@@ -217,7 +227,9 @@ describe('parseContextWindow', () => {
   it('agrees with contextOf about what it produces', () => {
     const base = { provider: 'ollama' as const, endpoint: 'http://localhost:11434', model: 'x' }
     const typed = parseContextWindow('16384')
-    expect(contextOf({ ...base, ...(typed === undefined ? {} : { contextWindow: typed }) })).toBe(16384)
+    expect(contextOf({ ...base, ...(typed === undefined ? {} : { contextWindow: typed }) })).toBe(
+      16384,
+    )
     const empty = parseContextWindow('')
     expect(contextOf({ ...base, ...(empty === undefined ? {} : { contextWindow: empty }) })).toBe(
       providerMeta('ollama').defaultContext,

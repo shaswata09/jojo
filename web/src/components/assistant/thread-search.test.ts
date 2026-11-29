@@ -14,12 +14,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Thread } from '@jojo/service/react/use-threads'
 import type { NodeId } from '@jojo/service/core/model'
-import {
-  findMatches,
-  searchThreads,
-  snippetAround,
-  splitOnMatches,
-} from './thread-search'
+import { findMatches, searchThreads, snippetAround, splitOnMatches } from './thread-search'
 
 /** The matched substrings, sliced back out of the original — the real contract. */
 const hits = (text: string, query: string) =>

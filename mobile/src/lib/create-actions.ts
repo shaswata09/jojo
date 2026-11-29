@@ -6,7 +6,7 @@ import { useModelSettings } from '@/lib/model-settings-context'
 import { useSheets } from '@/lib/sheets-context'
 import type { SheetName } from '@/lib/sheets-context'
 import type { FeatherName } from '@/lib/timeline-visuals'
-import type { RootStackParamList, TabParamList } from '@/navigation/types'
+import type { ParamlessRoute, RootStackParamList, TabTarget } from '@/navigation/types'
 import { i18next } from '@/i18n/i18n'
 import { toTab } from '@/navigation/to-tab'
 
@@ -30,8 +30,8 @@ export type CreateAction = {
    * into a sheet would be a second editor for the same record. So these rows
    * navigate rather than naming a sheet that does not exist.
    */
-  tab?: { screen: keyof TabParamList; params?: Record<string, unknown> }
-  screen?: keyof RootStackParamList
+  tab?: TabTarget
+  screen?: ParamlessRoute
   /**
    * A capability this row needs before it is worth offering.
    *
@@ -179,8 +179,8 @@ export function useRunCreateAction() {
     (action: CreateAction) => {
       if (action.sheet) open(action.sheet.name, action.sheet.props)
       else if (action.tab) {
-        toTab(navigation, action.tab.screen, action.tab.params as never)
-      } else if (action.screen) navigation.navigate(action.screen as never)
+        toTab(navigation, action.tab.screen, action.tab.params)
+      } else if (action.screen) navigation.navigate(action.screen)
     },
     [open, navigation],
   )

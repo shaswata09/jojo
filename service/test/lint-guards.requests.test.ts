@@ -19,7 +19,7 @@
  *    left out the unicorn plugin, so `unicorn/no-useless-spread` never ran.
  */
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -52,11 +52,20 @@ describe('the guard scripts lint runs', () => {
   }, 60_000)
 })
 
-/** The directories each workspace's `lint` script hands to oxlint. */
+/**
+ * What each workspace's `lint` script hands to oxlint: every folder of source
+ * it has, not only the one the app is built from.
+ *
+ * It was `kg data`, `src extension` and `src`, so the guards themselves, the
+ * benchmark, the host tests, the build scripts, `vite.config.ts`, the bridge
+ * and mobile's entry files were held to no lint at all. Widening found four
+ * useless spreads and two warnings and nothing else, which is the argument for
+ * it: the standard was already being met by hand, and now a slip is red.
+ */
 const LINTED: Record<string, string[]> = {
-  service: ['kg', 'data'],
-  web: ['src', 'extension'],
-  mobile: ['src'],
+  service: ['kg', 'data', 'scripts', 'bench', 'test'],
+  web: ['src', 'extension', 'scripts', 'vite.config.ts', 'public/jojo-bridge.mjs'],
+  mobile: ['src', 'scripts', 'App.tsx', 'index.ts'],
 }
 
 describe('Q136: the lint warnings that were asked to be cleared', () => {
@@ -125,6 +134,22 @@ describe('Q136: the lint warnings that were asked to be cleared', () => {
       }
       expect(config.plugins, workspace).toContain('unicorn')
       expect(config.rules?.['unicorn/no-useless-spread'], workspace).toBe('error')
+    }
+  })
+
+  it('lints the scripts, tests and entry files of every workspace, not only its main source folder', () => {
+    for (const [workspace, paths] of Object.entries(LINTED)) {
+      const pkg = JSON.parse(readFileSync(path.join(ROOT, workspace, 'package.json'), 'utf8')) as {
+        scripts: Record<string, string>
+      }
+      // The paths between oxlint's flags and the next `&&`, as the script spells them.
+      const handed = /oxlint --config \.oxlintrc\.json --deny-warnings ([^&]+?)(?: &&|$)/.exec(
+        pkg.scripts['lint'] ?? '',
+      )?.[1]
+      expect(handed?.split(' '), workspace).toEqual(paths)
+      for (const entry of paths) {
+        expect(existsSync(path.join(ROOT, workspace, entry)), `${workspace}/${entry}`).toBe(true)
+      }
     }
   })
 

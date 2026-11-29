@@ -17,7 +17,10 @@ import type { NodeId } from '../core/model'
 const NOW = '2026-08-25T09:00:00.000Z'
 
 const nullDriver = () => ({
-  open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
+  open: async () => ({
+    ok: true as const,
+    value: { version: 1, from: 0, migrated: [], crossTab: false },
+  }),
   readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
   commit: async () => ({ ok: true as const, value: undefined }),
   replace: async () => ({ ok: true as const, value: undefined }),
@@ -34,7 +37,14 @@ function world() {
   const repo = createRepository({
     driver: nullDriver() as Parameters<typeof createRepository>[0]['driver'],
     snapshot: new MutableSnapshot(),
-    meta: { schemaVersion: 1, createdAt: NOW, lastOpenedAt: NOW, dataSet: 'user', seededAt: null, handoverAt: null },
+    meta: {
+      schemaVersion: 1,
+      createdAt: NOW,
+      lastOpenedAt: NOW,
+      dataSet: 'user',
+      seededAt: null,
+      handoverAt: null,
+    },
     now,
   })
   const runtime = createToolRuntime({ repo, now })
@@ -51,12 +61,8 @@ function world() {
   return { runtime, memory, paper, skill }
 }
 
-const relate = (
-  w: ReturnType<typeof world>,
-  subject: NodeId,
-  predicate: string,
-  object: NodeId,
-) => w.runtime.run('claim.add', { subject, predicate, object })
+const relate = (w: ReturnType<typeof world>, subject: NodeId, predicate: string, object: NodeId) =>
+  w.runtime.run('claim.add', { subject, predicate, object })
 
 describe('recording a relation', () => {
   it('mints a record with an edge at each end', () => {

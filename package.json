@@ -11,10 +11,12 @@
   ],
   "scripts": {
     "gate": "./gate.sh",
+    "format": "npm -w @jojo/service run format && npm -w web run format && npm -w jojo-mobile run format && prettier --write scripts",
+    "format:check": "npm -w @jojo/service run format:check && npm -w web run format:check && npm -w jojo-mobile run format:check && prettier --check scripts",
     "lint": "npm -w @jojo/service run lint && npm -w web run lint && npm -w jojo-mobile run lint",
     "test": "npm -w @jojo/service run test && npm -w web run test && npm -w jojo-mobile run test"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.0"
   }
 }

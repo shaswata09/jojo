@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { VaultFile } from '@jojo/service/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { fillPatch, knownRead, unshout } from './fill-from-posting'
 
 /** A draft as `scout.posting.promote` makes it from a CRA address alone. */

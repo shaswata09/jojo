@@ -145,7 +145,10 @@ async function ask(model: (typeof MODELS)[number], prompt: string, specs: unknow
   })
   const text = await response.text()
   if (!response.ok) {
-    return { error: `HTTP ${String(response.status)}: ${text.slice(0, 160)}`, ms: Date.now() - started }
+    return {
+      error: `HTTP ${String(response.status)}: ${text.slice(0, 160)}`,
+      ms: Date.now() - started,
+    }
   }
   const payload = JSON.parse(text) as {
     choices?: { message?: unknown }[]
@@ -165,7 +168,10 @@ const models = wanted ? MODELS.filter((m) => m.id === wanted) : MODELS
 describe.skipIf(!enabled)('tool calling, against real models', () => {
   // The timeout is the second argument in Vitest 4; a trailing options object
   // is removed rather than deprecated, and fails the whole suite to load.
-  it('runs every scenario twice per model and writes the report', { timeout: 3_600_000 }, async () => {
+  it(
+    'runs every scenario twice per model and writes the report',
+    { timeout: 3_600_000 },
+    async () => {
       const rows: Row[] = []
 
       for (const model of models) {
@@ -232,10 +238,11 @@ describe.skipIf(!enabled)('tool calling, against real models', () => {
             condition,
             passed: mine.filter((r) => r.pass).length,
             total: mine.length,
-            medianMs: [...mine.map((r) => r.ms)].sort((a, b) => a - b)[Math.floor(mine.length / 2)] ?? 0,
+            medianMs: mine.map((r) => r.ms).sort((a, b) => a - b)[Math.floor(mine.length / 2)] ?? 0,
             meanTools: Math.round(mine.reduce((n, r) => n + r.offered, 0) / mine.length),
             meanPromptTokens: Math.round(
-              withTokens.reduce((n, r) => n + (r.promptTokens ?? 0), 0) / Math.max(withTokens.length, 1),
+              withTokens.reduce((n, r) => n + (r.promptTokens ?? 0), 0) /
+                Math.max(withTokens.length, 1),
             ),
           })
         }
@@ -253,10 +260,14 @@ describe.skipIf(!enabled)('tool calling, against real models', () => {
       if (out) {
         // `ranAt` is written by the runner rather than baked into the page, so
         // the report can say how old it is instead of implying it is current.
-        writeFileSync(out, `${JSON.stringify({ ranAt: new Date().toISOString(), summary, rows }, null, 2)}\n`)
+        writeFileSync(
+          out,
+          `${JSON.stringify({ ranAt: new Date().toISOString(), summary, rows }, null, 2)}\n`,
+        )
         console.log(`\nwrote ${out}`)
       }
 
-    expect(rows.length).toBe(models.length * 2 * SCENARIOS.length)
-  })
+      expect(rows.length).toBe(models.length * 2 * SCENARIOS.length)
+    },
+  )
 })

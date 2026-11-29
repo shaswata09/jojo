@@ -5,8 +5,8 @@ import type {
   FormState,
 } from '@/components/applications/dialog/form-state'
 import { deadlineWrite, refusalOf } from '@/components/applications/dialog/form-state'
-import { STAGE_LABEL, displayName } from '@/data/seed'
-import type { Application, RoleTag } from '@/data/seed'
+import { STAGE_LABEL, displayName } from '@jojo/service/core/model'
+import type { Application, RoleTag } from '@jojo/service/core/model'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useVault } from '@jojo/service/react/use-vault'
 import { report } from '@/lib/analytics'

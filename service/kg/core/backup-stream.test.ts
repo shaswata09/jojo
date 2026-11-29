@@ -11,7 +11,13 @@
 import { describe, expect, it } from 'vitest'
 import { BACKUP_FORMAT, buildBackup, readBackup, toBase64 } from './backup'
 import type { BackupRead } from './backup'
-import { BACKUP_TAIL, backupHead, base64Bytes, createBackupReader, documentParts } from './backup-stream'
+import {
+  BACKUP_TAIL,
+  backupHead,
+  base64Bytes,
+  createBackupReader,
+  documentParts,
+} from './backup-stream'
 import type { StoredNode } from './model'
 
 // By hand, as `backup.test.ts` does: `core` is typed without the DOM, so
@@ -19,7 +25,8 @@ import type { StoredNode } from './model'
 const enc = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff)
 const ascii = (bytes: Uint8Array): string => {
   let out = ''
-  for (let at = 0; at < bytes.length; at += 8192) out += String.fromCharCode(...bytes.subarray(at, at + 8192))
+  for (let at = 0; at < bytes.length; at += 8192)
+    out += String.fromCharCode(...bytes.subarray(at, at + 8192))
   return out
 }
 
@@ -63,7 +70,8 @@ const INPUT = {
 function streamed(slice?: number): string {
   const parts: string[] = [backupHead(INPUT)]
   DOCS.forEach((d, i) => {
-    for (const p of documentParts(d, i === 0, slice)) parts.push(typeof p === 'string' ? p : ascii(p))
+    for (const p of documentParts(d, i === 0, slice))
+      parts.push(typeof p === 'string' ? p : ascii(p))
   })
   parts.push(BACKUP_TAIL)
   return parts.join('')
@@ -113,7 +121,7 @@ describe('the streamed file', () => {
 })
 
 describe('reading in chunks', () => {
-  it('gives readBackup\'s answer for the streamed file, wherever the chunks fall', () => {
+  it("gives readBackup's answer for the streamed file, wherever the chunks fall", () => {
     const text = streamed(30)
     const expected = readBackup(text)
     for (const size of SIZES) expect(readInChunks(text, size), String(size)).toEqual(expected)
@@ -129,7 +137,10 @@ describe('reading in chunks', () => {
   it('reads a pretty-printed file and an escaped slash in the base64', () => {
     // Both are things another tool may do to a file a person kept: indent it,
     // or write `/` as `\/`, which JSON allows. A `/` is common in base64.
-    const pretty = JSON.stringify(JSON.parse(whole()), null, 2).replace(/(?<="data": "[^"]*?)\//g, '\\/')
+    const pretty = JSON.stringify(JSON.parse(whole()), null, 2).replace(
+      /(?<="data": "[^"]*?)\//g,
+      '\\/',
+    )
     expect(pretty).toContain('\\/')
     const expected = readBackup(pretty)
     expect(expected.ok).toBe(true)
@@ -152,14 +163,29 @@ describe('reading in chunks', () => {
       '{}',
       whole().slice(0, -40), // a download cut off part-way
       JSON.stringify({ format: BACKUP_FORMAT, version: 1 }),
-      JSON.stringify({ format: BACKUP_FORMAT, version: 99, graph: { nodes: [], edges: [] }, documents: [] }),
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: 99,
+        graph: { nodes: [], edges: [] },
+        documents: [],
+      }),
       JSON.stringify({ format: BACKUP_FORMAT, version: 1, graph: { nodes: [], edges: [] } }),
       JSON.stringify({ jojo: 3, exportedAt: 'x', applications: [] }),
       JSON.stringify(truncatedDoc),
       ...['!!!!', 'A===', 'AB=C', 'ABC', 'SGVsᄒᄒᄒᄒ', 'AB==AB=='].map((data) =>
-        JSON.stringify({ format: BACKUP_FORMAT, version: 1, graph: { nodes: [], edges: [] }, documents: [{ path: 'a', data }] }),
+        JSON.stringify({
+          format: BACKUP_FORMAT,
+          version: 1,
+          graph: { nodes: [], edges: [] },
+          documents: [{ path: 'a', data }],
+        }),
       ),
-      JSON.stringify({ format: BACKUP_FORMAT, version: 1, graph: { nodes: [], edges: [] }, documents: [{ path: 'a' }] }),
+      JSON.stringify({
+        format: BACKUP_FORMAT,
+        version: 1,
+        graph: { nodes: [], edges: [] },
+        documents: [{ path: 'a' }],
+      }),
       whole() + 'x',
     ]
     for (const text of cases) {
@@ -168,7 +194,8 @@ describe('reading in chunks', () => {
       for (const size of [1, 4, 1000]) {
         const got = readInChunks(text, size)
         expect(got.ok, `${text.slice(0, 50)} @${String(size)}`).toBe(false)
-        if (!got.ok && !expected.ok) expect(got.error.code, `${text.slice(0, 50)} @${String(size)}`).toBe(expected.error.code)
+        if (!got.ok && !expected.ok)
+          expect(got.error.code, `${text.slice(0, 50)} @${String(size)}`).toBe(expected.error.code)
       }
     }
   })
@@ -196,19 +223,23 @@ describe('review 3: escapes, literals and large documents', () => {
   it('reads base64 that another tool wrapped with \\n escapes or wrote as \\u escapes', () => {
     const good = whole()
     // MIME-style wrapping, written as JSON escapes inside the string.
-    const wrapped = good.replace(/("data":")([^"]*)(")/g, (_m, a: string, data: string, z: string) =>
-      a + (data.match(/.{1,76}/g) ?? []).join('\\r\\n') + '\\t' + z,
+    const wrapped = good.replace(
+      /("data":")([^"]*)(")/g,
+      (_m, a: string, data: string, z: string) =>
+        a + (data.match(/.{1,76}/g) ?? []).join('\\r\\n') + '\\t' + z,
     )
     expect(wrapped).toContain('\\r\\n')
     // Every `A` in the base64 spelled as its \u escape.
-    const unicode = good.replace(/("data":")([^"]*)(")/g, (_m, a: string, data: string, z: string) =>
-      a + data.replace(/A/g, '\\u0041') + z,
+    const unicode = good.replace(
+      /("data":")([^"]*)(")/g,
+      (_m, a: string, data: string, z: string) => a + data.replace(/A/g, '\\u0041') + z,
     )
     expect(unicode).toContain('\\u0041')
     for (const text of [wrapped, unicode]) {
       const expected = readBackup(text)
       expect(expected.ok).toBe(true)
-      for (const size of [...SIZES, 2, 64]) expect(readInChunks(text, size), String(size)).toEqual(expected)
+      for (const size of [...SIZES, 2, 64])
+        expect(readInChunks(text, size), String(size)).toEqual(expected)
     }
   })
 
@@ -217,13 +248,19 @@ describe('review 3: escapes, literals and large documents', () => {
       `{"format":"${BACKUP_FORMAT}","version":1,"graph":{"nodes":[],"edges":[]},"documents":[{"path":"a","data":"${data}"}]}`
     // A bad escape, a bad \u escape, a raw line break, and an escaped quote
     // that decodes to a character base64 does not have.
-    for (const text of [doc('QUJD\\xRA=='), doc('QUJD\\u00G1'), doc('QUJD\nQUJD'), doc('QUJD\\"QUJD')]) {
+    for (const text of [
+      doc('QUJD\\xRA=='),
+      doc('QUJD\\u00G1'),
+      doc('QUJD\nQUJD'),
+      doc('QUJD\\"QUJD'),
+    ]) {
       const expected = readBackup(text)
       expect(expected.ok, text).toBe(false)
       for (const size of [1, 2, 3, 1000]) {
         const got = readInChunks(text, size)
         expect(got.ok, `${text} @${String(size)}`).toBe(false)
-        if (!got.ok && !expected.ok) expect(got.error.code, `${text} @${String(size)}`).toBe(expected.error.code)
+        if (!got.ok && !expected.ok)
+          expect(got.error.code, `${text} @${String(size)}`).toBe(expected.error.code)
       }
     }
   })
@@ -231,7 +268,13 @@ describe('review 3: escapes, literals and large documents', () => {
   it('reads \\u escapes, a lone surrogate, false and null in a record the way JSON.parse does', () => {
     const odd = {
       ...node('app_odd'),
-      props: { slug: 'odd', role: 'a\u0001b\u001fc \ud800 😀', stage: 'draft', remote: false, closedAt: null },
+      props: {
+        slug: 'odd',
+        role: 'a\u0001b\u001fc \ud800 😀',
+        stage: 'draft',
+        remote: false,
+        closedAt: null,
+      },
     } as unknown as StoredNode
     const text = JSON.stringify(buildBackup({ ...INPUT, nodes: [odd], documents: DOCS }))
     expect(text).toContain('\\u0001')
@@ -247,7 +290,9 @@ describe('review 3: escapes, literals and large documents', () => {
     // megabyte, then join the pieces.
     const big = noise(1_500_000, 11)
     const built = JSON.parse(
-      JSON.stringify(buildBackup({ ...INPUT, documents: [{ path: 'Documents/file:big__scan.pdf', data: big }] })),
+      JSON.stringify(
+        buildBackup({ ...INPUT, documents: [{ path: 'Documents/file:big__scan.pdf', data: big }] }),
+      ),
     ) as { documents: { path: string; bytes: number; data: string }[] }
     built.documents = built.documents.map(({ path, data, bytes }) => ({ path, data, bytes }))
     const text = JSON.stringify(built)

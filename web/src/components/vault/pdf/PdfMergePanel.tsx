@@ -24,7 +24,7 @@ import { PdfSaveBar } from './PdfSaveBar'
 import { PdfMergeRow, PdfMergeRowGhost, type MergeRow } from './PdfMergeRow'
 import { asChoice, usePdfFiles, type PdfChoice } from './use-pdf-files'
 import { useDroppedPdfs, type PdfDelivery } from './use-dropped-pdfs'
-import type { FileBucket } from '@/data/vault'
+import type { FileBucket } from '@jojo/service/core/model'
 import { dragAnnouncements, dragInstructions } from '@/components/common/drag-announcements'
 import { fileBucketLabel } from '@/components/vault/files/bucket-label'
 

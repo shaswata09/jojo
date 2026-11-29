@@ -352,10 +352,8 @@ export function decodeFormat(wire: string | undefined): NoteSpan[] | undefined {
 }
 
 /** Whether a note carries any formatting worth drawing. */
-export const hasFormat = (
-  text: string,
-  spans: readonly NoteSpan[] | undefined,
-): boolean => normaliseFormat(text, spans) !== undefined
+export const hasFormat = (text: string, spans: readonly NoteSpan[] | undefined): boolean =>
+  normaliseFormat(text, spans) !== undefined
 
 /**
  * What a write leaves in a format prop, for a tool that takes the text and,

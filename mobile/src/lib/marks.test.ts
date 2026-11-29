@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest'
 import { markColor, markOf, markOfDate, markTone, strongestMark } from './marks'
 import type { Mark } from './marks'
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import type { Palette } from '@/theme/tokens'
 
 const MARKS: Mark[] = ['done', 'overdue', 'soon', 'none']

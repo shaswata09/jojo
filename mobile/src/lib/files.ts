@@ -1,6 +1,6 @@
 import { mimeOfFile as sharedMime } from '@jojo/service/core/files'
 import type { FeatherName } from '@/lib/timeline-visuals'
-import type { FileKind } from '@jojo/service/data/vault'
+import type { FileKind } from '@jojo/service/core/model'
 
 /**
  * How a picked file becomes a Vault record, on a phone.

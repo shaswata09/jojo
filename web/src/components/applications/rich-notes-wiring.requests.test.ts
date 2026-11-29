@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { buildStagePatch, initialStageDraft } from '@jojo/service/core/stage-policy'
-import { applicationCreateInput, applicationUpdateInput } from '@jojo/service/react/use-applications'
-import type { Application } from '@/data/seed'
+import {
+  applicationCreateInput,
+  applicationUpdateInput,
+} from '@jojo/service/react/use-applications'
+import type { Application } from '@jojo/service/core/model'
 import { formFrom } from '@/components/applications/dialog/form-state'
 import applicationDialog from '@/components/applications/ApplicationDialog.tsx?raw'
 import stageDialog from '@/components/applications/StageTransitionDialog.tsx?raw'
@@ -55,13 +58,19 @@ describe('the application edit dialog (Q268)', () => {
 
   it('opens a record on its stored formatting and hands the field both halves', () => {
     const code = strip(applicationDialog)
-    expect(code).toMatch(/encodeFormat\(graph\.node\(given\.id as NodeId, 'application'\)\?\.props\.noteFormat\)/)
-    expect(code).toMatch(/noteFormat=\{form\.noteFormat\}\s*onNoteFormatChange=\{\(format\) => set\('noteFormat', format\)\}/)
+    expect(code).toMatch(
+      /encodeFormat\(graph\.node\(given\.id as NodeId, 'application'\)\?\.props\.noteFormat\)/,
+    )
+    expect(code).toMatch(
+      /noteFormat=\{form\.noteFormat\}\s*onNoteFormatChange=\{\(format\) => set\('noteFormat', format\)\}/,
+    )
   })
 
   it('saves it in the same call as the text, on create and on edit', () => {
     expect(strip(writes)).toMatch(/note: form\.note\.trim\(\),\s*noteFormat: form\.noteFormat,/)
-    expect(applicationUpdateInput('app:1', { note: 'x', noteFormat: '0-1:b::' }, '2026-10-12')).toMatchObject({
+    expect(
+      applicationUpdateInput('app:1', { note: 'x', noteFormat: '0-1:b::' }, '2026-10-12'),
+    ).toMatchObject({
       note: 'x',
       noteFormat: '0-1:b::',
     })
@@ -73,11 +82,17 @@ describe('the application edit dialog (Q268)', () => {
 
 describe('the offer’s note, on a stage move (Q268)', () => {
   it('carries the formatting into the move, beside the offer', () => {
-    const draft = { ...initialStageDraft(offerless, '2026-10-12'), offerNote: 'Ask', offerNoteFormat: '0-3:b::' }
+    const draft = {
+      ...initialStageDraft(offerless, '2026-10-12'),
+      offerNote: 'Ask',
+      offerNoteFormat: '0-3:b::',
+    }
     const patch = buildStagePatch(offerless, 'offer', draft)
     expect(patch.offer?.note).toBe('Ask')
     expect(patch.offerNoteFormat).toBe('0-3:b::')
-    expect(applicationUpdateInput('app:1', patch, '2026-10-12')).toMatchObject({ offerNoteFormat: '0-3:b::' })
+    expect(applicationUpdateInput('app:1', patch, '2026-10-12')).toMatchObject({
+      offerNoteFormat: '0-3:b::',
+    })
   })
 
   it('sends none from the phone’s plain sheet, so the tool moves what is there', () => {
@@ -87,7 +102,9 @@ describe('the offer’s note, on a stage move (Q268)', () => {
 
   it('opens the dialog on the stored formatting and keeps the edits', () => {
     const code = strip(stageDialog)
-    expect(code).toMatch(/encodeFormat\(graph\.node\(application\.id as NodeId, 'application'\)\?\.props\.offerNoteFormat\)/)
+    expect(code).toMatch(
+      /encodeFormat\(graph\.node\(application\.id as NodeId, 'application'\)\?\.props\.offerNoteFormat\)/,
+    )
     expect(code).toMatch(/offerNoteFormat=\{draft\.offerNoteFormat\}/)
     expect(code).toMatch(/offerNote: text, offerNoteFormat: format/)
   })
@@ -102,7 +119,11 @@ describe('a timeline item and a person (Q268)', () => {
 
   it('the vault hook forwards it for a person on create and on edit', () => {
     const code = strip(useVault)
-    expect(code).toMatch(/present\('note', draft\.note\),\s*\.\.\.present\('noteFormat', draft\.format\)/)
-    expect(code).toMatch(/present\('note', patch\.note\),\s*\.\.\.present\('noteFormat', patch\.format\)/)
+    expect(code).toMatch(
+      /present\('note', draft\.note\),\s*\.\.\.present\('noteFormat', draft\.format\)/,
+    )
+    expect(code).toMatch(
+      /present\('note', patch\.note\),\s*\.\.\.present\('noteFormat', patch\.format\)/,
+    )
   })
 })

@@ -10,7 +10,7 @@
  * compile error in both.
  */
 
-import type { TimelineBucket } from '@/data/timeline'
+import type { TimelineBucket } from '@jojo/service/core/dates'
 import { i18next } from '@/i18n/i18n'
 
 /** Reading order: what is late, what is now, what is coming, what is finished. */

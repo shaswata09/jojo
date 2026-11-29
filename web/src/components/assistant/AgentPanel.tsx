@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { LucideIcon } from 'lucide-react'
-import { RobotIcon } from '@/components/brand/RobotIcon'
+import { RobotLucideIcon } from '@/components/brand/RobotIcon'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Panel, PanelScroll } from '@/components/common/Panel'
 import { useModelSettings } from '@/lib/model-settings-context'
@@ -144,7 +143,7 @@ export function AgentPanel() {
           <PanelScroll axis="y" bleed="sides" ref={c.transcriptRef} onScroll={c.onTranscriptScroll}>
             {c.entries.length === 0 ? (
               <EmptyState
-                icon={RobotIcon as unknown as LucideIcon}
+                icon={RobotLucideIcon}
                 title={t('common.nothingAsked')}
                 description={t('agent.emptyDescription')}
               />

@@ -11,7 +11,10 @@ import { describe, expect, it } from 'vitest'
 import { propSchemaFor } from './validate-props'
 
 const keyword = (props: Record<string, unknown>) =>
-  propSchemaFor('keyword').parse({ slug: 'ml', name: 'Machine learning', tone: 'teal', ...props }, '')
+  propSchemaFor('keyword').parse(
+    { slug: 'ml', name: 'Machine learning', tone: 'teal', ...props },
+    '',
+  )
 
 describe('a keyword’s custom colour (Q267)', () => {
   it('is kept, for any colour on the spectrum and not only the presets', () => {

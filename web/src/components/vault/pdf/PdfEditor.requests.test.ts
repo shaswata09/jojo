@@ -33,7 +33,9 @@ describe('a PDF dropped on the editor card (Q263)', () => {
   })
 
   it('becomes a new delivery every time, so the same files dropped twice still arrive', () => {
-    expect(editor).toMatch(/const drop = useFileDrop\(\(list\) => \{\s*deliveries\.current \+= 1\s*setDelivery\(\{ id: deliveries\.current, files: \[\.\.\.list\] \}\)/)
+    expect(editor).toMatch(
+      /const drop = useFileDrop\(\(list\) => \{\s*deliveries\.current \+= 1\s*setDelivery\(\{ id: deliveries\.current, files: \[\.\.\.list\] \}\)/,
+    )
   })
 
   it('reaches whichever panel is showing', () => {

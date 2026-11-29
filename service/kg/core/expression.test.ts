@@ -254,7 +254,9 @@ describe('what it refuses, and why each refusal is a wrong number avoided', () =
     expect(errorOf('median(1, sqrt(0 - 1), 2)')).toMatch(/not work out/i)
     expect(errorOf('median(1, 2, sqrt(0 - 1))')).toMatch(/not work out/i)
     // And a longer list, where no position refused at all before the fix.
-    expect(errorOf('median(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, sqrt(0 - 1))')).toMatch(/not work out/i)
+    expect(errorOf('median(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, sqrt(0 - 1))')).toMatch(
+      /not work out/i,
+    )
     // Overflow to Infinity is the same class and must go the same way.
     expect(errorOf('median(58000, 72000, 9^999 - 9^999)')).toMatch(/not work out/i)
     // Finite input is untouched.
@@ -333,7 +335,7 @@ describe('what it refuses, and why each refusal is a wrong number avoided', () =
       'pi(2)',
       '.',
       '1..2',
-      ' ',
+      '\u0000',
       '2e',
     ]
     for (const source of nasty) {

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { FormField } from '@/components/ui/Field'
 import { MenuSheet } from '@/components/ui/Menu'
-import { displayName } from '@jojo/service/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import { useDomain } from '@/i18n/domain'
 import { useApplications } from '@/lib/store-context'
 

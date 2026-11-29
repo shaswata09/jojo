@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
-import { hostOf, isCaptureSource, lockedCaptureHtml } from '@jojo/service/core/capture'
-import type { VaultFile } from '@jojo/service/data/vault'
+import { exactHost, isCaptureSource, lockedCaptureHtml } from '@jojo/service/core/capture'
+import type { VaultFile } from '@jojo/service/core/model'
 import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Txt } from '@/components/ui/Text'
@@ -99,7 +99,7 @@ export function PageViewer({ file, onClose }: { file: VaultFile; onClose: () => 
                 the live site would be the request this is all built to avoid. */}
             {file.sourceUrl !== undefined && isCaptureSource(file.sourceUrl) ? (
               <Txt size="xs" tone="muted" numberOfLines={1}>
-                {t('pageViewer.capturedFrom', { host: hostOf(file.sourceUrl) })}
+                {t('pageViewer.capturedFrom', { host: exactHost(file.sourceUrl) })}
               </Txt>
             ) : null}
           </View>

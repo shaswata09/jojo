@@ -120,7 +120,10 @@ function privateHost(hostname) {
 
 /** `URL`'s hostname without IPv6 brackets or trailing dots, lower-cased. */
 function bareHost(hostname) {
-  return String(hostname).replace(/^\[|\]$/g, '').toLowerCase().replace(/\.+$/, '')
+  return String(hostname)
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
+    .replace(/\.+$/, '')
 }
 
 /** The four octets of a dotted-decimal IPv4 address, or null for anything else. */

@@ -27,7 +27,9 @@ describe('Q094 a posting read from its link is kept on the phone and opens in-ap
     const agent = read('lib/posting-agent.ts')
     expect(agent).toMatch(/const html = postingDocument\(target, page\.markdown\)/)
     expect(agent).toMatch(/addFile\(\{\s*name,\s*kind: 'page',\s*bucket: 'Job postings',/)
-    expect(agent).toMatch(/const uri = await writeCapture\(file\.id, html\)\s*updateFile\(file\.id, \{ uri \}\)/)
+    expect(agent).toMatch(
+      /const uri = await writeCapture\(file\.id, html\)\s*updateFile\(file\.id, \{ uri \}\)/,
+    )
   })
 
   it('files the kept page under the application the sheet creates', () => {

@@ -139,7 +139,11 @@ export type Repair = {
  * spellings of one refusal get shipped.
  */
 export type RepairResult =
-  | { readonly ok: true; readonly args: Record<string, unknown>; readonly repairs: readonly Repair[] }
+  | {
+      readonly ok: true
+      readonly args: Record<string, unknown>
+      readonly repairs: readonly Repair[]
+    }
   | {
       readonly ok: false
       readonly reason: string
@@ -179,7 +183,17 @@ export function repairArgs(schema: JsonSchema, raw: unknown): RepairResult {
    */
   if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
     if ((schema.required ?? []).length === 0 && schema.type === 'object') {
-      return { ok: true, args: {}, repairs: [{ kind: 'empty-args', path: '', detail: 'no arguments were sent, and this tool requires none' }] }
+      return {
+        ok: true,
+        args: {},
+        repairs: [
+          {
+            kind: 'empty-args',
+            path: '',
+            detail: 'no arguments were sent, and this tool requires none',
+          },
+        ],
+      }
     }
     return { ok: false, reason: 'no arguments were sent at all', repairs }
   }
@@ -196,7 +210,11 @@ export function repairArgs(schema: JsonSchema, raw: unknown): RepairResult {
   const value = repairValue(schema, raw, '', repairs)
 
   if (!isPlainObject(value)) {
-    return { ok: false, reason: `the arguments were ${describeShape(value)}, not an object`, repairs }
+    return {
+      ok: false,
+      reason: `the arguments were ${describeShape(value)}, not an object`,
+      repairs,
+    }
   }
 
   const partial = repairs.filter((r) => r.kind === 'refused-partial-list').map((r) => r.path)
@@ -214,7 +232,11 @@ export function repairArgs(schema: JsonSchema, raw: unknown): RepairResult {
     // Named, but never filled in. A required field this module could supply is a
     // field it would be inventing; the model is the only thing that knows what
     // belongs there, and `loop.ts` is what tells it so.
-    return { ok: false, reason: `required ${missing.length === 1 ? 'field' : 'fields'} not sent: ${missing.join(', ')}`, repairs }
+    return {
+      ok: false,
+      reason: `required ${missing.length === 1 ? 'field' : 'fields'} not sent: ${missing.join(', ')}`,
+      repairs,
+    }
   }
 
   return { ok: true, args: value, repairs }
@@ -268,11 +290,21 @@ function repairValue(schema: JsonSchema, value: unknown, path: string, repairs: 
    * wrote, and only from a list of ONE: a two-item list would force a choice
    * between them, which is a guess.
    */
-  if (Array.isArray(value) && value.length === 1 && schema.type !== 'array' && schema.type !== undefined) {
+  if (
+    Array.isArray(value) &&
+    value.length === 1 &&
+    schema.type !== 'array' &&
+    schema.type !== undefined
+  ) {
     const nested: Repair[] = []
     const only = repairValue(schema, value[0], path, nested)
     if (accepts(schema, only)) {
-      push(repairs, 'unwrapped-list', path, `${label(path)} was a list of one, and this field takes a single value`)
+      push(
+        repairs,
+        'unwrapped-list',
+        path,
+        `${label(path)} was a list of one, and this field takes a single value`,
+      )
       repairs.push(...nested)
       return only
     }
@@ -290,7 +322,12 @@ function repairValue(schema: JsonSchema, value: unknown, path: string, repairs: 
     const nested: Repair[] = []
     const item = repairValue(items, value, `${path}[0]`, nested)
     if (accepts(items, item)) {
-      push(repairs, 'wrapped-list', path, `${label(path)} was a single value, and this field takes a list`)
+      push(
+        repairs,
+        'wrapped-list',
+        path,
+        `${label(path)} was a single value, and this field takes a list`,
+      )
       repairs.push(...nested)
       return [item]
     }
@@ -301,7 +338,8 @@ function repairValue(schema: JsonSchema, value: unknown, path: string, repairs: 
     return value.map((item, i) => repairValue(items, item, `${path}[${String(i)}]`, repairs))
   }
 
-  if (schema.type === 'object' && isPlainObject(value)) return repairObject(schema, value, path, repairs)
+  if (schema.type === 'object' && isPlainObject(value))
+    return repairObject(schema, value, path, repairs)
 
   /*
    * An enum member that differs from a real one only in CASE or in punctuation.
@@ -318,7 +356,12 @@ function repairValue(schema: JsonSchema, value: unknown, path: string, repairs: 
     const hits = schema.enum.filter((o) => typeof o === 'string' && fold(o) === fold(value))
     if (hits.length === 1) {
       const only = hits[0] as string
-      push(repairs, 'matched-enum-case', path, `${label(path)} "${value}" is ${only === value.trim() ? 'spelt' : 'written'} "${only}" in this tool`)
+      push(
+        repairs,
+        'matched-enum-case',
+        path,
+        `${label(path)} "${value}" is ${only === value.trim() ? 'spelt' : 'written'} "${only}" in this tool`,
+      )
       return only
     }
   }
@@ -399,10 +442,18 @@ function repairText(schema: JsonSchema, text: string, path: string, repairs: Rep
     const items = schema.items
     if (text.includes(',')) {
       const nested: Repair[] = []
-      const pieces = text.split(',').map((p) => p.trim()).filter((p) => p !== '')
+      const pieces = text
+        .split(',')
+        .map((p) => p.trim())
+        .filter((p) => p !== '')
       const repaired = pieces.map((p, i) => repairValue(items, p, `${path}[${String(i)}]`, nested))
       if (repaired.length > 0 && repaired.every((p) => accepts(items, p))) {
-        push(repairs, 'split-list', path, `${label(path)} was one string and was read as a list of ${String(repaired.length)}`)
+        push(
+          repairs,
+          'split-list',
+          path,
+          `${label(path)} was one string and was read as a list of ${String(repaired.length)}`,
+        )
         repairs.push(...nested)
         return repaired
       }
@@ -410,7 +461,12 @@ function repairText(schema: JsonSchema, text: string, path: string, repairs: Rep
     const nested: Repair[] = []
     const one = repairValue(items, text.trim(), `${path}[0]`, nested)
     if (accepts(items, one)) {
-      push(repairs, 'wrapped-list', path, `${label(path)} was one string, and this field takes a list`)
+      push(
+        repairs,
+        'wrapped-list',
+        path,
+        `${label(path)} was one string, and this field takes a list`,
+      )
       repairs.push(...nested)
       return [one]
     }
@@ -427,7 +483,12 @@ function repairText(schema: JsonSchema, text: string, path: string, repairs: Rep
   if (wants === 'number' || wants === 'integer') {
     const n = losslessNumber(text)
     if (n !== undefined && (wants === 'number' || Number.isInteger(n))) {
-      push(repairs, 'coerced-number', path, `${label(path)} "${text}" was read as the number ${String(n)}`)
+      push(
+        repairs,
+        'coerced-number',
+        path,
+        `${label(path)} "${text}" was read as the number ${String(n)}`,
+      )
       return n
     }
   }
@@ -507,13 +568,16 @@ function repairObject(
       const repaired = repairValue(field, raw, at, nested)
       const singular = name !== key && plural(norm(key), norm(name))
       const aList = Array.isArray(repaired) && repaired.length > 1
-      const wrapped = nested.some((r) => r.path === at && (r.kind === 'wrapped-list' || r.kind === 'split-list'))
+      const wrapped = nested.some(
+        (r) => r.path === at && (r.kind === 'wrapped-list' || r.kind === 'split-list'),
+      )
       if ((singular && !aList) || wrapped) {
         push(repairs, 'refused-partial-list', at, `${name} replaces the whole list`)
         out[key] = raw
         continue
       }
-      if (name !== key) push(repairs, 'renamed-key', at, `"${key}" is called "${name}" in this tool`)
+      if (name !== key)
+        push(repairs, 'renamed-key', at, `"${key}" is called "${name}" in this tool`)
       repairs.push(...nested)
       out[name] = repaired
       continue
@@ -560,7 +624,8 @@ function repairObject(
      * them would be stricter than the parser it feeds, which means refusing calls
      * that work today.
      */
-    const extra = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined
+    const extra =
+      typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined
     out[name] = extra ? repairValue(extra, raw, at, repairs) : raw
   }
   return out
@@ -669,7 +734,10 @@ function norm(key: string): string {
 
 /** The same fold, for enum members. Kept separate because its rule may diverge. */
 function fold(value: string): string {
-  return value.trim().toLowerCase().replace(/[\s_-]/g, '')
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]/g, '')
 }
 
 /* -------------------------------- decoding -------------------------------- */
@@ -846,7 +914,8 @@ function accepts(schema: JsonSchema, value: unknown): boolean {
        * that actually runs passes unknown keys through untouched. Enforcing it
        * here would make this module refuse calls the tool accepts.
        */
-      const extra = typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined
+      const extra =
+        typeof schema.additionalProperties === 'object' ? schema.additionalProperties : undefined
       if (!extra) return true
       return Object.entries(value).every(([key, v]) => key in props || accepts(extra, v))
     }

@@ -26,7 +26,11 @@ describe('the providers the agent can run on', () => {
 })
 
 describe('the window a local server is planned against', () => {
-  const vllm = { provider: 'openai-compatible' as const, endpoint: 'http://localhost:8000/v1', model: 'm' }
+  const vllm = {
+    provider: 'openai-compatible' as const,
+    endpoint: 'http://localhost:8000/v1',
+    model: 'm',
+  }
 
   it('defaults to 128k for a local OpenAI-compatible server', () => {
     expect(providerMeta('openai-compatible').defaultContext).toBe(131_072)

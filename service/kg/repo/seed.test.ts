@@ -31,19 +31,14 @@ import {
   savedPostings as seedPostings,
 } from '../../data/scout'
 import { applications as seedApplications } from '../../data/demo-applications'
-import {
-  SEED_TODAY,
-  addDays,
-  daysBetween,
-  partsOf,
-  timeline as seedTimeline,
-} from '../../data/timeline'
+import { SEED_TODAY, timeline as seedTimeline } from '../../data/timeline'
 import {
   people as seedPeople,
   snippets as seedSnippets,
   vaultFiles as seedFiles,
   vaultLinks as seedLinks,
 } from '../../data/vault'
+import { addDays, daysBetween, partsOf } from '../core/dates'
 import { EDGE_SCHEMA, NODE_TYPES } from '../core/model'
 import type {
   Application,

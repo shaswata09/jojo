@@ -159,7 +159,10 @@ export function DocumentReaderPanel({ bare = false }: { bare?: boolean } = {}) {
             The commands are also the two lines most likely to be mistyped: a
             lost hyphen in `--http` or a transposed port produces a reader that
             starts, prints a cheerful address, and cannot be reached. */}
-        <div className="rounded-md border border-hairline bg-well p-2.5" data-focus-id="reader-setup">
+        <div
+          className="rounded-md border border-hairline bg-well p-2.5"
+          data-focus-id="reader-setup"
+        >
           <p className="text-xs text-text-3">{t('reader.notRunning')}</p>
           <div className="mt-1.5 flex items-start gap-2 rounded-md border border-hairline bg-raised py-1.5 ps-2.5 pe-1">
             {/* `min-w-0` on the flex child, or a long command refuses to shrink

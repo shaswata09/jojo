@@ -9,8 +9,10 @@
  * supposed to ship on its own ended up naming a module full of one fictional
  * applicant's details.
  *
- * `src/data/profile.ts` re-exports both, keeps `seedProfile()`, and is now a
- * fixture module in fact as well as in name.
+ * `data/profile.ts` re-exported both for a while, which kept every app caller
+ * importing the blank profile from beside the demo applicant. It keeps
+ * `seedProfile()` and exports nothing else now; callers import this file by
+ * name, so it is a fixture module in fact as well as in name.
  */
 
 import { DEFAULT_ROLES } from './model'

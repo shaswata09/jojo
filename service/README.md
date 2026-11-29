@@ -42,7 +42,7 @@ Each layer may import the ones above it and never the ones below.
 | `@jojo/service/agent/*`   | L3.5. The model-facing layer: the tool catalogue as JSON Schema, the agent loop, MCP, the read-only query surface, the MarkItDown client and the posting reader. Protocols as data — it may not fetch. |
 | `@jojo/service/crypto/*`  | L1. Hashing, key agreement and the cipher behind Transfer. Sees `core` for the port's types and nothing else.                                                                                          |
 | `@jojo/service/react/*`   | L4. Providers and hooks over the repository. Three `.tsx` files, all providers.                                                                                                                        |
-| `@jojo/service/data/*`    | The demo fixtures. Read by `repo/seed.ts` and by `tools/memory.ts`.                                                                                                                                    |
+| `@jojo/service/data/*`    | The demo fixtures, and nothing else. Compiled by `repo/seed.ts`; no app file may import them unless `scripts/fixture-imports.mjs` names it — the domain is `core/*`.                                   |
 | `@jojo/service/log`       | Logging.                                                                                                                                                                                               |
 
 `package.json`'s `//exports` block explains why the map is hand-maintained, why every

@@ -308,4 +308,61 @@ describe('the words this layer says itself, in the app’s language', () => {
     const redone = h.runtime.redo()
     expect(undoShortcutToast(redone, 'redo', english)).toEqual(said(redone))
   })
+
+  /**
+   * The other refusal, reached the way a person reaches it: a real repository
+   * throws `NothingToRevert` under `runtime.undo()` and `runtime.redo()`.
+   *
+   * Which sentence the toast shows used to be decided by comparing the
+   * runtime's English message to the catalog's, two copies of one sentence
+   * that no test held together: rewording either one turned this toast into
+   * the plain "Nothing to undo." in every language, and the suite stayed
+   * green. Asserted through the marking translator, which holds no English, so
+   * the choice is seen to ride on the result's `reason` and not on prose.
+   */
+  it('says “it has changed since” when the repository had nothing left to revert', () => {
+    const h = harness()
+    const added = h.runtime.run('vault.file.add', {
+      files: [{ name: 'posting.pdf', kind: 'pdf', bucket: 'To read', size: '1 KB' }],
+    })
+    if (!added.ok) throw new Error('the fixture did not add a file')
+    const fileId = added.output[0]
+    if (fileId === undefined) throw new Error('the fixture did not add a file')
+    const read = (text: string) =>
+      h.runtime.run('fit.reading.set', {
+        fileId,
+        requirements: [{ text, essential: true }],
+        model: 'm',
+      })
+    const english = domainText((key, options) => englishT(key, options))
+
+    // ⌘Z: the reading the clear took away has been read again since, so the
+    // clear has nothing left to put back.
+    read('PhD')
+    h.runtime.run('fit.reading.clear', { fileId })
+    read('MSc')
+    const noUndo = h.runtime.undo()
+    expect(noUndo.ok).toBe(false)
+    expect(undoShortcutToast(noUndo, 'undo', marked)).toEqual({
+      title: '‹domain:undo.changed.undo›',
+    })
+    // In English the toast is the sentence the assistant is given, exactly.
+    expect(undoShortcutToast(noUndo, 'undo', english)).toEqual({
+      title: noUndo.ok ? undefined : noUndo.errors[0]?.message,
+    })
+
+    // ⇧⌘Z: the clear is undone, then the reading it would clear again is
+    // replaced, so the redo has nothing left to take away.
+    h.runtime.run('fit.reading.clear', { fileId })
+    expect(h.runtime.undo().ok).toBe(true)
+    read('DPhil')
+    const noRedo = h.runtime.redo()
+    expect(noRedo.ok).toBe(false)
+    expect(undoShortcutToast(noRedo, 'redo', marked)).toEqual({
+      title: '‹domain:undo.changed.redo›',
+    })
+    expect(undoShortcutToast(noRedo, 'redo', english)).toEqual({
+      title: noRedo.ok ? undefined : noRedo.errors[0]?.message,
+    })
+  })
 })

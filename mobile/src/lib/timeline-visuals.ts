@@ -1,4 +1,4 @@
-import type { TimelineKind } from '@jojo/service/data/timeline'
+import type { TimelineKind } from '@jojo/service/core/model'
 import type { FeatherIconName } from '@react-native-vector-icons/feather/static'
 
 /**

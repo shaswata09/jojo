@@ -45,7 +45,8 @@ export function catalogProblems(english: Catalog, translated: Catalog): string[]
   for (const key of sourceBases) if (!theirBases.has(key)) problems.push(`missing ${key}`)
   for (const key of theirBases) if (!sourceBases.has(key)) problems.push(`extra ${key}`)
   for (const [key, text] of theirs) {
-    const englishText = source.get(key) ?? source.get(`${baseKey(key)}_other`) ?? source.get(baseKey(key))
+    const englishText =
+      source.get(key) ?? source.get(`${baseKey(key)}_other`) ?? source.get(baseKey(key))
     if (englishText === undefined) continue
     if (text.trim() === '') problems.push(`empty ${key}`)
     const want = placeholdersOf(englishText).join(',')

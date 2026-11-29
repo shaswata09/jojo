@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { STEPS } from '@/components/tour/steps'
 import { isDone, mark, needsRoute, padded, placeCard, type Box } from '@/components/tour/tour-logic'
 import { useMascot } from '@/lib/mascot-context'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 
 /** Around the lit element, so its edge is not flush with the cut-out. */
@@ -67,7 +67,7 @@ export function TourOverlay({
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const { seq, play } = useMascot()
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduced = useReducedMotion()
   const titleId = useId()
   const card = useRef<HTMLDivElement>(null)
 

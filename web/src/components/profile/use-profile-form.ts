@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChangeEvent } from 'react'
-import type { ProfileText } from '@/data/profile'
+import type { ProfileText } from '@jojo/service/core/model'
 import { profileForm } from '@/lib/profile-draft'
 import { useProfile } from '@jojo/service/react/use-profile'
 import { useToast } from '@/lib/toast-context'

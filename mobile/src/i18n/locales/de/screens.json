@@ -917,6 +917,7 @@
       "apiKeyHint": "Nur auf diesem Gerät gespeichert. Er kommt nie in ein Backup und wird nur an den Anbieter gesendet.",
       "modelPlaceholder": "Wird beim Testen der Verbindung ermittelt",
       "modelHint": "Was der Server gemeldet hat. Ändere es, wenn du mehrere bereitstellst.",
+      "modelHintUntested": "Teste die Verbindung, um das vom Server ausfüllen zu lassen, oder gib die ID selbst ein.",
       "savedAs": "Gespeichert als",
       "savedAsHint": "Wie dieser Server in der Liste heißt. Standardmäßig das Modell.",
       "context": "Kontextfenster",

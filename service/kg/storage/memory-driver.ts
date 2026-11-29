@@ -108,9 +108,7 @@ function compareKeys(a: Key, b: Key): number {
 }
 
 const orderedRows = (store: Store): StoredRow[] =>
-  [...store.entries()]
-    .sort(([a], [b]) => compareKeys(a, b))
-    .map(([, row]) => row)
+  [...store.entries()].sort(([a], [b]) => compareKeys(a, b)).map(([, row]) => row)
 
 /**
  * The first `[type, props.slug]` two node rows share, or null.

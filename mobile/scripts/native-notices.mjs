@@ -28,7 +28,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cutShared, productionTree } from '../../web/scripts/licence-notices.mjs'
+import { clean, cutShared, productionTree } from '../../web/scripts/licence-notices.mjs'
 
 const MOBILE = dirname(dirname(fileURLToPath(import.meta.url)))
 export const INVENTORY = join(MOBILE, 'scripts', 'native-inventory.json')
@@ -42,21 +42,13 @@ const ACKNOWLEDGEMENTS = join(
   'Pods-jojo-acknowledgements.plist',
 )
 
-/** CRLF, a BOM, trailing spaces and surrounding blank lines are not part of a licence. */
-function clean(text) {
-  return text
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]+$/gm, '')
-    .replace(/^\n+|\n+$/g, '')
-}
-
 // ---------------------------------------------------------------------------
 // The cheap checks: what the inventory was built from.
 // ---------------------------------------------------------------------------
 
 /** A Gradle line that adds something to what the APK packages, or picks a version of it. */
-const DECLARATION = /^(?:implementation|api|runtimeOnly|releaseImplementation|releaseRuntimeOnly|kotlinVersion)\b/
+const DECLARATION =
+  /^(?:implementation|api|runtimeOnly|releaseImplementation|releaseRuntimeOnly|kotlinVersion)\b/
 /** The gradle.properties switches that change which artefacts are packaged. */
 const SWITCH = /^(?:hermesEnabled|newArchEnabled)=/
 
@@ -142,12 +134,16 @@ function runGradle(online) {
     join(MOBILE, 'scripts', 'native-inventory.gradle'),
     ':app:jojoNativeInventory',
   ]
-  const out = execFileSync(join(ANDROID, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'), args, {
-    cwd: ANDROID,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+  const out = execFileSync(
+    join(ANDROID, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'),
+    args,
+    {
+      cwd: ANDROID,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  )
   const lines = { artifact: [], component: [], pom: [], nopom: [] }
   for (const line of out.split('\n')) {
     const m = /^JOJO-(ARTIFACT|COMPONENT|POM|NOPOM)\t(.*)$/.exec(line)
@@ -235,10 +231,21 @@ function filesIn(path, scratch, store) {
     for (const entry of entries) {
       const name = basename(entry)
       if (entry.endsWith('/') || NOT_TEXT.test(name)) continue
-      const kind = LICENCE_FILE.test(name) ? licenceFiles : NOTICE_FILE.test(name) ? noticeFiles : null
-      if (kind) kind.push({ file: prefix + entry, text: store(clean(unzipRead(zip, entry).toString('utf8'))) })
+      const kind = LICENCE_FILE.test(name)
+        ? licenceFiles
+        : NOTICE_FILE.test(name)
+          ? noticeFiles
+          : null
+      if (kind)
+        kind.push({
+          file: prefix + entry,
+          text: store(clean(unzipRead(zip, entry).toString('utf8'))),
+        })
     }
-    if (entries.includes('third_party_licenses.json') && entries.includes('third_party_licenses.txt')) {
+    if (
+      entries.includes('third_party_licenses.json') &&
+      entries.includes('third_party_licenses.txt')
+    ) {
       const index = JSON.parse(unzipRead(zip, 'third_party_licenses.json').toString('utf8'))
       const body = unzipRead(zip, 'third_party_licenses.txt')
       for (const [name, at] of Object.entries(index)) {
@@ -259,7 +266,9 @@ function filesIn(path, scratch, store) {
   return {
     licenceFiles: licenceFiles.sort(order),
     noticeFiles: noticeFiles.sort(order),
-    bundled: bundled.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.text < b.text ? -1 : 1)),
+    bundled: bundled.sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : a.text < b.text ? -1 : 1,
+    ),
     entries,
   }
 }
@@ -274,7 +283,12 @@ function filesIn(path, scratch, store) {
  */
 const COMPILED_IN = [
   { key: 'boost', name: 'boost', include: 'boost', pod: 'boost' },
-  { key: 'doubleconversion', name: 'double-conversion', include: 'double-conversion', pod: 'DoubleConversion' },
+  {
+    key: 'doubleconversion',
+    name: 'double-conversion',
+    include: 'double-conversion',
+    pod: 'DoubleConversion',
+  },
   { key: 'fastFloat', name: 'fast_float', include: 'fast_float', pod: 'fast_float' },
   { key: 'fmt', name: 'fmt', include: 'fmt', pod: 'fmt' },
   { key: 'folly', name: 'folly', include: 'folly', pod: 'RCT-Folly' },
@@ -287,8 +301,12 @@ function compiledIntoReactAndroid(entries) {
   const catalog = readFileSync(join(reactNative.dir, 'gradle', 'libs.versions.toml'), 'utf8')
   return COMPILED_IN.flatMap((lib) => {
     const version = new RegExp(`^${lib.key}\\s*=\\s*"([^"]+)"`, 'm').exec(catalog)?.[1]
-    const shipped = entries.some((e) => e.startsWith(`prefab/modules/reactnative/include/${lib.include}/`))
-    return version && shipped ? [{ name: lib.name, version, include: lib.include, pod: lib.pod }] : []
+    const shipped = entries.some((e) =>
+      e.startsWith(`prefab/modules/reactnative/include/${lib.include}/`),
+    )
+    return version && shipped
+      ? [{ name: lib.name, version, include: lib.include, pod: lib.pod }]
+      : []
   })
 }
 
@@ -306,7 +324,11 @@ function readAcknowledgements() {
         .replace(/&apos;/g, "'")
         .replace(/&amp;/g, '&')
     }
-    if (fields.Title) out.set(fields.Title, { licence: fields.License ?? null, text: clean(fields.FooterText ?? '') })
+    if (fields.Title)
+      out.set(fields.Title, {
+        licence: fields.License ?? null,
+        text: clean(fields.FooterText ?? ''),
+      })
   }
   return out
 }
@@ -332,7 +354,8 @@ export function collectInventory({ online = false } = {}) {
   }
   const poms = new Map(g.pom.map(([coord, path]) => [coord, path]))
   const missingPoms = g.nopom.map(([coord]) => coord)
-  if (g.component.length === 0) throw new Error('Gradle reported no components — did the init script run?')
+  if (g.component.length === 0)
+    throw new Error('Gradle reported no components — did the init script run?')
 
   const scratch = mkdtempSync(join(tmpdir(), 'jojo-native-notices-'))
   const artifacts = []
@@ -403,12 +426,15 @@ export function collectInventory({ online = false } = {}) {
   const lock = readFileSync(join(IOS, 'Podfile.lock'), 'utf8')
   const manifest = join(IOS, 'Pods', 'Manifest.lock')
   if (!existsSync(manifest) || readFileSync(manifest, 'utf8') !== lock) {
-    throw new Error('ios/Pods does not match ios/Podfile.lock. Run `pod install` in mobile/ios first.')
+    throw new Error(
+      'ios/Pods does not match ios/Podfile.lock. Run `pod install` in mobile/ios first.',
+    )
   }
   const acks = readAcknowledgements()
   const pods = lockedPods(lock).map((pod) => {
     const ack = acks.get(pod.name)
-    if (!ack) throw new Error(`${pod.name} is in Podfile.lock but not in the CocoaPods acknowledgements.`)
+    if (!ack)
+      throw new Error(`${pod.name} is in Podfile.lock but not in the CocoaPods acknowledgements.`)
     return { ...pod, licence: ack.licence, text: ack.text ? store(ack.text) : null }
   })
 
@@ -503,20 +529,27 @@ export function nativeSection(inventory) {
   const android = inventory.android.artifacts.map((a) => {
     const shared = new Set()
     const mapped = a.licences.map((l) => spdxFor(l.name) ?? (l.name || null))
-    const licence = mapped.length === 0 || mapped.includes(null) ? null : [...new Set(mapped)].join(' AND ')
-    const ownTexts = a.licenceFiles.map((f) => ({ file: f.file, text: cutAll(texts[f.text], shared) }))
+    const licence =
+      mapped.length === 0 || mapped.includes(null) ? null : [...new Set(mapped)].join(' AND ')
+    const ownTexts = a.licenceFiles.map((f) => ({
+      file: f.file,
+      text: cutAll(texts[f.text], shared),
+    }))
     let missing = null
     if (ownTexts.length === 0) {
       const who = a.organisation ?? (a.developers.length > 0 ? a.developers.join(', ') : null)
       missing =
         a.licences.length > 0
           ? `This artifact ships no licence file. Its POM${a.licencesFrom && a.licencesFrom !== `${a.name}:${a.version}` ? ` (through its parent ${a.licencesFrom})` : ''} declares ${statedList(a.licences)}` +
-            (who ? ` and names ${who} as its ${a.organisation ? 'organisation' : 'developers'}.` : '.')
+            (who
+              ? ` and names ${who} as its ${a.organisation ? 'organisation' : 'developers'}.`
+              : '.')
           : 'This artifact ships no licence file and its POM declares no licence.'
     }
     // Where the artefact carries only a pointer or nothing, the terms its POM
     // names travel with it, as for an npm package with no file.
-    for (const l of mapped) if (SHAREABLE.includes(l) && (ownTexts.length === 0 || l === 'Apache-2.0')) shared.add(l)
+    for (const l of mapped)
+      if (SHAREABLE.includes(l) && (ownTexts.length === 0 || l === 'Apache-2.0')) shared.add(l)
     const rows = a.bundled.map((b) => keep(b.name, cutAll(texts[b.text], shared)))
     for (const lib of a.compiledIn) {
       const pod = podText.get(lib.pod)

@@ -39,4 +39,3 @@ export function useJobsAbout(recordId: string): readonly Job[] {
     () => jobs.about(recordId),
   )
 }
-

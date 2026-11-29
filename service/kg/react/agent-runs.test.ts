@@ -97,8 +97,22 @@ describe('a run that outlives whatever started it', () => {
     const settled: string[] = []
     const onSettled = (threadId: NodeId) => settled.push(threadId)
 
-    runs.start({ threadId: A, prompt: 'about A', history: [], llm: () => first.llm, host, onSettled })
-    runs.start({ threadId: B, prompt: 'about B', history: [], llm: () => second.llm, host, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'about A',
+      history: [],
+      llm: () => first.llm,
+      host,
+      onSettled,
+    })
+    runs.start({
+      threadId: B,
+      prompt: 'about B',
+      history: [],
+      llm: () => second.llm,
+      host,
+      onSettled,
+    })
 
     expect([...runs.busyThreads()].sort()).toEqual([A, B])
 
@@ -122,7 +136,10 @@ describe('a run that outlives whatever started it', () => {
     const runs = createAgentRuns()
     const saved = new Map<NodeId, string[]>()
     const onSettled = (threadId: NodeId, entries: readonly { kind: string }[]) => {
-      saved.set(threadId, entries.map((e) => e.kind))
+      saved.set(
+        threadId,
+        entries.map((e) => e.kind),
+      )
     }
     runs.start({ threadId: A, prompt: 'A', history: [], llm: () => echo, host, onSettled })
     runs.start({ threadId: B, prompt: 'B', history: [], llm: () => echo, host, onSettled })
@@ -159,9 +176,7 @@ describe('an approval that outlives the screen that asked', () => {
       return {
         ok: true,
         text: null,
-        toolCalls: [
-          { id: 'c1', name: 'application_delete', args: { id: 'app:1' }, raw: '{}' },
-        ],
+        toolCalls: [{ id: 'c1', name: 'application_delete', args: { id: 'app:1' }, raw: '{}' }],
         finishReason: 'tool_calls',
       }
     }
@@ -177,7 +192,14 @@ describe('an approval that outlives the screen that asked', () => {
   it('parks on the run, where anything can answer it', async () => {
     const runs = createAgentRuns()
     const onSettled = vi.fn()
-    runs.start({ threadId: A, prompt: 'delete it', history: [], llm: () => deleting(), host, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'delete it',
+      history: [],
+      llm: () => deleting(),
+      host,
+      onSettled,
+    })
 
     await vi.waitFor(() => expect(runs.get(A)?.pending).not.toBeNull())
     expect(runs.waiting().map((r) => r.threadId)).toEqual([A])
@@ -191,7 +213,14 @@ describe('an approval that outlives the screen that asked', () => {
   it('lets a parked run be stopped, rather than stranding it', async () => {
     const runs = createAgentRuns()
     const onSettled = vi.fn()
-    runs.start({ threadId: A, prompt: 'delete it', history: [], llm: () => deleting(), host, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'delete it',
+      history: [],
+      llm: () => deleting(),
+      host,
+      onSettled,
+    })
     await vi.waitFor(() => expect(runs.get(A)?.pending).not.toBeNull())
 
     runs.stop(A)
@@ -253,8 +282,22 @@ describe('what a screen subscribes to', () => {
   it('stops everything when the store underneath is going away', async () => {
     const runs = createAgentRuns()
     const onSettled = vi.fn()
-    runs.start({ threadId: A, prompt: 'a', history: [], llm: () => heldModel().llm, host, onSettled })
-    runs.start({ threadId: B, prompt: 'b', history: [], llm: () => heldModel().llm, host, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'a',
+      history: [],
+      llm: () => heldModel().llm,
+      host,
+      onSettled,
+    })
+    runs.start({
+      threadId: B,
+      prompt: 'b',
+      history: [],
+      llm: () => heldModel().llm,
+      host,
+      onSettled,
+    })
     runs.stopAll()
     // The flag is set; the loop notices between rounds. What matters here is
     // that neither is left parked on a person who has gone.
@@ -485,7 +528,9 @@ describe('what a compacted thread is started with', () => {
 
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalled())
     const options = vi.mocked(runAgent).mock.calls[0]?.[0]
-    expect(options?.context).toBe('The person applied to Rice (app:0192a) and prefers remote roles.')
+    expect(options?.context).toBe(
+      'The person applied to Rice (app:0192a) and prefers remote roles.',
+    )
     expect(options?.thread).toEqual({ id: A })
   })
 
@@ -511,9 +556,7 @@ describe('what a compacted thread is started with', () => {
     })
 
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalled())
-    const note = seen[0]?.find(
-      (m) => m.role === 'system' && m.content.includes('Rice (app:0192a)'),
-    )
+    const note = seen[0]?.find((m) => m.role === 'system' && m.content.includes('Rice (app:0192a)'))
     expect(note).toBeDefined()
     expect(note?.content).toContain(A)
   })
@@ -686,7 +729,15 @@ describe('a run abandoned while a new one takes its place', () => {
       { kind: 'you' as const, id: 't2', text: 'asked in the other tab' },
       { kind: 'answer' as const, id: 't3', text: 'answered there' },
     ]
-    runs.start({ threadId: A, prompt: 'second', history: [], llm: () => echo, host, entries: stored, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'second',
+      history: [],
+      llm: () => echo,
+      host,
+      entries: stored,
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(2))
     const saved = (onSettled.mock.calls[1]![1] as { text?: string }[]).map((e) => e.text)
     expect(saved).toEqual([
@@ -719,11 +770,26 @@ describe('a run abandoned while a new one takes its place', () => {
         ? {
             ok: true,
             text: null,
-            toolCalls: [{ id: 'c1', name: 'vault_snippet_create', args: { title: 'N', body: 'hello', tag: 'Email' }, raw: '' }],
+            toolCalls: [
+              {
+                id: 'c1',
+                name: 'vault_snippet_create',
+                args: { title: 'N', body: 'hello', tag: 'Email' },
+                raw: '',
+              },
+            ],
             finishReason: 'tool_calls',
           }
         : answering('Saved.')
-    runs.start({ threadId: A, prompt: 'add a note', history: [], llm: () => writeThenSay, host: writing, gate: 'none', onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'add a note',
+      history: [],
+      llm: () => writeThenSay,
+      host: writing,
+      gate: 'none',
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1))
 
     // What `use-agent` hands back: the stored transcript, read back, no closures.
@@ -737,10 +803,20 @@ describe('a run abandoned while a new one takes its place', () => {
           : { ...e, id: `t${String(i)}` },
       ) as never
     const stepUndo = () =>
-      (runs.get(A)?.entries ?? []).filter((e) => e.kind === 'step').map((e) => typeof (e as unknown as { step: { undo?: unknown } }).step.undo)
+      (runs.get(A)?.entries ?? [])
+        .filter((e) => e.kind === 'step')
+        .map((e) => typeof (e as unknown as { step: { undo?: unknown } }).step.undo)
 
     const same = strip(runs.get(A)?.entries ?? [])
-    runs.start({ threadId: A, prompt: 'thanks', history: [], llm: () => echo, host, entries: same, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'thanks',
+      history: [],
+      llm: () => echo,
+      host,
+      entries: same,
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(2))
     expect(stepUndo()).toEqual(['function'])
 
@@ -751,7 +827,15 @@ describe('a run abandoned while a new one takes its place', () => {
       { kind: 'you', id: 'tx', text: 'asked in the other tab' },
       { kind: 'answer', id: 'ty', text: 'answered there' },
     ] as never
-    runs.start({ threadId: A, prompt: 'third', history: [], llm: () => echo, host, entries: moved, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'third',
+      history: [],
+      llm: () => echo,
+      host,
+      entries: moved,
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(3))
     expect(stepUndo()).toEqual(['function'])
     expect((runs.get(A)?.entries ?? []).map((e) => ('text' in e ? e.text : e.kind))).toEqual([
@@ -780,7 +864,15 @@ describe('a run abandoned while a new one takes its place', () => {
       { kind: 'you' as const, id: 't0', text: 'restored question' },
       { kind: 'answer' as const, id: 't1', text: 'restored answer' },
     ]
-    runs.start({ threadId: A, prompt: 'second', history: [], llm: () => echo, host, entries: restored, onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'second',
+      history: [],
+      llm: () => echo,
+      host,
+      entries: restored,
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(2))
     expect((onSettled.mock.calls[1]![1] as { text?: string }[]).map((e) => e.text)).toEqual([
       'restored question',
@@ -796,7 +888,15 @@ describe('a run abandoned while a new one takes its place', () => {
     runs.start({ threadId: A, prompt: 'first', history: [], llm: () => echo, host, onSettled })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1))
     // A caller whose save never landed hands back less than the registry has.
-    runs.start({ threadId: A, prompt: 'second', history: [], llm: () => echo, host, entries: [], onSettled })
+    runs.start({
+      threadId: A,
+      prompt: 'second',
+      history: [],
+      llm: () => echo,
+      host,
+      entries: [],
+      onSettled,
+    })
     await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(2))
     expect((onSettled.mock.calls[1]![1] as { text?: string }[]).map((e) => e.text)).toEqual([
       'first',
@@ -1004,7 +1104,13 @@ describe('what a subscriber is woken for', () => {
 
     runs.start({ threadId: A, prompt: 'delete it', history: [], llm: () => deleting, host })
     await vi.waitFor(() => expect(runs.get(A)?.pending).not.toBeNull())
-    runs.start({ threadId: B, prompt: 'meanwhile', history: [], llm: () => streaming as never, host })
+    runs.start({
+      threadId: B,
+      prompt: 'meanwhile',
+      history: [],
+      llm: () => streaming as never,
+      host,
+    })
     await settle()
 
     let changed = 0
@@ -1057,8 +1163,14 @@ describe('the approval gate a chat run is given', () => {
     const ok = { ok: true as const, value: undefined }
     const repo = createRepository({
       driver: {
-        open: async () => ({ ok: true as const, value: { version: 1, from: 0, migrated: [], crossTab: false } }),
-        readAll: async () => ({ ok: true as const, value: { nodes: [], edges: [], meta: [], ops: [] } }),
+        open: async () => ({
+          ok: true as const,
+          value: { version: 1, from: 0, migrated: [], crossTab: false },
+        }),
+        readAll: async () => ({
+          ok: true as const,
+          value: { nodes: [], edges: [], meta: [], ops: [] },
+        }),
         commit: async () => ok,
         replace: async () => ok,
         seedIfPristine: async () => ({ ok: true as const, value: true }),
@@ -1068,7 +1180,14 @@ describe('the approval gate a chat run is given', () => {
         close: () => {},
       } as never,
       snapshot: new MutableSnapshot(),
-      meta: { schemaVersion: 1, createdAt: at, lastOpenedAt: at, dataSet: 'empty', seededAt: null, handoverAt: null },
+      meta: {
+        schemaVersion: 1,
+        createdAt: at,
+        lastOpenedAt: at,
+        dataSet: 'empty',
+        seededAt: null,
+        handoverAt: null,
+      },
       now: () => at,
     })
     const runtime = createToolRuntime({ repo, now: () => at })
@@ -1085,6 +1204,8 @@ describe('the approval gate a chat run is given', () => {
 
   it('falls back to the mode at send when the conversation cannot be read', async () => {
     const { liveGate } = await import('./use-agent')
-    expect(liveGate({ memory: () => new MutableSnapshot() }, 'thread:gone' as NodeId, 'auto')()).toBe('none')
+    expect(
+      liveGate({ memory: () => new MutableSnapshot() }, 'thread:gone' as NodeId, 'auto')(),
+    ).toBe('none')
   })
 })

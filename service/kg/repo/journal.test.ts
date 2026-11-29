@@ -446,6 +446,54 @@ describe('readJournalRows', () => {
   })
 
   /**
+   * The delta arrays are checked one element deep, and no deeper.
+   *
+   * `nodes` and `edges` used to be cast after `Array.isArray` alone, and their
+   * elements are then used as objects: `trimJournal` reads `d.id` off every
+   * delta of every entry older than the undo window, on every open, and
+   * `deletedImage` does the same during a revert. So one stored row holding
+   * `nodes: [null]` threw a TypeError out of boot — an app that will not open,
+   * over a row whose loss is a lost note. The IMAGES are still not validated
+   * (they are historical shapes); what is checked is the wrapper around them.
+   */
+  it('drops a row whose deltas are not deltas, and keeps the ones that are', () => {
+    const at = '2026-10-12T09:00:00.000Z'
+    const image = { id: 'kw:1', type: 'keyword', props: { anything: 'a historical shape' } }
+    const rows = [
+      { ...row('null-delta', at), nodes: [null] },
+      { ...row('number-delta', at), edges: [42] },
+      { ...row('array-delta', at), nodes: [[]] },
+      { ...row('no-id', at), nodes: [{ before: null, after: null }] },
+      { ...row('string-image', at), nodes: [{ id: 'kw:1', before: 'not a record', after: null }] },
+      { ...row('array-image', at), edges: [{ id: 'e1', before: null, after: [] }] },
+      { ...row('missing-image', at), nodes: [{ id: 'kw:1', before: null }] },
+      {
+        ...row('one-bad-among-good', at),
+        nodes: [{ id: 'kw:1', before: null, after: image }, null],
+      },
+      // Kept: a created record, a deleted one, and a trimmed delta with both images gone.
+      { ...row('created', at), nodes: [{ id: 'kw:1', before: null, after: image }] },
+      { ...row('deleted', at), edges: [{ id: 'e1', before: { id: 'e1' }, after: null }] },
+      { ...row('trimmed', at), trimmed: true, nodes: [{ id: 'kw:1', before: null, after: null }] },
+    ]
+
+    const read = readJournalRows(rows)
+    expect(read.map((e) => e.id)).toEqual(['created', 'deleted', 'trimmed'])
+    // And what survives is safe to walk the way `trimJournal` walks it.
+    expect(() => trimJournal(read, 0)).not.toThrow()
+  })
+
+  it('keeps only the tool names in `calls`', () => {
+    const [entry] = readJournalRows([
+      {
+        ...row('a', '2026-10-12T09:00:00.000Z'),
+        calls: ['application.note.set', null, 7, 'label.add'],
+      },
+    ])
+    expect(entry?.calls).toEqual(['application.note.set', 'label.add'])
+  })
+
+  /**
    * The one field that is not envelope, and the one that cost something.
    *
    * `trimmed` is written to disk by the prune in `boot-ready.ts`. Reading it
@@ -641,7 +689,13 @@ describe('readJournalRows and `reverts`', () => {
 
 describe('readJournalRows and trimJournal, and `held`', () => {
   const claim = { id: 'claim:c', type: 'claim', props: {}, createdAt: AT, updatedAt: AT }
-  const end = { id: 'claim:c|SUBJECT|person:a', from: 'claim:c', rel: 'SUBJECT', to: 'person:a', createdAt: AT }
+  const end = {
+    id: 'claim:c|SUBJECT|person:a',
+    from: 'claim:c',
+    rel: 'SUBJECT',
+    to: 'person:a',
+    createdAt: AT,
+  }
   const row = (held: unknown) => ({
     id: 'u',
     at: AT,

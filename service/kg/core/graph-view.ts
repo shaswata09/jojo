@@ -81,7 +81,8 @@ export const OVERVIEW_THRESHOLD = 150
  */
 export const GROUP_ESCAPE = '\u2060'
 /** The record value a group key stands for: the key, unescaped. */
-export const groupValue = (key: string) => (key.startsWith(GROUP_ESCAPE) ? key.slice(GROUP_ESCAPE.length) : key)
+export const groupValue = (key: string) =>
+  key.startsWith(GROUP_ESCAPE) ? key.slice(GROUP_ESCAPE.length) : key
 /** What `GroupOptions.specialKeys` is when not given: the apps' own key for the person's records. */
 export const CALLER_SPECIAL_KEYS: readonly string[] = ['@you']
 
@@ -124,7 +125,8 @@ export function adjacency(graph: ViewGraph): ReadonlyMap<string, readonly string
     const a = adj.get(edge.from)
     const b = adj.get(edge.to)
     if (!a || !b) continue
-    const key = edge.from < edge.to ? `${edge.from}\u0000${edge.to}` : `${edge.to}\u0000${edge.from}`
+    const key =
+      edge.from < edge.to ? `${edge.from}\u0000${edge.to}` : `${edge.to}\u0000${edge.from}`
     if (seen.has(key)) continue
     seen.add(key)
     a.push(edge.to)
@@ -258,9 +260,7 @@ export function foldLeaves(graph: ViewGraph, options: FoldOptions = {}): Folding
   }
 
   const visible = graph.nodes.filter((n) => alive.has(n.id)).map((n) => n.id)
-  const edges = graph.edges.filter(
-    (e) => e.from !== e.to && alive.has(e.from) && alive.has(e.to),
-  )
+  const edges = graph.edges.filter((e) => e.from !== e.to && alive.has(e.from) && alive.has(e.to))
   return { visible, loose, parent, host, folded, edges }
 }
 
@@ -545,7 +545,8 @@ export type ClusterLayout = {
 const defaultOrder = (a: ViewNode, b: ViewNode) =>
   compareText(a.type, b.type) || compareText(a.label, b.label) || compareText(a.id, b.id)
 
-const byLabel = (a: ViewNode, b: ViewNode) => compareText(a.label, b.label) || compareText(a.id, b.id)
+const byLabel = (a: ViewNode, b: ViewNode) =>
+  compareText(a.label, b.label) || compareText(a.id, b.id)
 
 type Footprint = { x: number; y: number; R: number }
 
@@ -656,7 +657,8 @@ export function clusterLayout(graph: ViewGraph, options: ClusterOptions): Cluste
   function footprint(draft: Draft, scale: number) {
     const cap = labelHeight / scale
     const labelW = (options.labelWidth?.(draft.key, draft.anchors || draft.count) ?? 0) / scale
-    const k = Math.max(0, (labelW * labelW) / 4 + cap * cap + 2 * draft.r * cap) / (4 * draft.r + 2 * cap)
+    const k =
+      Math.max(0, (labelW * labelW) / 4 + cap * cap + 2 * draft.r * cap) / (4 * draft.r + 2 * cap)
     return { k, R: draft.r + k }
   }
 
@@ -667,7 +669,10 @@ export function clusterLayout(graph: ViewGraph, options: ClusterOptions): Cluste
   function flow(list: readonly Draft[], scale: number) {
     const gap = gapPx / scale
     const feet = list.map((draft) => footprint(draft, scale))
-    let best: { perRow: number; score: number } = { perRow: Math.max(1, list.length), score: Infinity }
+    let best: { perRow: number; score: number } = {
+      perRow: Math.max(1, list.length),
+      score: Infinity,
+    }
     for (let perRow = 1; perRow <= list.length; perRow++) {
       let w = 0
       let h = 0
@@ -754,10 +759,13 @@ export function clusterLayout(graph: ViewGraph, options: ClusterOptions): Cluste
   // side by side read left to right rather than by a pixel of height.
   // Rows laid out in a meaningful order are already in reading order.
   const band = Math.max(...groups.map((g) => g.r), 1)
-  if (!meaning) groups.sort(
-    (a, b) =>
-      Math.floor((a.y - a.r) / band) - Math.floor((b.y - b.r) / band) || a.x - b.x || compareText(a.key, b.key),
-  )
+  if (!meaning)
+    groups.sort(
+      (a, b) =>
+        Math.floor((a.y - a.r) / band) - Math.floor((b.y - b.r) / band) ||
+        a.x - b.x ||
+        compareText(a.key, b.key),
+    )
 
   if (loose) {
     const r = 9
@@ -945,7 +953,11 @@ export type FocusLayout = {
  * `maxNodes` cuts the outermost ring last of all (children of expanded records
  * kept first) and says how many it cut.
  */
-export function focusLayout(graph: ViewGraph, centreId: string, options: FocusOptions): FocusLayout {
+export function focusLayout(
+  graph: ViewGraph,
+  centreId: string,
+  options: FocusOptions,
+): FocusLayout {
   const { width, height } = options
   const maxNodes = options.maxNodes ?? 360
   const order = options.order ?? defaultOrder
@@ -1164,7 +1176,12 @@ export function focusLayout(graph: ViewGraph, centreId: string, options: FocusOp
    * that keeps every two neighbours `step` apart. If the whole ring cannot
    * fit that way it falls back to even slots in the same order.
    */
-  function sectorAngles(ids: readonly string[], step: number, base: number, tracks: number): number[] {
+  function sectorAngles(
+    ids: readonly string[],
+    step: number,
+    base: number,
+    tracks: number,
+  ): number[] {
     const m = ids.length
     const counts = new Map<string, number>()
     for (const id of ids) {

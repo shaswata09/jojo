@@ -23,7 +23,13 @@ const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]
 describe('Q094 a posting read from its link is kept as an HTML page the viewer previews', () => {
   const url = 'https://jobs.rice.edu/postings/29411'
   const text = '# Assistant Professor\n\nRice University, Houston.\n\n- Teach <two> courses'
-  const kept = readerPageFile(url, text, 'Rice University — Assistant Professor', '2026-08-22', '2026-08-22T10:00:00.000Z')
+  const kept = readerPageFile(
+    url,
+    text,
+    'Rice University — Assistant Professor',
+    '2026-08-22',
+    '2026-08-22T10:00:00.000Z',
+  )
 
   it('is a page record in the postings drawer, named as an .html file, with its address', () => {
     expect(kept.record.kind).toBe('page')

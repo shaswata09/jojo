@@ -112,7 +112,10 @@ export function ProposalQueue({
       const f = proposalFacts(p, nameOf(p.pipelineId))
       return [
         p.id,
-        { ...f, keywords: f.keywords.map((k) => ({ ...k, name: keywordName.get(k.id) ?? k.name })) },
+        {
+          ...f,
+          keywords: f.keywords.map((k) => ({ ...k, name: keywordName.get(k.id) ?? k.name })),
+        },
       ]
     }),
   )
@@ -224,7 +227,10 @@ export function ProposalQueue({
                   {t('proposals.closed.title')}{' '}
                   <span className="text-text-3 [unicode-bidi:isolate]">
                     {filtering
-                      ? t('proposals.closed.countOf', { shown: shownClosed.length, total: closed.length })
+                      ? t('proposals.closed.countOf', {
+                          shown: shownClosed.length,
+                          total: closed.length,
+                        })
                       : closed.length}
                   </span>
                 </h3>

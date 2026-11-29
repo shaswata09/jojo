@@ -13,6 +13,7 @@ export function reminderFromNote(text: string, today: string) {
   const title = first.trim()
   const detail = rest.join('\n').trim()
   return {
+    // Not `clamp` (`text.ts`): that collapses runs of whitespace, and this keeps the line as it was typed.
     title: title.length > 120 ? `${title.slice(0, 119)}…` : title,
     date: today,
     ...(detail ? { detail } : {}),

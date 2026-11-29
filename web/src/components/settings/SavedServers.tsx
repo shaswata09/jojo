@@ -8,8 +8,10 @@ import { providerMeta } from '@jojo/service/core/provider'
  * The addresses this browser has connected to before.
  *
  * Only servers that answered get in here. Nothing is written on typing, so a row
- * is a claim that the address worked at least once, and Load is safe to treat as
- * connected without a fresh round trip.
+ * is a claim that the address worked at least once — when it was saved, which
+ * may be months ago. So Load fills the form in and leaves it "Not connected":
+ * one press of Test says whether the server still answers (`server-loaded` in
+ * `@jojo/service/core/model-connection`).
  *
  * Delete is immediate and unconfirmed, which is deliberate: it forgets an
  * address, and the recovery is typing it again. A confirmation dialog would cost

@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { TimelineItem } from '@/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { contentModal } from '@/components/ui/dialog-width'
 import { cn } from '@/lib/utils'
 

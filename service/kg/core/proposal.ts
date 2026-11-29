@@ -19,10 +19,15 @@
  * because only a tool may open a transaction. Driving the loop and deciding
  * WHEN to run is `react/use-pipelines.ts`, because only the app shells own a
  * timer. This file only answers: may it, and is it new.
+ *
+ * Two things that used to sit at the bottom of it have their own modules now,
+ * because neither is that question: the cadence a pipeline runs at is
+ * `pipeline-schedule.ts`, and the key two posting addresses are compared by
+ * (`postingKey`, `isKnownPosting`) is `posting-url.ts`.
  */
 
-import { canonicalPostingUrl, postingIdentity } from './capture'
-import type { Instant, Match, PipelineKind, Proposal, ProposalStatus, SavedPosting } from './model'
+import type { Match, PipelineKind, Proposal, ProposalStatus, SavedPosting } from './model'
+import { canonicalPostingUrl } from './posting-url'
 import type { GraphSnapshot } from './snapshot'
 import type { JobIdentity } from './same-job'
 
@@ -159,16 +164,11 @@ export function isAnswerable(props: { status: ProposalStatus; swept?: boolean })
  * nothing to the person reading it, and the title already names the record.
  */
 export function proposalDetail(inputJson: string): string | null {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(inputJson)
-  } catch {
-    return null
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+  const parsed = readPayload(inputJson)
+  if (parsed === null) return null
 
   const parts: string[] = []
-  for (const value of Object.values(parsed as Record<string, unknown>)) {
+  for (const value of Object.values(parsed)) {
     if (typeof value === 'string') {
       const clean = value.trim().replace(/\s+/g, ' ')
       if (clean.length > 0 && !isId(clean)) parts.push(clean)
@@ -205,6 +205,7 @@ export function proposalDetail(inputJson: string): string | null {
   }
   if (parts.length === 0) return null
   const line = parts.join(' · ')
+  // Not `clamp` (`text.ts`): that collapses whitespace, and a bulk row's name keeps the spacing it was written with.
   return line.length > DETAIL_MAX ? `${line.slice(0, DETAIL_MAX - 1)}…` : line
 }
 
@@ -233,14 +234,8 @@ export type PostingPreview = {
  */
 export function postingPreview(tool: string, inputJson: string): PostingPreview | null {
   if (tool !== 'scout.posting.save') return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(inputJson)
-  } catch {
-    return null
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
-  const input = parsed as Record<string, unknown>
+  const input = readPayload(inputJson)
+  if (input === null) return null
   const text = (key: string) => {
     const value = input[key]
     const clean = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
@@ -250,6 +245,7 @@ export function postingPreview(tool: string, inputJson: string): PostingPreview 
   if (url === null) return null
   return {
     href: webAddress(url),
+    // Not `bareHostname` (`url.ts`): this is a whole address, and lower-casing it would change the path a reader sees.
     label: url
       .replace(/^https?:\/\//i, '')
       .replace(/^www\./i, '')
@@ -308,14 +304,8 @@ export type ScoutReading =
  */
 export function scoutReading(json: string | undefined): ScoutReading | null {
   if (json === undefined) return null
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(json)
-  } catch {
-    return null
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
-  const r = parsed as Record<string, unknown>
+  const r = readPayload(json)
+  if (r === null) return null
   const str = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : undefined)
   const readAt = str(r['readAt']) ?? ''
   const fileId = str(r['fileId'])
@@ -398,51 +388,32 @@ function summarise(row: Record<string, unknown>): string | null {
   return typeof first === 'string' ? first.trim() : null
 }
 
+/**
+ * A stored payload — a proposal's `input`, a reading — as the object it should
+ * be, or null for text that is not JSON or is JSON for something else.
+ *
+ * Here once because the same try, parse and object guard opened every reader
+ * in this file. An array is refused along with the scalars: every payload read
+ * here is a tool's input or a reading, both of which are objects, and a list
+ * has none of the fields a reader goes on to ask for.
+ */
+function readPayload(json: string): Record<string, unknown> | null {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json)
+  } catch {
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null
+  return parsed as Record<string, unknown>
+}
+
 const DETAIL_MAX = 220
 
 /** `app:01a02da4-…` — the store's own id shape, from `core/ref.ts`. */
 const isId = (value: string): boolean => /^[a-z]+:[0-9a-f-]{8,}$/i.test(value)
 
 /* -------------------------------- dedupe ---------------------------------- */
-
-/**
- * The key two postings are "the same job" under.
- *
- * Canonicalising first is what makes this worth having: the same LinkedIn job
- * reached from a search, from an alert email and from a shared link is three
- * URLs with the same id buried in them, and `canonicalPostingUrl` already knows
- * how to dig it out — it was written for the capture feature and this is the
- * second caller that needed it, which is the usual sign a helper was put in the
- * right place.
- *
- * It IS `postingIdentity` now, which is the repo's one answer to "same posting
- * URL". This used to be its own reduction — keeping the scheme, `www.` and every
- * `utm_*` — so the scout's "never propose one twice" disagreed with the
- * duplicate warning and the capture filing about the same pair of links: an
- * `http://www.` spelling of a job already saved under `https://` came back as a
- * new proposal. Anything that is not an address compares as its folded text, so
- * a pipeline proposing a bare slug twice still only asks once.
- */
-export function postingKey(url: string): string {
-  const text = url.trim()
-  return postingIdentity(text) ?? (text.split('#')[0] ?? text).toLowerCase()
-}
-
-/**
- * Has this job been seen before, under any of its spellings?
- *
- * Takes the known URLs rather than a snapshot so it stays pure and so the
- * caller decides what "known" means — which it must, because the answer differs
- * by surface: the scout dedupes against postings AND applications AND its own
- * pending proposals, and a test dedupes against a two-element array.
- */
-export function isKnownPosting(known: Iterable<string>, url: string): boolean {
-  const key = postingKey(url)
-  for (const candidate of known) {
-    if (postingKey(candidate) === key) return true
-  }
-  return false
-}
 
 /**
  * Every spelling of every job this person already knows about.
@@ -485,19 +456,19 @@ export function knownPostingUrls(memory: GraphSnapshot): string[] {
     // Any status. See above: filtering to `pending` is what let a discarded
     // suggestion come back on the next round.
     if (node.props.tool !== 'scout.posting.save') continue
-    try {
-      const parsed = JSON.parse(node.props.input) as { url?: unknown }
-      if (typeof parsed.url === 'string') urls.push(parsed.url)
-    } catch {
-      // A payload that will not parse cannot name a duplicate. It is refused at
-      // approval by the tool's own schema, which is where that belongs.
-    }
+    // A payload that will not parse cannot name a duplicate. It is refused at
+    // approval by the tool's own schema, which is where that belongs.
+    const url = readPayload(node.props.input)?.['url']
+    if (typeof url === 'string') urls.push(url)
   }
   return urls
 }
 
 /** A job this person already knows about, with what to call it in a refusal. */
-export type KnownJob = JobIdentity & { label: string; kind: 'application' | 'posting' | 'suggestion' }
+export type KnownJob = JobIdentity & {
+  label: string
+  kind: 'application' | 'posting' | 'suggestion'
+}
 
 /**
  * Every job already in front of this person, from every source — for
@@ -534,9 +505,14 @@ export function knownJobs(memory: GraphSnapshot): KnownJob[] {
   }
   for (const node of memory.ofType('proposal')) {
     if (node.props.tool !== 'scout.posting.save') continue
+    // Its own parse rather than `readPayload`, which is stricter: that refuses
+    // an array or a bare scalar, and this reads one as a suggestion with no
+    // fields ("an earlier suggestion"). Only `null` and text that is not JSON
+    // name nothing here, so the list this returns is what it always was.
     try {
       const input = JSON.parse(node.props.input) as Record<string, unknown>
-      const text = (key: string) => (typeof input[key] === 'string' ? (input[key] as string) : undefined)
+      const text = (key: string) =>
+        typeof input[key] === 'string' ? (input[key] as string) : undefined
       out.push({
         kind: 'suggestion',
         label: text('title') ?? text('url') ?? 'an earlier suggestion',
@@ -550,111 +526,6 @@ export function knownJobs(memory: GraphSnapshot): KnownJob[] {
     }
   }
   return out
-}
-
-/* --------------------------------- idling --------------------------------- */
-
-/**
- * How many empty rounds before a pipeline offers to switch itself off.
- *
- * Two, not one. A single empty round is the normal state of a healthy pipeline
- * — the graph was already tidy this morning — and offering to shut down every
- * time nothing happened would train the user to dismiss the prompt. Two in a
- * row, with a model call between them, is weak evidence that there is nothing
- * left rather than nothing right now.
- */
-export const IDLE_ROUNDS_BEFORE_SHUTDOWN = 2
-
-/**
- * Should the user be asked whether to switch this pipeline off?
- *
- * Pending work counts as work even if the last round found nothing new: a queue
- * the user has not answered yet is the opposite of "nothing left to do", and
- * asking to shut down while five cards sit unanswered reads as the app giving
- * up on its own suggestions.
- */
-export function shouldOfferShutdown(idleRounds: number, pending: number): boolean {
-  return pending === 0 && idleRounds >= IDLE_ROUNDS_BEFORE_SHUTDOWN
-}
-
-/* -------------------------------- scheduling ------------------------------ */
-
-/**
- * The three cadences a pipeline can be set to.
- *
- * Here rather than in each app's dialog, which is where the list lived twice
- * with nothing keeping the copies in step — and where `frequencyOf` existed on
- * both platforms specifically to cope with a stored value that matched neither
- * copy. One list, and a parser that still tolerates whatever is already stored.
- */
-export const PIPELINE_SCHEDULES = ['hourly', 'daily', 'weekly'] as const
-
-export type PipelineSchedule = (typeof PIPELINE_SCHEDULES)[number]
-
-const HOUR = 60 * 60 * 1000
-
-const INTERVAL: { readonly [S in PipelineSchedule]: number } = {
-  hourly: HOUR,
-  daily: 24 * HOUR,
-  weekly: 7 * 24 * HOUR,
-}
-
-/** Whatever is stored, read as one of the three. Anything else is daily. */
-export function scheduleOf(stored: string): PipelineSchedule {
-  const folded = stored.trim().toLowerCase()
-  return (PIPELINE_SCHEDULES as readonly string[]).includes(folded)
-    ? (folded as PipelineSchedule)
-    : 'daily'
-}
-
-export function intervalMs(stored: string): number {
-  return INTERVAL[scheduleOf(stored)]
-}
-
-/**
- * The pause between rounds while a pipeline still has work to do.
- *
- * A pipeline that is finding things should keep going — "switch it on and it
- * works through the backlog" is what the toggle promises — so the schedule does
- * NOT apply until the work runs out. This is the floor that keeps "keep going"
- * from meaning "hammer the model": a round is a whole conversation and takes
- * seconds, so five is a pause between rounds rather than a rate limit.
- */
-export const WORKING_GAP_MS = 5_000
-
-/**
- * Is this pipeline's next round due?
- *
- * Three cases, and the middle one is the whole design:
- *
- *   1. Never run — due now. That is what makes switching a pipeline on feel
- *      like switching it on rather than like scheduling it.
- *   2. Still finding things, or not yet finished proving it has run out — due
- *      after `WORKING_GAP_MS`. The `schedule` is deliberately ignored here. A
- *      daily pipeline that found six things this morning has no business
- *      waiting until tomorrow to look for a seventh, and waiting would also put
- *      the second empty round — the one that decides whether to offer to shut
- *      down — a full day after the first, which is not a question anybody would
- *      connect to an answer.
- *   3. Proven idle — the schedule takes over. This is the state a pipeline
- *      spends most of its life in, and it is the one `schedule` was written
- *      for: how often to come back and check.
- *
- * Takes the instants rather than reading a clock, because this is L1 and a test
- * that cannot control "now" cannot test a scheduler at all.
- */
-export function isDue(
-  stored: string,
-  lastRunAt: Instant | undefined,
-  now: Instant,
-  idleRounds = 0,
-): boolean {
-  if (lastRunAt === undefined) return true
-  const last = Date.parse(lastRunAt)
-  const at = Date.parse(now)
-  if (Number.isNaN(last) || Number.isNaN(at)) return true
-  const wait = idleRounds >= IDLE_ROUNDS_BEFORE_SHUTDOWN ? intervalMs(stored) : WORKING_GAP_MS
-  return at - last >= wait
 }
 
 /* --------------------------- what an approval left -------------------------- */
@@ -708,14 +579,11 @@ export function jobFromApproval(
   postings: readonly Pick<SavedPosting, 'id' | 'url' | 'applicationId'>[],
 ): ApprovedJob | null {
   if (proposal.status !== 'approved') return null
-  let input: Record<string, unknown>
-  try {
-    const parsed: unknown = JSON.parse(proposal.input)
-    if (typeof parsed !== 'object' || parsed === null) return null
-    input = parsed as Record<string, unknown>
-  } catch {
-    return null
-  }
+  // An array is refused here where it used to be let through, and the answer
+  // is the same: a list has no `role` and no `url`, so every branch below
+  // already returned null for one.
+  const input = readPayload(proposal.input)
+  if (input === null) return null
 
   const pick = <T extends { id: string; applicationId?: string }>(
     candidates: readonly T[],

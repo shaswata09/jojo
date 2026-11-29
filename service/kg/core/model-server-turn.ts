@@ -5,10 +5,10 @@
  */
 
 import { readAnthropicTurn } from './anthropic'
+import { parseJson } from './json-reply'
 import type { ModelFailure } from './model-server-errors'
 import { emptyTurn, refused } from './model-server-errors'
 import type { ModelResponse } from './model-server-protocol'
-import { parse } from './model-server-protocol'
 import type { ToolCall } from './model-server-tools'
 import { readOllamaToolCalls, readToolCalls } from './model-server-tools'
 import type { ModelSettings } from './provider'
@@ -95,7 +95,7 @@ export function readTurnFor(settings: ModelSettings, response: ModelResponse): T
  */
 export function readOllamaTurn(response: ModelResponse): Turn {
   if (!response.ok) return refused(response.status, response.text, response.retryAfter ?? null)
-  const payload = parse(response.text)
+  const payload = parseJson(response.text)
   if (typeof payload !== 'object' || payload === null) {
     return { ok: false, kind: 'malformed', reason: 'The server answered, but not in JSON.' }
   }
@@ -150,7 +150,7 @@ function readReasoning(message: unknown, ...names: string[]): string | null {
 
 export function readTurn(response: ModelResponse): Turn {
   if (!response.ok) return refused(response.status, response.text, response.retryAfter ?? null)
-  const payload = parse(response.text)
+  const payload = parseJson(response.text)
   const choice = firstChoice(payload)
   if (!choice) {
     return {

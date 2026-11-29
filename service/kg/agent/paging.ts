@@ -23,7 +23,6 @@
  */
 export const CONTEXT_BUDGET = 12_000
 
-
 /** One window onto a document, and the facts needed to ask for the next. */
 export type DocumentPage = {
   /** The slice itself. */
@@ -63,11 +62,7 @@ export type DocumentPage = {
  * newline in the final fifth of the window, and only takes the hard boundary
  * when there is no newline to find — a document with no line breaks at all.
  */
-export function pageOf(
-  markdown: string,
-  from = 0,
-  budget = CONTEXT_BUDGET,
-): DocumentPage {
+export function pageOf(markdown: string, from = 0, budget = CONTEXT_BUDGET): DocumentPage {
   const total = markdown.length
   const start = Math.max(0, Math.min(Math.trunc(from), total))
   if (total - start <= budget) {

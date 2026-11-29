@@ -27,18 +27,21 @@
 import {
   AUTO_CAPABLE,
   PIPELINE_TOOLS,
-  isKnownPosting,
   knownJobs,
   knownPostingUrls,
   mayPropose,
 } from '../core/proposal'
+import { isKnownPosting } from '../core/posting-url'
+import { noAutomatedAccess, parseSources } from '../core/board'
+import { sectorRule } from '../core/profile'
 import { findSameJob } from '../core/same-job'
-import type { NodeId, PipelineKind } from '../core/model'
+import { twinBriefing, twinState } from '../core/twin'
+import type { NodeId, Pipeline, PipelineKind } from '../core/model'
 import type { GraphSnapshot } from '../core/snapshot'
 import { entryFor } from './catalog'
 import type { ToolHost } from './execute'
 import { READS } from './queries'
-import { displayOf } from '../tools/support'
+import { givenName } from '../tools/support'
 
 /** Every read, always. An agent that cannot look cannot usefully propose. */
 const READ_NAMES = Object.keys(READS)
@@ -65,7 +68,7 @@ const COMMON = [
 /**
  * The same rules for a round whose writes LAND.
  *
- * An auto twin is handed the real host (`use-pipelines.ts`), not the proposing
+ * An auto twin is handed the real host (`react/pipeline-round.ts`), not the proposing
  * one, and was still told every call was a queued card that takes effect
  * later. A model that believes that writes more freely — the person will
  * check — and reports "suggested" for what has already happened. The truth is
@@ -96,7 +99,7 @@ const COMMON_AUTO = [
  * tags three applications while an unread CV sits in the Vault has done the
  * cheap half.
  *
- * The specific gaps are appended per run by `promptFor`, which computes them
+ * The specific gaps are appended per run by `roundPrompt`, which computes them
  * rather than asking — see `core/twin.ts` for why absence is the one thing a
  * model should not be asked to notice.
  */
@@ -144,6 +147,94 @@ export function pipelinePrompt(kind: PipelineKind, auto: boolean): string {
 }
 
 /**
+ * What the pipeline is asked to do, this round.
+ *
+ * The kind's standing instructions plus this pipeline's own words. `filter` and
+ * `source` are free text the user typed, which is why they arrive quoted and
+ * described rather than interpolated as if they were commands.
+ *
+ * Here beside `pipelinePrompt`, not in the hook file that starts the round
+ * (`react/use-pipelines.ts`), where it was `promptFor`: these are sentences
+ * sent to a model, composed from the graph and nothing else, and this is the
+ * file that owns what a pipeline agent is told. `runPipelineRound`
+ * (`react/pipeline-round.ts`) calls it once per round.
+ */
+export function roundPrompt(
+  pipeline: Pipeline,
+  kind: PipelineKind,
+  memory: GraphSnapshot,
+  {
+    hasDocument,
+    auto = false,
+  }: {
+    /**
+     * Whether a file record has a document behind it, where this platform
+     * keeps documents. Absent means the record is believed. See `usePipelines`.
+     */
+    hasDocument?: ((fileId: string) => boolean) | undefined
+    /** An auto round's writes land, and it must be told so. See `pipelinePrompt`. */
+    auto?: boolean
+  } = {},
+): string {
+  const parts = [pipelinePrompt(kind, auto), `The saved search is called “${pipeline.name}”.`]
+  if (pipeline.filter && pipeline.filter !== '—') {
+    parts.push(`The person described what matters to them as: “${pipeline.filter}”.`)
+  }
+  if (kind === 'twin') {
+    /*
+     * Computed, not asked for. Absence is the one thing a language model is
+     * reliably bad at noticing — it sees what is there — so the round arrives
+     * already knowing which documents have never been read and which skills are
+     * not yet keywords, and spends its judgement on what the documents mean.
+     *
+     * Empty when there is nothing to say, and appended unconditionally: a
+     * prompt ending in "here is what is missing:" with nothing after it reads
+     * as a truncated instruction and models treat it as one. `twinBriefing`
+     * returns '' rather than a heading for exactly that reason.
+     */
+    const briefing = twinBriefing(
+      twinState(memory, 6, hasDocument === undefined ? undefined : (f) => hasDocument(f.id)),
+    )
+    if (briefing) parts.push(briefing)
+  }
+
+  if (kind === 'scout') {
+    /*
+     * Parsed, not quoted. The model is being asked to call `board.search` with
+     * one of these, so handing it the raw field would hand it "cra.org/ads,
+     * the CRA board" and let it guess which half is an address. `parseSources`
+     * is the first thing that ever read this field — both dialogs have promised
+     * comma separation since the beginning and nothing split on one.
+     */
+    // The profile's sector switches — the one place they can act.
+    const profile = memory.ofType('profile')[0]?.props
+    const sector = profile ? sectorRule(profile) : ''
+    if (sector) parts.push(sector)
+
+    /*
+     * Without the sites whose terms forbid automated reading: telling the model
+     * to read linkedin.com and then refusing it costs a step and invites a
+     * retry. `board.search` refuses them anyway, and the round's log says why
+     * (`runPipelineRound`).
+     */
+    const named = parseSources(pipeline.source)
+    const boards = named.filter((url) => noAutomatedAccess(url) === null)
+    if (boards.length > 0) {
+      parts.push(`The boards to read, one at a time: ${boards.join(', ')}.`)
+    } else if (named.length > 0) {
+      parts.push(
+        'None of the boards this search names may be read automatically, so do not call board.search — work from the records instead.',
+      )
+    } else if (pipeline.source && pipeline.source !== '—') {
+      parts.push(
+        `They described where to look as “${pipeline.source}”, which is not an address you can open — work from the records instead.`,
+      )
+    }
+  }
+  return parts.join(' ')
+}
+
+/**
  * The tools a run is offered: every read, plus that kind's writes.
  *
  * The reads are what make the "do not invent" instruction followable — a model
@@ -179,40 +270,26 @@ function subjectOf(memory: GraphSnapshot, input: unknown): string | null {
   const candidates = [fields['id'], fields['record'], ...(Array.isArray(filed) ? filed : [])]
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue
-    const name = nameOf(memory, candidate as NodeId)
+    /*
+     * A record's human name, whatever kind it is: the field a user would call
+     * its name. One with none answers `''` and the next candidate is tried,
+     * which is better than a title reading "undefined".
+     *
+     * The employer is an EDGE, not a prop, which is the trap an application
+     * sets. Reading `props.org` returned undefined and the card titles came out
+     * as "Edit note · CS" — the role with no employer, which on a page listing
+     * eight applications names none of them. `givenName` answers an application
+     * with `displayOf`, which walks the `AT` edge, and it is the same rule the
+     * toasts use, so a card and the toast that follows it name the record
+     * identically. This file had its own copy of that rule; see the naming
+     * section of `tools/support.ts`.
+     */
+    const name = givenName(memory, candidate as NodeId).trim()
     if (name) return name
   }
   // No id — a create. Its own title is the best subject available.
   for (const key of ['title', 'name', 'role']) {
     const value = fields[key]
-    if (typeof value === 'string' && value.trim()) return value.trim()
-  }
-  return null
-}
-
-/**
- * A node's human name, whatever kind it is.
- *
- * Reads the props positionally rather than switching on the type, because the
- * switch would be a fourteen-arm copy of a fact each node already carries: the
- * field a user would call its name. A node whose props have none returns null
- * and the caller falls back, which is better than a title reading "undefined".
- */
-function nameOf(memory: GraphSnapshot, id: NodeId): string | null {
-  const node = memory.node(id)
-  if (!node) return null
-  const props = node.props as Record<string, unknown>
-  /*
-   * The employer is an EDGE, not a prop, which is the trap this branch exists
-   * for. Reading `props.org` returned undefined and the card titles came out as
-   * "Edit note · CS" — the role with no employer, which on a page listing eight
-   * applications names none of them. `displayOf` walks the `AT` edge, and it is
-   * the same function the toasts use, so a card and the toast that follows it
-   * name the record identically.
-   */
-  if (node.type === 'application') return displayOf(memory, id) || null
-  for (const key of ['title', 'name', 'role']) {
-    const value = props[key]
     if (typeof value === 'string' && value.trim()) return value.trim()
   }
   return null
@@ -290,7 +367,8 @@ function duplicateOf(memory: GraphSnapshot, tool: string, input: unknown): strin
      * address check above cannot see that — `core/same-job.ts` compares the
      * employer, role and place instead.
      */
-    const text = (key: string) => (typeof fields[key] === 'string' ? (fields[key] as string) : undefined)
+    const text = (key: string) =>
+      typeof fields[key] === 'string' ? (fields[key] as string) : undefined
     const seen = findSameJob(knownJobs(memory), {
       org: text('org'),
       role: text('title'),
@@ -299,7 +377,11 @@ function duplicateOf(memory: GraphSnapshot, tool: string, input: unknown): strin
     })
     if (seen) {
       const where =
-        seen.record.kind === 'application' ? 'already an application' : seen.record.kind === 'posting' ? 'already saved' : 'already suggested from another board'
+        seen.record.kind === 'application'
+          ? 'already an application'
+          : seen.record.kind === 'posting'
+            ? 'already saved'
+            : 'already suggested from another board'
       return `That is the same job as “${seen.record.label}”, ${where} — boards repost each other’s listings. Do not propose it again; find a different one.`
     }
     return null

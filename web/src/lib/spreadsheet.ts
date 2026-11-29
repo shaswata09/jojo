@@ -37,7 +37,8 @@ export type Table = {
   widths?: readonly number[]
 }
 
-const textOf = (cell: Cell | undefined) => (cell === undefined ? '' : typeof cell === 'string' ? cell : cell.text)
+const textOf = (cell: Cell | undefined) =>
+  cell === undefined ? '' : typeof cell === 'string' ? cell : cell.text
 
 /**
  * A link a spreadsheet may make clickable: http, https or mailto, nothing else.
@@ -51,7 +52,9 @@ export function safeLink(url: string): string | null {
   if (trimmed === '') return null
   try {
     const parsed = new URL(trimmed)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:'
+    return parsed.protocol === 'http:' ||
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'mailto:'
       ? trimmed
       : null
   } catch {
@@ -84,7 +87,9 @@ function csvCell(raw: string): string {
  * UTF-8 — and which Numbers, Sheets and LibreOffice all ignore.
  */
 export function toCsv(table: Table): string {
-  const lines = [table.headers, ...table.rows].map((row) => row.map((cell) => csvCell(textOf(cell))).join(','))
+  const lines = [table.headers, ...table.rows].map((row) =>
+    row.map((cell) => csvCell(textOf(cell))).join(','),
+  )
   return `﻿${lines.join('\r\n')}\r\n`
 }
 
@@ -194,7 +199,10 @@ export function toXlsx(table: Table, title: string): Uint8Array<ArrayBuffer> {
     table.widths && table.widths.length > 0
       ? `<cols>${table.widths
           .slice(0, width)
-          .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.max(4, Math.min(w, 255))}" customWidth="1"/>`)
+          .map(
+            (w, i) =>
+              `<col min="${i + 1}" max="${i + 1}" width="${Math.max(4, Math.min(w, 255))}" customWidth="1"/>`,
+          )
           .join('')}</cols>`
       : ''
 
@@ -247,7 +255,9 @@ export function toXlsx(table: Table, title: string): Uint8Array<ArrayBuffer> {
     ...(sheetRels === null ? {} : { 'xl/worksheets/_rels/sheet1.xml.rels': sheetRels }),
   }
 
-  return zipSync(Object.fromEntries(Object.entries(parts).map(([path, xml]) => [path, strToU8(xml)])))
+  return zipSync(
+    Object.fromEntries(Object.entries(parts).map(([path, xml]) => [path, strToU8(xml)])),
+  )
 }
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

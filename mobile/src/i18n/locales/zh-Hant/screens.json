@@ -868,6 +868,7 @@
       "apiKeyHint": "只保存在這部裝置上。它絕不會放進備份，也只會傳送給供應商。",
       "modelPlaceholder": "測試連線時就會找到",
       "modelHint": "伺服器回報的模型。如果你提供多個模型，請在這裡變更。",
+      "modelHintUntested": "測試連線即可從伺服器填入，或自行輸入 ID。",
       "savedAs": "儲存名稱",
       "savedAsHint": "這部伺服器在清單中的名稱。預設為模型名稱。",
       "context": "脈絡視窗",

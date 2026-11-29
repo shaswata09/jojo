@@ -85,7 +85,9 @@ if (!existsSync(SOURCE)) {
  */
 // Recursive, so the service worker's modules under `worker/` are checked too —
 // a top-level-only read zipped them without ever parsing them.
-for (const file of readdirSync(SOURCE, { recursive: true }).filter((f) => String(f).endsWith('.js'))) {
+for (const file of readdirSync(SOURCE, { recursive: true }).filter((f) =>
+  String(f).endsWith('.js'),
+)) {
   const source = readFileSync(join(SOURCE, file), 'utf8')
   const errors = []
   for (const type of ['module', 'commonjs']) {
@@ -97,7 +99,11 @@ for (const file of readdirSync(SOURCE, { recursive: true }).filter((f) => String
       errors.length = 0
       break
     } catch (error) {
-      errors.push(String(error.stderr ?? error.message).split('\n').find((l) => /Error/.test(l)))
+      errors.push(
+        String(error.stderr ?? error.message)
+          .split('\n')
+          .find((l) => /Error/.test(l)),
+      )
     }
   }
   if (errors.length > 0) {
@@ -141,7 +147,9 @@ try {
     .split('\n')
     .find((l) => /Error/.test(l))
   console.error(`pack-extension: the service worker does not load — ${said ?? 'it timed out'}`)
-  console.error('Chrome would refuse to register it, and the extension would answer nothing. Refusing to pack it.')
+  console.error(
+    'Chrome would refuse to register it, and the extension would answer nothing. Refusing to pack it.',
+  )
   process.exit(1)
 }
 

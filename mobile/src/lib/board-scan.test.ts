@@ -194,7 +194,10 @@ describe('a Stop while the phone reads a board (leaks-2)', () => {
 })
 
 /** A fetch that answers robots.txt with `robots` and every other address with `page`. */
-const sites = (robots: { ok: boolean; status: number; text: () => Promise<string> }, page: unknown) => {
+const sites = (
+  robots: { ok: boolean; status: number; text: () => Promise<string> },
+  page: unknown,
+) => {
   const asked: string[] = []
   vi.stubGlobal(
     'fetch',
@@ -222,7 +225,10 @@ describe('reading a board politely', () => {
 
   it('reads a site with no robots.txt, and asks for it once', async () => {
     vi.useFakeTimers()
-    const asked = sites({ ok: false, status: 404, text: async () => '' }, html('<a href="/jobs/1234567">Engineer</a>'))
+    const asked = sites(
+      { ok: false, status: 404, text: async () => '' },
+      html('<a href="/jobs/1234567">Engineer</a>'),
+    )
     expect((await scanBoard('https://acme.test/jobs')).ok).toBe(true)
     const second = scanBoard('https://acme.test/jobs?page=2')
     await vi.advanceTimersByTimeAsync(5000)
@@ -236,7 +242,10 @@ describe('reading a board politely', () => {
    */
   it('keeps a gap between two pages of one host', async () => {
     vi.useFakeTimers()
-    const asked = sites({ ok: false, status: 404, text: async () => '' }, html('<a href="/jobs/1234567">Engineer</a>'))
+    const asked = sites(
+      { ok: false, status: 404, text: async () => '' },
+      html('<a href="/jobs/1234567">Engineer</a>'),
+    )
     await scanBoard('https://acme.test/jobs')
     const second = scanBoard('https://acme.test/jobs?page=2')
     await vi.advanceTimersByTimeAsync(4000)

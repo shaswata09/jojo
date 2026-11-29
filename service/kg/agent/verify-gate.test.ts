@@ -574,7 +574,11 @@ describe('an answer that stops on its own next step', () => {
 
   it('spends the same single nudge as every other rule', () => {
     const v = verifyBeforeExit(
-      gate({ answer: 'Now I will check Baylor.', steps: [done], nudgesUsed: MAX_VERIFY_NUDGES_PER_TURN }),
+      gate({
+        answer: 'Now I will check Baylor.',
+        steps: [done],
+        nudgesUsed: MAX_VERIFY_NUDGES_PER_TURN,
+      }),
     )
     expect(v.accept).toBe(true)
   })

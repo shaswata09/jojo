@@ -20,11 +20,7 @@ import {
   splitProposals,
   toggleFilter,
 } from '@jojo/service/core/proposal-filter'
-import type {
-  FacetValue,
-  ProposalFacets,
-  ProposalFilter,
-} from '@jojo/service/core/proposal-filter'
+import type { FacetValue, ProposalFacets, ProposalFilter } from '@jojo/service/core/proposal-filter'
 import type { Pipeline, Proposal } from '@jojo/service/core/model'
 import { s } from '@/theme/styles'
 import { useColors } from '@/theme/theme-context'
@@ -133,7 +129,11 @@ export function ProposalQueue({
               />
             </View>
             <Button
-              label={picked > 0 ? `${t('proposals.filter.button')} · ${String(picked)}` : t('proposals.filter.button')}
+              label={
+                picked > 0
+                  ? `${t('proposals.filter.button')} · ${String(picked)}`
+                  : t('proposals.filter.button')
+              }
               icon="filter"
               variant="outline"
               size="md"
@@ -144,7 +144,12 @@ export function ProposalQueue({
           {chips.length > 0 ? (
             <View
               accessibilityLabel={t('proposals.filter.active')}
-              style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1.5], marginTop: space[2] }}
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: space[1.5],
+                marginTop: space[2],
+              }}
             >
               {chips.map((chip) => (
                 <Pressable
@@ -209,7 +214,10 @@ export function ProposalQueue({
               >
                 {t('proposals.closed.title')} ·{' '}
                 {filtering
-                  ? t('proposals.closed.countOf', { shown: shownClosed.length, total: closed.length })
+                  ? t('proposals.closed.countOf', {
+                      shown: shownClosed.length,
+                      total: closed.length,
+                    })
                   : String(closed.length)}
               </Txt>
               {shownClosed.length > 0 ? (
@@ -277,7 +285,14 @@ export function ProposalQueue({
                 label={t('proposals.filter.clear')}
                 variant="outline"
                 onPress={() =>
-                  setFilter({ ...filter, pipelines: [], types: [], roleTags: [], keywords: [], employers: [] })
+                  setFilter({
+                    ...filter,
+                    pipelines: [],
+                    types: [],
+                    roleTags: [],
+                    keywords: [],
+                    employers: [],
+                  })
                 }
               />
             ) : null}
@@ -342,7 +357,13 @@ function FacetGroup({
   const c = useColors()
   return (
     <View accessibilityLabel={title}>
-      <Txt size="sm" weight="medium" tone="secondary" accessibilityRole="header" style={{ marginBottom: space[2] }}>
+      <Txt
+        size="sm"
+        weight="medium"
+        tone="secondary"
+        accessibilityRole="header"
+        style={{ marginBottom: space[2] }}
+      >
         {title}
       </Txt>
       {values.length === 0 ? (
@@ -373,7 +394,13 @@ function FacetGroup({
                   borderColor: on ? c.accentBorder : c.hairline,
                 }}
               >
-                <Txt size="sm" weight={on ? 'medium' : 'regular'} tone={on ? 'accent' : 'secondary'} numberOfLines={1} style={{ flexShrink: 1 }}>
+                <Txt
+                  size="sm"
+                  weight={on ? 'medium' : 'regular'}
+                  tone={on ? 'accent' : 'secondary'}
+                  numberOfLines={1}
+                  style={{ flexShrink: 1 }}
+                >
                   {v.label}
                 </Txt>
                 <Txt size="xs" mono tone="muted">
@@ -413,11 +440,7 @@ function ProposalRow({
               gap: space[1.5],
             }}
           >
-            <Txt
-              size="sm"
-              weight="medium"
-              tone={p.status === 'pending' ? 'primary' : 'muted'}
-            >
+            <Txt size="sm" weight="medium" tone={p.status === 'pending' ? 'primary' : 'muted'}>
               {p.title}
             </Txt>
             {p.status === 'approved' ? (
@@ -462,24 +485,14 @@ function ProposalRow({
           {/* What it would actually run. A person approving a write
               to their own records is entitled to know which
               operation they are approving; the title is a paraphrase. */}
-          <Txt
-            size="xs"
-            tone="muted"
-            mono
-            numberOfLines={1}
-            style={{ marginTop: space[1] }}
-          >
+          <Txt size="xs" tone="muted" mono numberOfLines={1} style={{ marginTop: space[1] }}>
             {t('proposals.from', { tool: p.tool, pipeline: pipelineName })}
           </Txt>
         </View>
 
         {p.status === 'pending' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Button
-              label={t('proposals.approve')}
-              size="sm"
-              onPress={() => onApprove(p.id)}
-            />
+            <Button label={t('proposals.approve')} size="sm" onPress={() => onApprove(p.id)} />
             <IconButton
               icon="x"
               label={t('proposals.discardNamed', { title: p.title })}

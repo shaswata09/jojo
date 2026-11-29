@@ -27,7 +27,7 @@ import type { GraphSnapshot } from '../core/snapshot'
 import type { ToolName } from '../tools/index'
 import type { StepUndoOutcome } from '../tools/runtime'
 import type { Announcement, ToolError } from '../tools/tool'
-import { entryFor, entryForWire } from './catalog'
+import { resolveEntry } from './catalog'
 import type { CatalogEntry } from './catalog'
 import type { JsonSchema } from './json-schema'
 import type { Cancellation } from './loop'
@@ -100,12 +100,22 @@ export type ToolHost = {
    * forgets to pass it loses the feature instead of the guarantee.
    */
   boards?: readonly string[]
-  check: (name: ToolName, input: unknown) => { ok: true; value: unknown } | { ok: false; issues: readonly { path: string; message: string }[] }
+  check: (
+    name: ToolName,
+    input: unknown,
+  ) =>
+    | { ok: true; value: unknown }
+    | { ok: false; issues: readonly { path: string; message: string }[] }
   run: (
     name: ToolName,
     input: unknown,
   ) =>
-    | { ok: true; output: unknown; announcement: Announcement; undo: (() => StepUndoOutcome) | null }
+    | {
+        ok: true
+        output: unknown
+        announcement: Announcement
+        undo: (() => StepUndoOutcome) | null
+      }
     | { ok: false; errors: readonly ToolError[] }
 }
 
@@ -119,9 +129,6 @@ export type CallOutcome =
       undo?: (() => StepUndoOutcome) | null
     }
   | { ok: false; entry?: CatalogEntry; error: string }
-
-/** Accepts either spelling, because MCP clients and our own loop use wire names. */
-const lookup = (name: string) => entryForWire(name) ?? entryFor(name)
 
 /**
  * Async, because one read is.
@@ -141,7 +148,8 @@ export async function callTool(
    */
   signal?: Cancellation,
 ): Promise<CallOutcome> {
-  const entry = lookup(name)
+  // Either spelling, because MCP clients and our own loop use wire names.
+  const entry = resolveEntry(name)
   if (!entry) {
     return {
       ok: false,
@@ -251,7 +259,11 @@ export async function callTool(
 }
 
 /** A key a nested object was sent that its published schema does not declare. */
-type Undeclared = { readonly path: string; readonly parent: string; readonly fields: readonly string[] }
+type Undeclared = {
+  readonly path: string
+  readonly parent: string
+  readonly fields: readonly string[]
+}
 
 /**
  * Every undeclared key BELOW the top level, by path (`offer.salary`,
@@ -264,7 +276,9 @@ type Undeclared = { readonly path: string; readonly parent: string; readonly fie
 function undeclaredWithin(value: unknown, schema: JsonSchema, at: string): Undeclared[] {
   if (Array.isArray(value)) {
     const items = schema.items
-    return items === undefined ? [] : value.flatMap((v, i) => undeclaredWithin(v, items, `${at}[${String(i)}]`))
+    return items === undefined
+      ? []
+      : value.flatMap((v, i) => undeclaredWithin(v, items, `${at}[${String(i)}]`))
   }
   if (typeof value !== 'object' || value === null) return []
   const out: Undeclared[] = []
@@ -332,8 +346,10 @@ function writeTail(result: unknown): string {
   }
   // A date a snooze moved to, a count a sweep removed: worth saying, and NOT
   // an id — labelling a date `id:` invited the model to pass it as one.
-  if (typeof result === 'string' && result.length > 0 && result.length <= 80) return ` (result: ${result})`
-  if (typeof result === 'number' || typeof result === 'boolean') return ` (result: ${String(result)})`
+  if (typeof result === 'string' && result.length > 0 && result.length <= 80)
+    return ` (result: ${result})`
+  if (typeof result === 'number' || typeof result === 'boolean')
+    return ` (result: ${String(result)})`
   return ''
 }
 
@@ -443,8 +459,7 @@ const TRUNCATION_MARK = '\n\n[Truncated at '
  * to a wall of text the moment the conversation was reopened.
  */
 export type StepDetail =
-  | { kind: 'json'; value: unknown; truncated: boolean }
-  | { kind: 'text'; value: string }
+  { kind: 'json'; value: unknown; truncated: boolean } | { kind: 'text'; value: string }
 
 export function readStepDetail(step: {
   effect: string

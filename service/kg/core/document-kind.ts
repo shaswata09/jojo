@@ -47,8 +47,14 @@ export type { ProfileDocument } from './model'
  * is what it is. So the two statements are tested before the CV.
  */
 const BY_NAME: readonly (readonly [ProfileDocument, RegExp])[] = [
-  ['research-statement', /\b(research|scholarship|scholarly)[\s_-]*(statement|plan|agenda|vision|narrative)\b/i],
-  ['teaching-statement', /\b(teaching|pedagog\w*)[\s_-]*(statement|philosophy|portfolio|narrative)\b/i],
+  [
+    'research-statement',
+    /\b(research|scholarship|scholarly)[\s_-]*(statement|plan|agenda|vision|narrative)\b/i,
+  ],
+  [
+    'teaching-statement',
+    /\b(teaching|pedagog\w*)[\s_-]*(statement|philosophy|portfolio|narrative)\b/i,
+  ],
   ['cover-letter', /\b(cover|covering|application|motivation)[\s_-]*letter\b/i],
   // `resume` alone covers the folded 'résumé'; see `documentKindOf`.
   ['cv', /\b(cv|resume|curriculum[\s_-]*vitae|vitae)\b/i],
@@ -79,9 +85,18 @@ const HEAD = 2_000
 const BY_TEXT: readonly (readonly [ProfileDocument, RegExp])[] = [
   // A letter names a recipient and a post, and that is what distinguishes it
   // from a statement that also happens to open with "I".
-  ['cover-letter', /\b(dear\s+(sir|madam|dr|professor|prof|mr|ms|mrs|hiring|search|members?|colleagues?)|to whom it may concern|i am writing to apply|i wish to apply|i am delighted to apply)\b/i],
-  ['research-statement', /\b(my research (programme|program|agenda|focuses|centres|centers|lies|is)|research statement|my (work|research) (sits|lies|focuses))\b/i],
-  ['teaching-statement', /\b(my teaching (philosophy|approach|practice)|teaching statement|in the classroom|as an (instructor|educator))\b/i],
+  [
+    'cover-letter',
+    /\b(dear\s+(sir|madam|dr|professor|prof|mr|ms|mrs|hiring|search|members?|colleagues?)|to whom it may concern|i am writing to apply|i wish to apply|i am delighted to apply)\b/i,
+  ],
+  [
+    'research-statement',
+    /\b(my research (programme|program|agenda|focuses|centres|centers|lies|is)|research statement|my (work|research) (sits|lies|focuses))\b/i,
+  ],
+  [
+    'teaching-statement',
+    /\b(my teaching (philosophy|approach|practice)|teaching statement|in the classroom|as an (instructor|educator))\b/i,
+  ],
   // A CV announces itself structurally rather than in a sentence: a contact
   // line and a section heading within the first screenful.
   ['cv', /^[^\n]{0,80}\n[^\n]{0,120}@[^\n]{0,120}\n/],

@@ -222,7 +222,11 @@ function Swatches({ tone, onPick }: { tone: LabelTone; onPick: (tone: LabelTone)
   const domain = useDomain()
   const c = useColors()
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={t('today.sticky.colour')} style={styles.swatches}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={t('today.sticky.colour')}
+      style={styles.swatches}
+    >
       {LABEL_TONE_VALUES.map((swatch) => {
         const on = swatch === tone
         return (
@@ -235,7 +239,10 @@ function Swatches({ tone, onPick }: { tone: LabelTone; onPick: (tone: LabelTone)
             onPress={() => onPick(swatch)}
             style={[
               styles.swatch,
-              { backgroundColor: toneSkin(swatch, c).fg, borderColor: on ? c.text1 : 'transparent' },
+              {
+                backgroundColor: toneSkin(swatch, c).fg,
+                borderColor: on ? c.text1 : 'transparent',
+              },
             ]}
           />
         )

@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { VaultFile } from '@jojo/service/data/vault'
+import type { VaultFile } from '@jojo/service/core/model'
 import { useVault } from '@jojo/service/react/use-vault'
 import { i18next } from '@/i18n/i18n'
 import { useLabels } from '@/lib/labels-context'

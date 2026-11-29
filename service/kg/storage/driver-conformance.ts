@@ -196,7 +196,6 @@ const idsOf = (rows: readonly StoredRow[]): string[] => rows.map((row) => String
  * three distinguishable `Driver conformance: <label>` blocks.
  */
 export function describeDriverConformance(subject: DriverSubject): void {
-
   describe(`Driver conformance: ${subject.label}`, () => {
     /**
      * Every method answers with a `DriverResult`, on the input designed to make
@@ -254,7 +253,12 @@ export function describeDriverConformance(subject: DriverSubject): void {
       // Same slug under ANOTHER type is not a clash; neither is the same record
       // rewritten in place.
       const fine = await driver.commit([
-        { kind: 'put', store: 'nodes', key: 'a1', value: { ...keyword('a1', 'remote'), type: 'application' } },
+        {
+          kind: 'put',
+          store: 'nodes',
+          key: 'a1',
+          value: { ...keyword('a1', 'remote'), type: 'application' },
+        },
         { kind: 'put', store: 'nodes', key: 'k1', value: keyword('k1', 'remote') },
       ])
       expect(fine.ok).toBe(true)

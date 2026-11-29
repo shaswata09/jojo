@@ -46,7 +46,11 @@ export const memoryGet = defineRead({
     // it recovers from a sentence telling it so far better than from an
     // exception that ends the turn.
     if (!node) return { found: false, id: input.id, hint: 'No record has that id.' }
-    return { found: true, record: render(node, memory, ctx.today), related: relatedTo(node.id, memory) }
+    return {
+      found: true,
+      record: render(node, memory, ctx.today),
+      related: relatedTo(node.id, memory),
+    }
   },
 })
 
@@ -68,7 +72,10 @@ export const memorySearch = defineRead({
       min: 1,
     }),
     type: s.optional(
-      nodeTypeOrAny('Kind', 'Narrow to one kind of record. `any`, or omit it, searches every kind.'),
+      nodeTypeOrAny(
+        'Kind',
+        'Narrow to one kind of record. `any`, or omit it, searches every kind.',
+      ),
     ),
     limit,
   }),
@@ -78,7 +85,9 @@ export const memorySearch = defineRead({
     const pool =
       input.type !== undefined && input.type !== ANY ? memory.ofType(input.type) : memory.nodes()
     return matched(
-      pool.filter((n) => haystack(n, memory).includes(needle)).map((n) => render(n, memory, ctx.today)),
+      pool
+        .filter((n) => haystack(n, memory).includes(needle))
+        .map((n) => render(n, memory, ctx.today)),
       input.limit,
     )
   },

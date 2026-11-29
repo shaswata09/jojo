@@ -14,8 +14,14 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+// The three imports marked `prettier-ignore` below are kept on one line on
+// purpose: `@ts-expect-error` covers only the line after it, and TypeScript
+// reports an untyped module at its specifier, which a wrapped import puts on
+// the last line, out of the directive's reach.
+// prettier-ignore
 // @ts-expect-error — a plain ES module the worker loads from disk, with no types.
 import { isLoopback as workerIsLoopback, sameLoopbackServer } from '../../extension/worker/targets.js'
+// prettier-ignore
 // @ts-expect-error — as above.
 import { JOJO_BRIDGE_ADDRESS, isKnownModelHost as workerIsKnownModelHost } from '../../extension/worker/routing.js'
 // @ts-expect-error — as above.
@@ -24,6 +30,7 @@ import { modelRefusal as workerModelRefusal } from '../../extension/worker/routi
 import { READ_TIMEOUT_MS as WORKER_READ_TIMEOUT_MS, relay } from '../../extension/worker/relay.js'
 // @ts-expect-error — as above.
 import { LOAD_TIMEOUT_MS, SETTLE_MS } from '../../extension/worker/tabs.js'
+// prettier-ignore
 // @ts-expect-error — as above.
 import { MORE_BUDGET_MS, PACE_MAX_WAIT_MS, ROBOTS_TIMEOUT_MS } from '../../extension/worker/scan-board.js'
 // @ts-expect-error — as above.
@@ -273,7 +280,10 @@ describe('the page actually sends the relayed shapes across the wire', () => {
   it('includes read and model in the posted message', () => {
     const posted = bridgeCallerSource.slice(
       bridgeCallerSource.indexOf('window.postMessage('),
-      bridgeCallerSource.indexOf('window.location.origin', bridgeCallerSource.indexOf('window.postMessage(')),
+      bridgeCallerSource.indexOf(
+        'window.location.origin',
+        bridgeCallerSource.indexOf('window.postMessage('),
+      ),
     )
     expect(posted).toContain('read: request.read')
     expect(posted).toContain('model: request.model')
@@ -601,7 +611,9 @@ describe('how long the page waits for a scan', () => {
     expect(numberIn(bridgeSource, 'BRIDGE_PROTOCOL')).toBeGreaterThanOrEqual(
       numberIn(bridgeCallerSource, 'MANNERED_CAPTURE'),
     )
-    expect(bridgeSource).toMatch(/unattended: typeof data\.capture === 'string' && data\.unattended === true/)
+    expect(bridgeSource).toMatch(
+      /unattended: typeof data\.capture === 'string' && data\.unattended === true/,
+    )
   })
 
   it('is not what somebody with no extension waits on a relayed read', () => {

@@ -82,7 +82,12 @@ async function upgrade(db: ReturnType<typeof fakeDb>, from: number): Promise<voi
 
 describe('versionOf', () => {
   it('is the highest version any step brings the database to', () => {
-    expect(versionOf([{ version: 3, name: 'c', run: () => {} }, { version: 1, name: 'a', run: () => {} }])).toBe(3)
+    expect(
+      versionOf([
+        { version: 3, name: 'c', run: () => {} },
+        { version: 1, name: 'a', run: () => {} },
+      ]),
+    ).toBe(3)
   })
 
   it('is 1 for an empty list, not 0', () => {

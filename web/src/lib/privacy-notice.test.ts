@@ -18,25 +18,21 @@ import { EVENTS } from '@jojo/service/core/analytics'
 
 // `node:*` through a dynamic import with a narrow cast: the web tsconfig has no
 // Node types, and the house pattern (see Onboarding.requests.test.ts) keeps it so.
-const { readFileSync } = (
+const { readFileSync } =
   // @ts-expect-error TS2307 — node:fs has no types under tsconfig.app.json (house pattern, Onboarding.requests.test.ts).
-  await import('node:fs')
-) as {
-  readFileSync: (p: string, enc: 'utf8') => string
-}
-const path = (
+  (await import('node:fs')) as {
+    readFileSync: (p: string, enc: 'utf8') => string
+  }
+const path =
   // @ts-expect-error TS2307 — node:path has no types under tsconfig.app.json (house pattern, Onboarding.requests.test.ts).
-  await import('node:path')
-) as {
-  join: (...parts: string[]) => string
-  resolve: (...parts: string[]) => string
-  dirname: (p: string) => string
-}
-const { fileURLToPath } = (
+  (await import('node:path')) as {
+    join: (...parts: string[]) => string
+    resolve: (...parts: string[]) => string
+    dirname: (p: string) => string
+  }
+const { fileURLToPath } =
   // @ts-expect-error TS2307 — node:url has no types under tsconfig.app.json (house pattern, Onboarding.requests.test.ts).
-  await import('node:url')
-) as { fileURLToPath: (u: string | URL) => string }
-
+  (await import('node:url')) as { fileURLToPath: (u: string | URL) => string }
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const markdown = readFileSync(path.join(ROOT, 'docs', 'PRIVACY.md'), 'utf8')

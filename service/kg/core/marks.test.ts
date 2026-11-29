@@ -172,7 +172,10 @@ describe('a star that is not emphasis', () => {
      * application. An opener with nothing to close it is not emphasis.
      */
     for (const line of ['*Corresponding author.', '*Equal contribution.', '_Note: revised.']) {
-      expect(parseInline(line).some((r) => r.italic), line).toBe(false)
+      expect(
+        parseInline(line).some((r) => r.italic),
+        line,
+      ).toBe(false)
       expect(stripMarks(line), line).toBe(line)
     }
     // Closed, it is emphasis again.
@@ -192,13 +195,21 @@ describe('a star that is not emphasis', () => {
   }, 1000)
 
   it('still opens on a real word, which is what the mark is for', () => {
-    expect(parseInline('A _reworded_ opening').filter((r) => r.italic).map((r) => r.text)).toEqual([
-      'reworded',
-    ])
-    expect(parseInline('A *softer* claim').filter((r) => r.italic).map((r) => r.text)).toEqual([
-      'softer',
-    ])
+    expect(
+      parseInline('A _reworded_ opening')
+        .filter((r) => r.italic)
+        .map((r) => r.text),
+    ).toEqual(['reworded'])
+    expect(
+      parseInline('A *softer* claim')
+        .filter((r) => r.italic)
+        .map((r) => r.text),
+    ).toEqual(['softer'])
     // A closer stays lenient, or `_C++_` would never close.
-    expect(parseInline('_C++_ closes').filter((r) => r.italic).map((r) => r.text)).toEqual(['C++'])
+    expect(
+      parseInline('_C++_ closes')
+        .filter((r) => r.italic)
+        .map((r) => r.text),
+    ).toEqual(['C++'])
   })
 })

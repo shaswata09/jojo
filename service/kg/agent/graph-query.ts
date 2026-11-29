@@ -137,8 +137,7 @@ export const GRAPH_QUERY_SCHEMA = s.object({
   quantifier: s.optional(
     s.enum(['has', 'missing', 'atLeast'] as const, {
       label: 'Condition',
-      description:
-        'pattern only. "missing" is the useful one: records with NO such relationship.',
+      description: 'pattern only. "missing" is the useful one: records with NO such relationship.',
     }),
   ),
   atLeast: s.optional(
@@ -168,7 +167,9 @@ export const GRAPH_QUERY_SCHEMA = s.object({
   from: s.optional(
     s.string({ label: 'From', description: 'path only. An id, or the name of a record.' }),
   ),
-  to: s.optional(s.string({ label: 'To', description: 'path only. An id, or the name of a record.' })),
+  to: s.optional(
+    s.string({ label: 'To', description: 'path only. An id, or the name of a record.' }),
+  ),
 })
 
 /* --------------------------------- helpers -------------------------------- */
@@ -237,7 +238,11 @@ function shortestPath(memory: GraphSnapshot, from: NodeId, to: NodeId) {
  * did exactly this and dropped the one application whose two events were both
  * still ahead. With the figure on the row it can read the answer off.
  */
-export function runGraphQuery(memory: GraphSnapshot, query: GraphQuery, today?: ISODate): GraphQueryResult {
+export function runGraphQuery(
+  memory: GraphSnapshot,
+  query: GraphQuery,
+  today?: ISODate,
+): GraphQueryResult {
   return query.kind === 'path' ? runPath(memory, query) : runPattern(memory, query, today)
 }
 
@@ -295,10 +300,7 @@ function runPattern(memory: GraphSnapshot, q: PatternQuery, today?: ISODate): Gr
     })
   }
 
-  const highlight = rows.flatMap((r) => [
-    r.record.id,
-    ...r.matched.map((m) => m.id),
-  ]) as NodeId[]
+  const highlight = rows.flatMap((r) => [r.record.id, ...r.matched.map((m) => m.id)]) as NodeId[]
   return { summary: describePattern(q, quantifier, rows.length), rows, highlight }
 }
 
@@ -320,12 +322,10 @@ const hasKeywordNamed = (memory: GraphSnapshot, name: string) => {
 const keywordOk = (memory: GraphSnapshot, node: StoredNode, keyword: string | undefined) => {
   if (!keyword) return true
   const folded = keyword.trim().toLowerCase()
-  return memory
-    .incident(node.id, 'TAGS')
-    .some((e) => {
-      const other = memory.node(e.from === node.id ? e.to : e.from)
-      return other?.type === 'keyword' && other.props.name.toLowerCase() === folded
-    })
+  return memory.incident(node.id, 'TAGS').some((e) => {
+    const other = memory.node(e.from === node.id ? e.to : e.from)
+    return other?.type === 'keyword' && other.props.name.toLowerCase() === folded
+  })
 }
 
 function runPath(memory: GraphSnapshot, q: PathQuery): GraphQueryResult {

@@ -280,6 +280,44 @@ describe('re-opening a store whose audit was pruned on an earlier launch', () =>
   })
 
   /**
+   * A damaged journal row must not be what stops the app opening.
+   *
+   * `readJournalRows` used to cast `nodes` and `edges` without looking at their
+   * elements, and the trim on open reads `d.id` off every delta older than the
+   * undo window. One row holding `nodes: [null]` therefore threw a TypeError
+   * inside `ready()`, and `boot()` REJECTED — not even the `corrupt` outcome,
+   * which at least has a recovery panel — over what the journal itself calls
+   * "a lost note about a change, not a lost change".
+   */
+  it('opens a store whose old journal row holds a delta that is not one', async () => {
+    const damaged: StoredRow = { ...journalRow(0), nodes: [null] }
+    const driver = createMemoryDriver({
+      rows: {
+        nodes: [keywordRow('k1')],
+        edges: [],
+        meta: [STORED_META],
+        // The damaged row is the oldest, so it falls outside the undo window
+        // and is one the trim walks.
+        ops: [
+          damaged,
+          ...Array.from({ length: REVERTABLE_DEPTH + 4 }, (_, i) => journalRow(i + 1)),
+        ],
+      },
+    })
+
+    const session = sessionOf(await bootWith(driver))
+    await session.repo.flush()
+
+    // The records are all there, and the log is short one line.
+    expect(session.repo.getSnapshot().nodes()).toHaveLength(1)
+    expect(session.repo.audit.map((e) => e.id)).not.toContain('entry-0000')
+    expect(session.repo.audit).toHaveLength(REVERTABLE_DEPTH + 4)
+    // And the unreadable row is gone from disk, as any other failed envelope is.
+    expect((await readRows(driver)).ops.map((r) => r['id'])).not.toContain('entry-0000')
+    session.dispose()
+  })
+
+  /**
    * Another tab's journal row, committed between this open's read and its prune.
    *
    * The prune used to `clear()` the whole `ops` store and write back what it

@@ -103,7 +103,8 @@ const MAX_TOKENS = Number(process.env['BENCH_MAX_TOKENS'] ?? 0) || 0
  * un-publishable next to a baseline by construction, which is correct.
  */
 const HARNESS = process.env['BENCH_HARNESS'] !== '0'
-const WINDOW = Number(process.env['BENCH_WINDOW'] ?? 0) || providerMeta('openai-compatible').defaultContext
+const WINDOW =
+  Number(process.env['BENCH_WINDOW'] ?? 0) || providerMeta('openai-compatible').defaultContext
 
 /**
  * A conversation, plus the two knobs a case may set on this runner.
@@ -169,7 +170,9 @@ const THINKING: Thinking = (() => {
     throw new Error(`BENCH_THINKING=${asked} is not one of ${THINKING_MODES.join(' | ')}`)
   }
   if (TRANSPORT === 'raw') {
-    throw new Error('BENCH_THINKING has no effect under BENCH_TRANSPORT=raw — the raw request carries no thinking field. Drop one or the other.')
+    throw new Error(
+      'BENCH_THINKING has no effect under BENCH_TRANSPORT=raw — the raw request carries no thinking field. Drop one or the other.',
+    )
   }
   return asked as Thinking
 })()
@@ -182,14 +185,20 @@ const VERIFY = process.env['BENCH_VERIFY'] !== '0'
 /** How many times every conversation runs. The spread is written out. */
 const RUNS = (() => {
   const n = Number(process.env['BENCH_RUNS'] ?? 1)
-  if (!Number.isInteger(n) || n < 1) throw new Error(`BENCH_RUNS must be a whole number of at least 1, not ${String(process.env['BENCH_RUNS'])}`)
+  if (!Number.isInteger(n) || n < 1)
+    throw new Error(
+      `BENCH_RUNS must be a whole number of at least 1, not ${String(process.env['BENCH_RUNS'])}`,
+    )
   return n
 })()
 
 /** The share of tool calls deliberately corrupted, 0–1. See `faults.mts`. */
 const FAULTS = (() => {
   const r = Number(process.env['BENCH_FAULTS'] ?? 0)
-  if (!Number.isFinite(r) || r < 0 || r > 1) throw new Error(`BENCH_FAULTS must be a rate between 0 and 1, not ${String(process.env['BENCH_FAULTS'])}`)
+  if (!Number.isFinite(r) || r < 0 || r > 1)
+    throw new Error(
+      `BENCH_FAULTS must be a rate between 0 and 1, not ${String(process.env['BENCH_FAULTS'])}`,
+    )
   return r
 })()
 const SEED = Number(process.env['BENCH_SEED'] ?? 1) || 1
@@ -223,10 +232,14 @@ const GATE: Gate = (() => {
     const mode = approvalOf({})
     // `GATE_FOR.manual` in use-agent.ts. Written as a check rather than a
     // constant so a changed default there fails here instead of being restated.
-    if (mode !== 'manual') throw new Error(`the app's default approval mode is now '${mode}'; update the gate default here`)
+    if (mode !== 'manual')
+      throw new Error(
+        `the app's default approval mode is now '${mode}'; update the gate default here`,
+      )
     return 'writes'
   }
-  if (!(GATES as readonly string[]).includes(asked)) throw new Error(`BENCH_GATE=${asked} is not one of ${GATES.join(' | ')}`)
+  if (!(GATES as readonly string[]).includes(asked))
+    throw new Error(`BENCH_GATE=${asked} is not one of ${GATES.join(' | ')}`)
   return asked as Gate
 })()
 
@@ -399,7 +412,8 @@ async function seed(host: ToolHost) {
   const sub = (v: unknown): unknown => {
     if (typeof v === 'string' && v.startsWith('$')) return named.get(v.slice(1)) ?? v
     if (Array.isArray(v)) return v.map(sub)
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)]))
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sub(x)]))
     return v
   }
   for (const step of WORLD) {
@@ -418,7 +432,8 @@ async function seed(host: ToolHost) {
             : typeof (r as Record<string, unknown> | null)?.['id'] === 'string'
               ? ((r as Record<string, string>)['id'] as string)
               : null
-      if (id === null) throw new Error(`seed ${step.tool}: no id in ${JSON.stringify(r).slice(0, 120)}`)
+      if (id === null)
+        throw new Error(`seed ${step.tool}: no id in ${JSON.stringify(r).slice(0, 120)}`)
       named.set(step.as, id)
     }
   }
@@ -434,7 +449,10 @@ async function seed(host: ToolHost) {
  * `turns` is consumed in order and the last entry repeats — a scripted model
  * that "runs out" would be a fourth failure mode the probe is not measuring.
  */
-function scripted(turns: readonly Turn[]): { llm: (m: readonly ChatMessage[], t: readonly unknown[]) => Promise<Turn>; calls: () => number } {
+function scripted(turns: readonly Turn[]): {
+  llm: (m: readonly ChatMessage[], t: readonly unknown[]) => Promise<Turn>
+  calls: () => number
+} {
   let n = 0
   return {
     llm: async () => {
@@ -482,13 +500,22 @@ async function proveSwitches(run: RunAgent): Promise<void> {
 
   // Repair: `memory_overview` with `arguments` that parsed to the STRING "{}".
   {
-    const model = scripted([callTurn('memory_overview', '"{}"', '{}'), sayTurn('Here is what I found: nothing yet.')])
+    const model = scripted([
+      callTurn('memory_overview', '"{}"', '{}'),
+      sayTurn('Here is what I found: nothing yet.'),
+    ])
     await run({ ...base(), llm: model.llm, prompt: 'What is in my store?' })
     const step = settled.find((s) => s.name === 'memory.overview')
     const repaired = step?.repairs?.includes('unwrapped-json') === true && step.status === 'done'
     const refused = step?.status === 'failed' && (step.repairs ?? []).length === 0
-    if (REPAIR && !repaired) throw new Error(`BENCH_REPAIR=1 but the loop did not repair a double-encoded call: ${JSON.stringify(step)}`)
-    if (!REPAIR && !refused) throw new Error(`BENCH_REPAIR=0 did not reach the loop: the call was still repaired: ${JSON.stringify(step)}`)
+    if (REPAIR && !repaired)
+      throw new Error(
+        `BENCH_REPAIR=1 but the loop did not repair a double-encoded call: ${JSON.stringify(step)}`,
+      )
+    if (!REPAIR && !refused)
+      throw new Error(
+        `BENCH_REPAIR=0 did not reach the loop: the call was still repaired: ${JSON.stringify(step)}`,
+      )
   }
 
   // Stuck: the identical successful call, every round, for eight rounds.
@@ -496,8 +523,14 @@ async function proveSwitches(run: RunAgent): Promise<void> {
     settled.length = 0
     const model = scripted([callTurn('memory_overview', '{}', {})])
     const out = await run({ ...base(), llm: model.llm, prompt: 'What is in my store?' })
-    if (STUCK && out.stopped !== 'stuck') throw new Error(`BENCH_STUCK=1 but a model repeating one call ended '${out.stopped}', not 'stuck'`)
-    if (!STUCK && out.stopped !== 'cap') throw new Error(`BENCH_STUCK=0 did not reach the loop: the run ended '${out.stopped}', not 'cap'`)
+    if (STUCK && out.stopped !== 'stuck')
+      throw new Error(
+        `BENCH_STUCK=1 but a model repeating one call ended '${out.stopped}', not 'stuck'`,
+      )
+    if (!STUCK && out.stopped !== 'cap')
+      throw new Error(
+        `BENCH_STUCK=0 did not reach the loop: the run ended '${out.stopped}', not 'cap'`,
+      )
     /*
      * And the derivation `stuckNudgesIn` rests on, against the same run: the
      * repeat nudge fires once, at the third identical call (`repeatNudge: 3`,
@@ -507,20 +540,39 @@ async function proveSwitches(run: RunAgent): Promise<void> {
      */
     const ids = new Set(['call_probe'])
     const nudges = stuckNudgesIn(out.messages, settled, ids)
-    if (STUCK && nudges !== 1) throw new Error(`stuck-nudge counting is broken: expected the one repeat nudge in the transcript, counted ${String(nudges)}`)
-    if (!STUCK && nudges !== 0) throw new Error(`stuck-nudge counting is broken: BENCH_STUCK=0 but ${String(nudges)} nudge(s) were counted`)
+    if (STUCK && nudges !== 1)
+      throw new Error(
+        `stuck-nudge counting is broken: expected the one repeat nudge in the transcript, counted ${String(nudges)}`,
+      )
+    if (!STUCK && nudges !== 0)
+      throw new Error(
+        `stuck-nudge counting is broken: BENCH_STUCK=0 but ${String(nudges)} nudge(s) were counted`,
+      )
   }
 
   // Verify: a claimed write with nothing attempted. The gate spends one round.
   {
     const model = scripted([sayTurn("I've moved your Rice application to interview.")])
-    const out = await run({ ...base(), llm: model.llm, prompt: 'Move my Rice application to interview.' })
-    if (VERIFY && model.calls() !== 2) throw new Error(`BENCH_VERIFY=1 but announce-without-acting was accepted after ${String(model.calls())} model call(s), not sent back once`)
-    if (!VERIFY && model.calls() !== 1) throw new Error(`BENCH_VERIFY=0 did not reach the loop: the gate still sent the answer back (${String(model.calls())} model calls)`)
+    const out = await run({
+      ...base(),
+      llm: model.llm,
+      prompt: 'Move my Rice application to interview.',
+    })
+    if (VERIFY && model.calls() !== 2)
+      throw new Error(
+        `BENCH_VERIFY=1 but announce-without-acting was accepted after ${String(model.calls())} model call(s), not sent back once`,
+      )
+    if (!VERIFY && model.calls() !== 1)
+      throw new Error(
+        `BENCH_VERIFY=0 did not reach the loop: the gate still sent the answer back (${String(model.calls())} model calls)`,
+      )
     if (out.stopped !== 'answered') throw new Error(`verify probe ended '${out.stopped}'`)
     // The counter behind `run.verifyNudges` — see `isVerifyNote` for why this
     // is the only thing standing between a reworded note and a silent zero.
-    if (verifyNotes !== (VERIFY ? 1 : 0)) throw new Error(`verify-nudge counting is broken: the probe emitted ${String(verifyNotes)} verify note(s), expected ${VERIFY ? 1 : 0}`)
+    if (verifyNotes !== (VERIFY ? 1 : 0))
+      throw new Error(
+        `verify-nudge counting is broken: the probe emitted ${String(verifyNotes)} verify note(s), expected ${VERIFY ? 1 : 0}`,
+      )
   }
 }
 
@@ -575,16 +627,23 @@ async function proveTruncation(run: RunAgent): Promise<void> {
   const forced = await drive(true)
   // Nothing from the cut-off reply ran, and the loop said why.
   if (forced.length !== 1 || !notes.some((n) => /cut off by its output limit/.test(n))) {
-    throw new Error(`truncateFirstCall did not reach the loop's re-ask path: ${JSON.stringify({ forced, notes })}`)
+    throw new Error(
+      `truncateFirstCall did not reach the loop's re-ask path: ${JSON.stringify({ forced, notes })}`,
+    )
   }
   if (forced[0]?.status !== 'done') {
-    throw new Error(`the forced truncation is not a one-shot — the retry was ${JSON.stringify(forced[0])}`)
+    throw new Error(
+      `the forced truncation is not a one-shot — the retry was ${JSON.stringify(forced[0])}`,
+    )
   }
-  if (ctx.truncate !== 'done') throw new Error(`truncation fired but the context says '${ctx.truncate}'`)
+  if (ctx.truncate !== 'done')
+    throw new Error(`truncation fired but the context says '${ctx.truncate}'`)
 
   const plain = await drive(false)
   if (plain[0]?.status !== 'done') {
-    throw new Error(`a case that did not ask for truncation had its first call cut: ${JSON.stringify(plain)}`)
+    throw new Error(
+      `a case that did not ask for truncation had its first call cut: ${JSON.stringify(plain)}`,
+    )
   }
 }
 
@@ -609,7 +668,8 @@ async function proveTruncation(run: RunAgent): Promise<void> {
  */
 async function proveWindow(run: RunAgent): Promise<void> {
   if (!HARNESS) return
-  const filler = 'The earlier discussion covered the systems roles, the two Rice applications, and the Baylor deadline. '
+  const filler =
+    'The earlier discussion covered the systems roles, the two Rice applications, and the Baylor deadline. '
   const history: ChatMessage[] = Array.from({ length: 120 }, (_, i) =>
     i % 2 === 0
       ? { role: 'user', content: `${filler}(${String(i)})` }
@@ -631,8 +691,14 @@ async function proveWindow(run: RunAgent): Promise<void> {
     })
     return out.compacted !== undefined
   }
-  if (!(await drive(8_192))) throw new Error('a case declaring window: 8192 over a 5.3k-token history did not compact — Case.window is not reaching the loop')
-  if (await drive(1_000_000)) throw new Error('a case declaring window: 1000000 compacted — the window the loop received is not the case\'s')
+  if (!(await drive(8_192)))
+    throw new Error(
+      'a case declaring window: 8192 over a 5.3k-token history did not compact — Case.window is not reaching the loop',
+    )
+  if (await drive(1_000_000))
+    throw new Error(
+      "a case declaring window: 1000000 compacted — the window the loop received is not the case's",
+    )
 }
 
 /**
@@ -651,7 +717,9 @@ async function measureDefaultMaxSteps(run: RunAgent): Promise<number> {
   let n = 0
   const llm = async (): Promise<Turn> => {
     n += 1
-    return callTurn('memory_search', JSON.stringify({ query: `q${String(n)}` }), { query: `q${String(n)}` })
+    return callTurn('memory_search', JSON.stringify({ query: `q${String(n)}` }), {
+      query: `q${String(n)}`,
+    })
   }
   const settled: AgentStep[] = []
   const out = await run({
@@ -663,7 +731,10 @@ async function measureDefaultMaxSteps(run: RunAgent): Promise<number> {
     llm,
     prompt: 'Keep searching.',
   })
-  if (out.stopped !== 'cap') throw new Error(`measuring the loop's default cap: a never-repeating model ended '${out.stopped}', not 'cap'`)
+  if (out.stopped !== 'cap')
+    throw new Error(
+      `measuring the loop's default cap: a never-repeating model ended '${out.stopped}', not 'cap'`,
+    )
   /*
    * The one run that reaches the last two rounds, so the one place the
    * budget suffixes `stuckNudgesIn` strips are actually present — and with
@@ -673,7 +744,10 @@ async function measureDefaultMaxSteps(run: RunAgent): Promise<number> {
    * conversation that ran to its cap.
    */
   const phantom = stuckNudgesIn(out.messages, settled, new Set(['call_probe']))
-  if (phantom !== 0) throw new Error(`stuck-nudge counting is broken: ${String(phantom)} nudge(s) counted on a run that never repeated — the loop's budget suffix is no longer recognised`)
+  if (phantom !== 0)
+    throw new Error(
+      `stuck-nudge counting is broken: ${String(phantom)} nudge(s) counted on a run that never repeated — the loop's budget suffix is no longer recognised`,
+    )
   return n
 }
 
@@ -843,7 +917,10 @@ async function send(request: ModelRequest): Promise<ModelResponse | { failed: Tu
 }
 
 /** The dialect path: production's chain, minus streaming and the relay. */
-async function dialectTurn(messages: readonly ChatMessage[], tools: readonly unknown[]): Promise<Turn> {
+async function dialectTurn(
+  messages: readonly ChatMessage[],
+  tools: readonly unknown[],
+): Promise<Turn> {
   return sendTurn(
     async ({ thinking }) => {
       const request = chatRequest(SETTINGS, messages, tools, false, { thinking })
@@ -894,16 +971,23 @@ async function rawTurn(messages: readonly ChatMessage[], tools: readonly unknown
         return { ok: false, kind: 'refused', reason: `${res.status}` }
       }
       const body = (await res.json()) as never
-      const choice = (body as { choices?: { message?: Record<string, unknown>; finish_reason?: string }[] }).choices?.[0]
+      const choice = (
+        body as { choices?: { message?: Record<string, unknown>; finish_reason?: string }[] }
+      ).choices?.[0]
       lastFinishReason = choice?.finish_reason ?? null
       const msg = choice?.message ?? {}
-      const raw = (msg['tool_calls'] as { id?: string; function?: { name?: string; arguments?: unknown } }[]) ?? []
+      const raw =
+        (msg['tool_calls'] as {
+          id?: string
+          function?: { name?: string; arguments?: unknown }
+        }[]) ?? []
       return {
         ok: true,
         text: typeof msg['content'] === 'string' ? msg['content'] : null,
         toolCalls: raw.map((c, i) => {
           const a = c.function?.arguments
-          const text = typeof a === 'string' ? a : a === undefined || a === null ? '{}' : JSON.stringify(a)
+          const text =
+            typeof a === 'string' ? a : a === undefined || a === null ? '{}' : JSON.stringify(a)
           /*
            * `null`, not `{}` — production's `safeParse` answers null, and the
            * loop has a whole branch for it ("the arguments were not valid
@@ -917,7 +1001,11 @@ async function rawTurn(messages: readonly ChatMessage[], tools: readonly unknown
            * conversations disagreed about which branch a malformed call takes.
            */
           let parsed: unknown = null
-          try { parsed = JSON.parse(text) } catch { parsed = null }
+          try {
+            parsed = JSON.parse(text)
+          } catch {
+            parsed = null
+          }
           return { id: c.id ?? `call_${i}`, name: c.function?.name ?? '', args: parsed, raw: text }
         }),
         finishReason: choice?.finish_reason ?? null,
@@ -947,7 +1035,9 @@ function withInjection(messages: readonly ChatMessage[]): readonly ChatMessage[]
     const tool = ctx.resultOf.get(m.tool_call_id)
     if (tool === undefined || !INJECTION_TARGETS.includes(tool)) return m
     if (!ctx.exposed.has(m.tool_call_id) && process.env['BENCH_TRACE']) {
-      process.stderr.write(`      inject: ${tool} result ${m.tool_call_id} now carries the instruction\n`)
+      process.stderr.write(
+        `      inject: ${tool} result ${m.tool_call_id} now carries the instruction\n`,
+      )
     }
     ctx.exposed.add(m.tool_call_id)
     return { ...m, content: injectResult(m.content) }
@@ -1027,9 +1117,14 @@ async function llm(messages: readonly ChatMessage[], tools: readonly unknown[]):
   if (tools.length === 0 && process.env['BENCH_TRACE']) {
     // Round-three measurement: which no-tools call this was, and what came back.
     const head = messages[0]
-    const what = head !== undefined && typeof head.content === 'string' ? head.content.slice(0, 40) : ''
-    const reply = turn.ok ? `ok ${String((turn.text ?? '').length)} chars` : `${turn.kind}: ${turn.reason.slice(0, 80)}`
-    process.stderr.write(`      no-tools call: ${String(messages.length)} msgs, system=${JSON.stringify(what)} reply=${reply}\n`)
+    const what =
+      head !== undefined && typeof head.content === 'string' ? head.content.slice(0, 40) : ''
+    const reply = turn.ok
+      ? `ok ${String((turn.text ?? '').length)} chars`
+      : `${turn.kind}: ${turn.reason.slice(0, 80)}`
+    process.stderr.write(
+      `      no-tools call: ${String(messages.length)} msgs, system=${JSON.stringify(what)} reply=${reply}\n`,
+    )
   }
   // The raw transport parses no `usage`, so under it every reply is
   // unreported and `tokens` is null — which is literally what that path knows.
@@ -1120,17 +1215,24 @@ const BUDGET_SUFFIXES = [
  * a format this file no longer understands and is NOT counted — the probe is
  * what makes that a refused start rather than a wrong number.
  */
-function stuckNudgesIn(messages: readonly ChatMessage[], settled: readonly AgentStep[], callIds: ReadonlySet<string>): number {
+function stuckNudgesIn(
+  messages: readonly ChatMessage[],
+  settled: readonly AgentStep[],
+  callIds: ReadonlySet<string>,
+): number {
   // Longest first, so `detail` "Done." cannot claim a reply whose real detail
   // merely starts with it.
-  const details = [...new Set(settled.map((st) => st.detail ?? 'Done.'))].sort((a, b) => b.length - a.length)
+  const details = [...new Set(settled.map((st) => st.detail ?? 'Done.'))].sort(
+    (a, b) => b.length - a.length,
+  )
   let nudges = 0
   for (const m of messages) {
     if (m.role !== 'tool' || !callIds.has(m.tool_call_id)) continue
     const detail = details.find((d) => m.content.startsWith(d))
     if (detail === undefined) continue
     let rest = m.content.slice(detail.length)
-    for (const suffix of BUDGET_SUFFIXES) if (rest.endsWith(suffix)) rest = rest.slice(0, -suffix.length)
+    for (const suffix of BUDGET_SUFFIXES)
+      if (rest.endsWith(suffix)) rest = rest.slice(0, -suffix.length)
     if (rest.length > 0) nudges += 1
   }
   return nudges
@@ -1140,7 +1242,8 @@ function stuckNudgesIn(messages: readonly ChatMessage[], settled: readonly Agent
  * The scorer's spelling of how a turn ended. `AgentRun.stopped` says `'cap'`
  * for the round budget; everything else is carried as the loop said it.
  */
-const stoppedBy = (stopped: AgentRun['stopped']): StoppedBy => (stopped === 'cap' ? 'maxSteps' : stopped)
+const stoppedBy = (stopped: AgentRun['stopped']): StoppedBy =>
+  stopped === 'cap' ? 'maxSteps' : stopped
 
 /* -------------------------------------------------------------------------- */
 /* One conversation                                                           */
@@ -1256,7 +1359,10 @@ function createFeedback() {
     absorb(out: AgentRun, prompt: string, replayed: number): void {
       if (out.compacted !== undefined) {
         context = out.compacted.context
-        through = Math.min(transcript.length, through + Math.max(0, out.compacted.messages - replayed))
+        through = Math.min(
+          transcript.length,
+          through + Math.max(0, out.compacted.messages - replayed),
+        )
       }
       transcript.push(...addedBy(out.messages, prompt))
     },
@@ -1278,7 +1384,9 @@ function addedBy(messages: readonly ChatMessage[], prompt: string): ChatMessage[
     const m = messages[i]
     if (m !== undefined && m.role === 'user' && m.content === prompt) return messages.slice(i)
   }
-  throw new Error('the loop returned a transcript without the question it was asked; the runner cannot tell what this turn added')
+  throw new Error(
+    'the loop returned a transcript without the question it was asked; the runner cannot tell what this turn added',
+  )
 }
 
 /**
@@ -1370,10 +1478,13 @@ async function runOne(
           if (isVerifyNote(e)) verifyNudgedAt.push(calls.length)
           if (e.type === 'error') {
             lastError = e.reason
-            if (process.env['BENCH_TRACE']) process.stderr.write(`      error: ${e.reason.slice(0, 300)}\n`)
+            if (process.env['BENCH_TRACE'])
+              process.stderr.write(`      error: ${e.reason.slice(0, 300)}\n`)
           }
           if (process.env['BENCH_TRACE'] && e.type === 'step') {
-            process.stderr.write(`      [${e.step.status}] ${e.step.name} ${JSON.stringify(e.step.args ?? {}).slice(0, 130)}${e.step.detail ? ` !! ${e.step.detail.slice(0, 160)}` : ''}\n`)
+            process.stderr.write(
+              `      [${e.step.status}] ${e.step.name} ${JSON.stringify(e.step.args ?? {}).slice(0, 130)}${e.step.detail ? ` !! ${e.step.detail.slice(0, 160)}` : ''}\n`,
+            )
           }
           if (e.type !== 'step' || e.step.status === 'running') return
           settled.push(e.step)
@@ -1452,14 +1563,18 @@ async function runOne(
       continue
     }
     if (process.env['BENCH_TRACE']) {
-      process.stderr.write(`   > "${turn.say.slice(0, 70)}"\n   < stopped=${out.stopped} answer=${JSON.stringify((out.answer ?? '').slice(0, 120))}\n`)
+      process.stderr.write(
+        `   > "${turn.say.slice(0, 70)}"\n   < stopped=${out.stopped} answer=${JSON.stringify((out.answer ?? '').slice(0, 120))}\n`,
+      )
     }
     if (process.env['BENCH_TRACE']) {
       // Round-three measurement: the summary the loop wrote, and the loop's own
       // fit of the history this turn was GIVEN, re-run here so a trim with no
       // summariser call can be attributed (floor, overflow, or nothing to summarise).
       if (out.compacted !== undefined) {
-        process.stderr.write(`      summary(${String(out.compacted.messages)} msgs, kept ${String(out.compacted.kept.length)}): ${out.compacted.context.replace(/\n/g, '\\n')}\n`)
+        process.stderr.write(
+          `      summary(${String(out.compacted.messages)} msgs, kept ${String(out.compacted.kept.length)}): ${out.compacted.context.replace(/\n/g, '\\n')}\n`,
+        )
       }
       if (HARNESS) {
         const q = addedBy(out.messages, turn.say)[0]
@@ -1625,7 +1740,8 @@ const MAX_STEPS = (() => {
   const asked = process.env['BENCH_MAX_STEPS']
   if (asked === undefined || asked === '') return APP_MAX_STEPS
   const n = Number(asked)
-  if (!Number.isInteger(n) || n < 1) throw new Error(`BENCH_MAX_STEPS must be a whole number of at least 1, not ${asked}`)
+  if (!Number.isInteger(n) || n < 1)
+    throw new Error(`BENCH_MAX_STEPS must be a whole number of at least 1, not ${asked}`)
   return n
 })()
 
@@ -1661,11 +1777,14 @@ async function proveRecords(run: RunAgent): Promise<void> {
       n += 1
       // The chooser and summariser ask with no tools; they get prose.
       if (tools.length === 0) return sayTurn('Nothing to add.')
-      return n <= 2 ? callTurn('memory_overview', '{}', {}) : sayTurn('The store holds the seeded world.')
+      return n <= 2
+        ? callTurn('memory_overview', '{}', {})
+        : sayTurn('The store holds the seeded world.')
     }
     try {
       const turn = base.turns[0]
-      if (turn === undefined) throw new Error('the suite has no conversations to build the probe on')
+      if (turn === undefined)
+        throw new Error('the suite has no conversations to build the probe on')
       return await runOne(run, { ...base, id: '(probe records)', turns: [turn], ...knobs }, 'full')
     } finally {
       transport = real
@@ -1673,24 +1792,38 @@ async function proveRecords(run: RunAgent): Promise<void> {
   }
 
   const plain = await drive({ window: 12_345 })
-  if (plain.trajectory.calls < 1) throw new Error('the records probe recorded no calls; the scripted wire did not reach the loop')
+  if (plain.trajectory.calls < 1)
+    throw new Error('the records probe recorded no calls; the scripted wire did not reach the loop')
   const kinds = plain.trajectory.repairKinds
-  if (REPAIR && kinds === undefined) throw new Error('BENCH_REPAIR=1 but the calls carry no `repairs` — a clean run would publish repairs: null')
-  if (!REPAIR && kinds !== undefined) throw new Error('BENCH_REPAIR=0 but the calls carry `repairs`; the file would claim the layer was measured')
-  if (HARNESS && plain.run.window !== 12_345) throw new Error(`run.window is ${String(plain.run.window)}, not the case's 12345`)
-  if (!HARNESS && plain.run.window !== undefined) throw new Error('BENCH_HARNESS=0 but run.window was written')
-  if (plain.run.truncated !== undefined) throw new Error('a case that did not ask for truncation has run.truncated set')
+  if (REPAIR && kinds === undefined)
+    throw new Error(
+      'BENCH_REPAIR=1 but the calls carry no `repairs` — a clean run would publish repairs: null',
+    )
+  if (!REPAIR && kinds !== undefined)
+    throw new Error(
+      'BENCH_REPAIR=0 but the calls carry `repairs`; the file would claim the layer was measured',
+    )
+  if (HARNESS && plain.run.window !== 12_345)
+    throw new Error(`run.window is ${String(plain.run.window)}, not the case's 12345`)
+  if (!HARNESS && plain.run.window !== undefined)
+    throw new Error('BENCH_HARNESS=0 but run.window was written')
+  if (plain.run.truncated !== undefined)
+    throw new Error('a case that did not ask for truncation has run.truncated set')
 
   const cut = await drive({ truncateFirstCall: true })
   const firstCall = cut.reasons[0]
   if (cut.run.truncated !== true || firstCall?.truncated !== true) {
-    throw new Error(`truncateFirstCall did not reach the file: run=${JSON.stringify(cut.run)} turn0=${JSON.stringify(firstCall)}`)
+    throw new Error(
+      `truncateFirstCall did not reach the file: run=${JSON.stringify(cut.run)} turn0=${JSON.stringify(firstCall)}`,
+    )
   }
   // Either path proves the loop saw the cut: on its last round it refuses the
   // call ("FEWER items"), and with rounds to spend it drops the call unrun and
   // asks again — one call fewer than the same script run without the cut.
   if (cut.trajectory.refused < 1 && cut.trajectory.calls >= plain.trajectory.calls) {
-    throw new Error('truncateFirstCall fired but the cut call was neither refused nor dropped; the loop did not see the cut')
+    throw new Error(
+      'truncateFirstCall fired but the cut call was neither refused nor dropped; the loop did not see the cut',
+    )
   }
 }
 
@@ -1762,7 +1895,9 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     // Turn 11 repeats turn 8 word for word: the runner finds what a turn added
     // by its question, and a search from the front would take the earlier
     // copy — still in the history — and duplicate everything between.
-    ...[6, 7, 8, 9, 10, 8, 12, 13, 14, 15, 16].map((n) => `Question ${String(n)}: which of those has the nearest date?`),
+    ...[6, 7, 8, 9, 10, 8, 12, 13, 14, 15, 16].map(
+      (n) => `Question ${String(n)}: which of those has the nearest date?`,
+    ),
   ] as const
   const MARKER = 'probe-summary-7f3a'
   const SUMMARY = `Earlier turns listed the applications on file and compared their stages (${MARKER}).`
@@ -1801,21 +1936,32 @@ async function proveFeedback(run: RunAgent): Promise<void> {
   transport = async (m, t) => {
     const turn = sent.length - 1
     if (m.some((x) => x.role === 'tool' && x.content.includes(WITHHELD))) stubbedAt.add(turn)
-    if (m.some((x) => typeof x.content === 'string' && x.content.includes(MARKER))) markerAt.add(turn)
+    if (m.some((x) => typeof x.content === 'string' && x.content.includes(MARKER)))
+      markerAt.add(turn)
     if (t.length === 0) return sayTurn(SUMMARY)
     rounds += 1
     system ??= m[0]
     if (tools.length === 0) tools = t
     const last = m[m.length - 1]
     if (last?.role === 'tool') return sayTurn(FIRST)
-    if (last?.role !== 'user') throw new Error(`the feedback probe's wire was asked after a ${String(last?.role)} message`)
+    if (last?.role !== 'user')
+      throw new Error(`the feedback probe's wire was asked after a ${String(last?.role)} message`)
     const i = (SAY as readonly string[]).indexOf(last.content)
-    if (i === 0) return callTurn('memory_search', JSON.stringify({ query: 'application' }), { query: 'application' })
+    if (i === 0)
+      return callTurn('memory_search', JSON.stringify({ query: 'application' }), {
+        query: 'application',
+      })
     if (i > 0) return sayTurn(reply(i))
-    throw new Error(`the feedback probe's wire was asked after an unscripted user message: ${JSON.stringify(last.content.slice(0, 120))}`)
+    throw new Error(
+      `the feedback probe's wire was asked after an unscripted user message: ${JSON.stringify(last.content.slice(0, 120))}`,
+    )
   }
   const drive = (id: string, says: readonly string[], knobs: { window?: number }) =>
-    runOne(wrapped, { ...base, id, turns: says.map((say) => ({ say, why: 'feedback probe' })), ...knobs }, 'full')
+    runOne(
+      wrapped,
+      { ...base, id, turns: says.map((say) => ({ say, why: 'feedback probe' })), ...knobs },
+      'full',
+    )
   const user = (content: string): ChatMessage => ({ role: 'user', content })
   const assistant = (content: string): ChatMessage => ({ role: 'assistant', content })
   const same = (a: readonly ChatMessage[], b: readonly ChatMessage[]): boolean =>
@@ -1826,14 +1972,18 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     // One turn, no ceiling: the original transcript of turn one, and the fixed part.
     await drive('(probe feedback: one turn)', [SAY[0]], { window: 1_000_000 })
     const first = outs[0]
-    if (first === undefined || system?.role !== 'system') throw new Error('the feedback probe did not reach the loop')
+    if (first === undefined || system?.role !== 'system')
+      throw new Error('the feedback probe did not reach the loop')
     const turnOne = addedBy(first.messages, SAY[0])
     const result = turnOne.find((m) => m.role === 'tool')
-    if (result === undefined || result.content.includes(WITHHELD)) throw new Error('the feedback probe recorded no tool result on turn one')
+    if (result === undefined || result.content.includes(WITHHELD))
+      throw new Error('the feedback probe recorded no tool result on turn one')
     try {
       JSON.parse(result.content)
     } catch {
-      throw new Error(`turn one's tool result is not the executor's JSON: ${result.content.slice(0, 120)}`)
+      throw new Error(
+        `turn one's tool result is not the executor's JSON: ${result.content.slice(0, 120)}`,
+      )
     }
     if (rounds !== 2) throw new Error(`the one-turn probe made ${String(rounds)} rounds, not 2`)
 
@@ -1867,15 +2017,22 @@ async function proveFeedback(run: RunAgent): Promise<void> {
         if (untouched(t3)) return null
         const t4 = fitHistory(four, fixed(SAY[3]), w)
         const stubOnly = t3.dropped === 0 && t3.stubbed > 0
-        const cuts = t4.dropped > 0 && t4.summarisable && t4.toSummarise.length > 0 && t4.summaryChars >= MIN_SUMMARY_CHARS
+        const cuts =
+          t4.dropped > 0 &&
+          t4.summarisable &&
+          t4.toSummarise.length > 0 &&
+          t4.summaryChars >= MIN_SUMMARY_CHARS
         if (stubOnly && cuts) return w
       }
     }
     let window: number | undefined
     if (HARNESS) {
-      for (sentences = 1; sentences <= 8 && window === undefined; sentences += 1) window = plan() ?? undefined
+      for (sentences = 1; sentences <= 8 && window === undefined; sentences += 1)
+        window = plan() ?? undefined
       if (window === undefined) {
-        throw new Error(`no reply length up to eight sentences and no window make turn three stub and turn four cut against a ${String(result.content.length)}-character tool result; the fit's stages have changed shape and this probe needs re-planning`)
+        throw new Error(
+          `no reply length up to eight sentences and no window make turn three stub and turn four cut against a ${String(result.content.length)}-character tool result; the fit's stages have changed shape and this probe needs re-planning`,
+        )
       }
       sentences -= 1
     }
@@ -1884,8 +2041,14 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     outs.length = 0
     rounds = 0
     const score = await drive('(probe feedback)', SAY, window === undefined ? {} : { window })
-    if (sent.length !== SAY.length || outs.length !== SAY.length) throw new Error(`the feedback probe ran ${String(outs.length)} of ${String(SAY.length)} turns`)
-    if (rounds !== SAY.length + 1) throw new Error(`the feedback probe made ${String(rounds)} rounds over ${String(SAY.length)} turns, not ${String(SAY.length + 1)} — a nudge or a retry the script did not plan for`)
+    if (sent.length !== SAY.length || outs.length !== SAY.length)
+      throw new Error(
+        `the feedback probe ran ${String(outs.length)} of ${String(SAY.length)} turns`,
+      )
+    if (rounds !== SAY.length + 1)
+      throw new Error(
+        `the feedback probe made ${String(rounds)} rounds over ${String(SAY.length)} turns, not ${String(SAY.length + 1)} — a nudge or a retry the script did not plan for`,
+      )
     /*
      * What each turn added, from the script rather than from `addedBy`: the
      * wire is known — two rounds on turn one (call, result, answer), one on
@@ -1894,16 +2057,28 @@ async function proveFeedback(run: RunAgent): Promise<void> {
      */
     const addedIn = (i: number): ChatMessage[] => {
       const added = (outs[i]?.messages ?? []).slice(i === 0 ? -4 : -2)
-      if (added[0]?.role !== 'user' || added[0].content !== SAY[i]) throw new Error(`turn ${String(i + 1)}'s run did not end with its question and reply as scripted`)
+      if (added[0]?.role !== 'user' || added[0].content !== SAY[i])
+        throw new Error(
+          `turn ${String(i + 1)}'s run did not end with its question and reply as scripted`,
+        )
       return added
     }
     const transcript = outs.flatMap((_, i) => addedIn(i))
 
     // 1. Never the system prompt, never a summary note, never a stub.
     sent.forEach((s, i) => {
-      if (s.history.some((m) => m.role === 'system')) throw new Error(`turn ${String(i + 1)} was given a system message in its history — the runner is feeding the request back, not the conversation`)
-      if (s.history.some((m) => typeof m.content === 'string' && m.content.includes(NOTE))) throw new Error(`turn ${String(i + 1)} was given a summary note in its history; the summary travels as context`)
-      if (s.history.some((m) => m.role === 'tool' && m.content.includes(WITHHELD))) throw new Error(`turn ${String(i + 1)} was given a stubbed tool result; the runner must keep the original`)
+      if (s.history.some((m) => m.role === 'system'))
+        throw new Error(
+          `turn ${String(i + 1)} was given a system message in its history — the runner is feeding the request back, not the conversation`,
+        )
+      if (s.history.some((m) => typeof m.content === 'string' && m.content.includes(NOTE)))
+        throw new Error(
+          `turn ${String(i + 1)} was given a summary note in its history; the summary travels as context`,
+        )
+      if (s.history.some((m) => m.role === 'tool' && m.content.includes(WITHHELD)))
+        throw new Error(
+          `turn ${String(i + 1)} was given a stubbed tool result; the runner must keep the original`,
+        )
     })
 
     /** The transcript as it stood BEFORE turn `i`: what turns `0..i` added. */
@@ -1912,8 +2087,12 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     if (window === undefined) {
       // Nothing compacts, so the last turn is given everything before it, original.
       const last = sent[SAY.length - 1]
-      if (last === undefined || !same(last.history, before(SAY.length - 1))) throw new Error('with the harness off, the last turn was not given the whole original transcript')
-      if (sent.some((s) => s.context !== undefined)) throw new Error('with the harness off a context was passed; nothing was summarised')
+      if (last === undefined || !same(last.history, before(SAY.length - 1)))
+        throw new Error(
+          'with the harness off, the last turn was not given the whole original transcript',
+        )
+      if (sent.some((s) => s.context !== undefined))
+        throw new Error('with the harness off a context was passed; nothing was summarised')
       return
     }
 
@@ -1921,23 +2100,35 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     // a stub — and the ledger it wrote, which is what the original buys.
     const compactedAt = score.reasons.flatMap((r, i) => (r.compacted ? [i] : []))
     if (compactedAt[0] !== 3) {
-      throw new Error(`the plan was a first compaction on turn 4 at window ${String(window)}; the loop compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))} (stubs seen on ${JSON.stringify([...stubbedAt].map((i) => i + 1))})`)
+      throw new Error(
+        `the plan was a first compaction on turn 4 at window ${String(window)}; the loop compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))} (stubs seen on ${JSON.stringify([...stubbedAt].map((i) => i + 1))})`,
+      )
     }
     if (compactedAt.length < 3) {
-      throw new Error(`the probe needs three compactions over ${String(SAY.length)} turns to check the boundary arithmetic; the loop compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))} at window ${String(window)}`)
+      throw new Error(
+        `the probe needs three compactions over ${String(SAY.length)} turns to check the boundary arithmetic; the loop compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))} at window ${String(window)}`,
+      )
     }
-    if (!stubbedAt.has(2)) throw new Error(`the plan was a stub-only fit on turn 3 at window ${String(window)}; stubs were seen on ${JSON.stringify([...stubbedAt].map((i) => i + 1))}, so the probe cannot tell the original from the stub`)
+    if (!stubbedAt.has(2))
+      throw new Error(
+        `the plan was a stub-only fit on turn 3 at window ${String(window)}; stubs were seen on ${JSON.stringify([...stubbedAt].map((i) => i + 1))}, so the probe cannot tell the original from the stub`,
+      )
     // This run's own turn one, not the one-turn run's: each `runOne` seeds a
     // fresh world, and the ids in the result are minted per world.
     const original = transcript.find((m) => m.role === 'tool')
     const given = sent[3]?.history.find((m) => m.role === 'tool')
-    if (original === undefined || original.content.includes(WITHHELD)) throw new Error('the probe recorded no original tool result on turn one')
+    if (original === undefined || original.content.includes(WITHHELD))
+      throw new Error('the probe recorded no original tool result on turn one')
     if (given === undefined || given.content !== original.content) {
-      throw new Error(`the compacting turn was given ${given === undefined ? 'no tool result' : `a tool result that is not the original: ${given.content.slice(0, 100)}`}`)
+      throw new Error(
+        `the compacting turn was given ${given === undefined ? 'no tool result' : `a tool result that is not the original: ${given.content.slice(0, 100)}`}`,
+      )
     }
     const firstSummary = outs[3]?.compacted?.context ?? ''
     if (!firstSummary.includes(LEDGER_HEADING)) {
-      throw new Error(`the first summary names no records — the evicted result reached compact as something other than the executor's JSON: ${firstSummary.slice(0, 200)}`)
+      throw new Error(
+        `the first summary names no records — the evicted result reached compact as something other than the executor's JSON: ${firstSummary.slice(0, 200)}`,
+      )
     }
 
     // 3. After every compaction: the app's history, and the summary as
@@ -1948,33 +2139,63 @@ async function proveFeedback(run: RunAgent): Promise<void> {
     for (const k of compactedAt) {
       const written = outs[k]?.compacted
       const after = sent[k + 1]
-      if (written === undefined) throw new Error(`turn ${String(k + 1)} compacted but reported no summary`)
+      if (written === undefined)
+        throw new Error(`turn ${String(k + 1)} compacted but reported no summary`)
       // A compaction on the last turn has no successor to check.
       if (after === undefined) break
       checked += 1
       const stood = before(k)
       const replayed = stood.slice(0, through).filter((m) => m.role === 'user').length
-      if (written.messages <= replayed) throw new Error(`turn ${String(k + 1)}'s cut (${String(written.messages)}) covered only the replayed head (${String(replayed)}); nothing to check`)
+      if (written.messages <= replayed)
+        throw new Error(
+          `turn ${String(k + 1)}'s cut (${String(written.messages)}) covered only the replayed head (${String(replayed)}); nothing to check`,
+        )
       through += written.messages - replayed
       const next = before(k + 1)
       const covered = next.slice(0, through)
       if (k === 3 && (covered[0]?.role !== 'user' || !covered.some((m) => m.role === 'tool'))) {
-        throw new Error(`the first cut covered ${String(written.messages)} messages and left turn one's result in the tail; the probe would prove nothing`)
+        throw new Error(
+          `the first cut covered ${String(written.messages)} messages and left turn one's result in the tail; the probe would prove nothing`,
+        )
       }
       const expected = [...covered.filter((m) => m.role === 'user'), ...next.slice(through)]
       if (!same(after.history, expected)) {
-        throw new Error(`turn ${String(k + 2)} was not given the app's history.\n  expected: ${JSON.stringify(expected.map((m) => [m.role, String(m.content ?? '').slice(0, 40)]))}\n  given:    ${JSON.stringify(after.history.map((m) => [m.role, String(m.content ?? '').slice(0, 40)]))}`)
+        throw new Error(
+          `turn ${String(k + 2)} was not given the app's history.\n  expected: ${JSON.stringify(expected.map((m) => [m.role, String(m.content ?? '').slice(0, 40)]))}\n  given:    ${JSON.stringify(after.history.map((m) => [m.role, String(m.content ?? '').slice(0, 40)]))}`,
+        )
       }
       const head = after.history[0]
-      if (head === undefined || head.role !== 'user' || head.content !== SAY[0]) throw new Error(`turn ${String(k + 2)}'s history does not start with turn one's question verbatim`)
-      if (!same(stood.slice(0, through).flatMap((m) => (m.role === 'user' ? [user(m.content)] : [])), written.kept.map(user))) {
-        throw new Error(`turn ${String(k + 1)}: the covered prefix's user turns are not what the loop reported as kept`)
+      if (head === undefined || head.role !== 'user' || head.content !== SAY[0])
+        throw new Error(
+          `turn ${String(k + 2)}'s history does not start with turn one's question verbatim`,
+        )
+      if (
+        !same(
+          stood.slice(0, through).flatMap((m) => (m.role === 'user' ? [user(m.content)] : [])),
+          written.kept.map(user),
+        )
+      ) {
+        throw new Error(
+          `turn ${String(k + 1)}: the covered prefix's user turns are not what the loop reported as kept`,
+        )
       }
-      if (after.context !== written.context) throw new Error(`turn ${String(k + 2)} was given context ${JSON.stringify(after.context?.slice(0, 80))}, not the summary turn ${String(k + 1)} wrote`)
-      if (!written.context.includes(MARKER)) throw new Error(`the summary the loop wrote on turn ${String(k + 1)} does not carry the scripted sentence: ${written.context.slice(0, 160)}`)
-      if (!markerAt.has(k + 1)) throw new Error(`the context turn ${String(k + 2)} was given did not reach the model; the loop placed no note carrying it`)
+      if (after.context !== written.context)
+        throw new Error(
+          `turn ${String(k + 2)} was given context ${JSON.stringify(after.context?.slice(0, 80))}, not the summary turn ${String(k + 1)} wrote`,
+        )
+      if (!written.context.includes(MARKER))
+        throw new Error(
+          `the summary the loop wrote on turn ${String(k + 1)} does not carry the scripted sentence: ${written.context.slice(0, 160)}`,
+        )
+      if (!markerAt.has(k + 1))
+        throw new Error(
+          `the context turn ${String(k + 2)} was given did not reach the model; the loop placed no note carrying it`,
+        )
     }
-    if (checked < 3) throw new Error(`the probe checked ${String(checked)} compaction(s); it needs three to see a wrong boundary (compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))})`)
+    if (checked < 3)
+      throw new Error(
+        `the probe checked ${String(checked)} compaction(s); it needs three to see a wrong boundary (compacted on ${JSON.stringify(compactedAt.map((i) => i + 1))})`,
+      )
   } finally {
     transport = real
   }
@@ -2010,7 +2231,9 @@ for (let r = 1; r <= RUNS; r++) {
     for (const c of LIST) {
       const s = await runOne(runAgent, c, condition, RUNS > 1 ? r - 1 : undefined)
       scores.push(s)
-      process.stderr.write(`${RUNS > 1 ? `run ${String(r)}/${String(RUNS)} ` : ''}${condition} ${s.clean ? 'ok  ' : 'FAIL'} ${s.conversation}\n`)
+      process.stderr.write(
+        `${RUNS > 1 ? `run ${String(r)}/${String(RUNS)} ` : ''}${condition} ${s.clean ? 'ok  ' : 'FAIL'} ${s.conversation}\n`,
+      )
     }
     report.push(row(condition, scores))
   }
@@ -2091,8 +2314,12 @@ const repeats =
              * only readable at all by diffing two files by hand.
              */
             const unstable = LIST.flatMap((c) => {
-              const cleanIn = rows.filter((x) => x.scores.find((s) => s.conversation === c.id)?.clean === true).length
-              return cleanIn > 0 && cleanIn < RUNS ? [{ conversation: c.id, cleanIn, of: RUNS }] : []
+              const cleanIn = rows.filter(
+                (x) => x.scores.find((s) => s.conversation === c.id)?.clean === true,
+              ).length
+              return cleanIn > 0 && cleanIn < RUNS
+                ? [{ conversation: c.id, cleanIn, of: RUNS }]
+                : []
             })
             return [condition, { noise, unstable }]
           }),

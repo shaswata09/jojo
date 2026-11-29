@@ -45,7 +45,7 @@ describe('edits that undo and save what they say (Q328)', () => {
 
   it('moves the calendar deadline by comparing with the one stored, not the one it opened with', () => {
     expect(read('sheets/ApplicationSheet.tsx')).toMatch(
-      /if \(form\.deadline === \(existing\?\.date \?\? ''\)\) return null/,
+      /const existing = applicationDeadlineOf\(timeline\.forApplication\(applicationId\)\)\s*if \(form\.deadline === \(existing\?\.date \?\? ''\)\) return undefined/,
     )
   })
 
@@ -134,7 +134,7 @@ describe('the phone counts the same features the web does (Q328)', () => {
 describe("the profile's sector switches reach the scout (Q328)", () => {
   it("appends the sector rule to every scout round's instructions", () => {
     // Resolved through the package's exports map, as any import is.
-    const file = createRequire(import.meta.url).resolve('@jojo/service/react/use-pipelines')
+    const file = createRequire(import.meta.url).resolve('@jojo/service/agent/pipelines')
     const pipelines = readFileSync(file, 'utf8')
     expect(pipelines).toMatch(
       /const sector = profile \? sectorRule\(profile\) : ''\s*if \(sector\) parts\.push\(sector\)/,

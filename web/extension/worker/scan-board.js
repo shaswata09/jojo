@@ -2,7 +2,13 @@
 
 import { expandListing, harvest } from '../harvest.js'
 import { robotsAddress, robotsAllows } from './crawl-rules.js'
-import { BOT_WALL_REASON, beforeOpening, robotsFor, robotsRefusal, showsBotWall } from './manners.js'
+import {
+  BOT_WALL_REASON,
+  beforeOpening,
+  robotsFor,
+  robotsRefusal,
+  showsBotWall,
+} from './manners.js'
 import { hostOf, isLocalTarget, looksLikeSignIn, sameSite } from './targets.js'
 import { SETTLE_MS, sleep, waitForLoad } from './tabs.js'
 
@@ -116,7 +122,11 @@ export async function scanBoard(url) {
     // Best effort: a board with nothing to press, or a press that throws,
     // still gets read as it stands.
     await chrome.scripting
-      .executeScript({ target: { tabId }, func: expandListing, args: [MORE_ROUNDS, MORE_WAIT_MS, MORE_BUDGET_MS] })
+      .executeScript({
+        target: { tabId },
+        func: expandListing,
+        args: [MORE_ROUNDS, MORE_WAIT_MS, MORE_BUDGET_MS],
+      })
       .catch(() => undefined)
 
     /*

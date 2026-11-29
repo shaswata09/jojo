@@ -75,7 +75,7 @@ export function installLastResortHandlers(): void {
    */
   globals.HermesInternal?.enablePromiseRejectionTracker?.({
     allRejections: true,
-    onUnhandled: (id: number, error: unknown) => {
+    onUnhandled: (_id: number, error: unknown) => {
       reportError('unhandled_rejection', error)
     },
     onHandled: (id: number) => {

@@ -11,7 +11,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { GuideContents } from '@/components/guide/GuideNav'
 import { Kbd } from '@/components/guide/Kbd'
 import { Address, Code, Go, NotConnected, Screen } from '@/components/guide/screens/ScreenParts'
-import { S } from '@/components/guide/screens/sections'
+import { SCREEN_IDS as S } from '@/lib/guide-sections'
 import { assistantPath, guidePath, profilePath, settingsPath, vaultPath } from '@/lib/links'
 
 const STRONG = <span className="text-text-1" />

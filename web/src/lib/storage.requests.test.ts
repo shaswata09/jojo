@@ -110,7 +110,9 @@ describe('clearing browser storage (Q064)', () => {
 })
 
 describe('the Settings control (Q064)', () => {
-  const code = dataPanelSource.replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ')
+  const code = dataPanelSource
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
 
   it('asks first: the button only stages the clear', () => {
     const row = code.slice(code.indexOf("label={t('data.clearStorage.label')}"))
@@ -119,7 +121,9 @@ describe('the Settings control (Q064)', () => {
   })
 
   it('clears only from the confirmation dialog', () => {
-    expect(code).toMatch(/<ConfirmDialog\s+open=\{pending !== null\}[\s\S]*?onConfirm=\{applyPending\}/)
+    expect(code).toMatch(
+      /<ConfirmDialog\s+open=\{pending !== null\}[\s\S]*?onConfirm=\{applyPending\}/,
+    )
     const apply = code.slice(code.indexOf('const applyPending = () => {'))
     expect(apply).toMatch(/if \(pending === 'storage'\) \{\s*void onClearStorage\(\)/)
     // The only caller of the wipe is that branch.

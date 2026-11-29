@@ -77,6 +77,25 @@ export type ToolResult<O> =
  */
 export type StepUndoOutcome = 'undone' | 'nothing' | 'already-undone' | 'out-of-reach'
 
+/**
+ * Why `undo()` or `redo()` did nothing.
+ *
+ * - `nothing`: the ring is empty.
+ * - `changed`: the entry was there, and every field it changed has been
+ *   written since (`NothingToRevert`).
+ *
+ * A field of its own because the message is English for the assistant, and the
+ * ⌘Z toast, which says the refusal again in the language on screen, was telling
+ * the two apart by comparing that English to the catalog's copy of it
+ * (`DomainText.undo.refused`).
+ */
+export type StepRefusal = 'nothing' | 'changed'
+
+/** What `undo()` and `redo()` answer: a `ToolResult<void>` whose refusal says which one it is. */
+export type StepResult =
+  | Extract<ToolResult<void>, { ok: true }>
+  | { ok: false; errors: readonly ToolError[]; reason: StepRefusal }
+
 export interface ToolRuntime {
   run<N extends ToolName>(name: N, input: InputOf<N>): ToolResult<OutputOf<N>>
   /** Parse only. Lets a form validate on blur without touching memory. */
@@ -84,8 +103,8 @@ export interface ToolRuntime {
   can<N extends ToolName>(name: N, input?: Partial<InputOf<N>>): Availability
   /** Throws on failure. Seeding and imports only, where a failure is a bug. */
   runOrThrow<N extends ToolName>(name: N, input: InputOf<N>): OutputOf<N>
-  undo(): ToolResult<void>
-  redo(): ToolResult<void>
+  undo(): StepResult
+  redo(): StepResult
   /** Tools whose `touches` includes this node's type and whose `available` says yes. */
   forNode(id: NodeId): readonly AnyTool[]
 }
@@ -347,7 +366,7 @@ export function createToolRuntime(deps: { repo: Repository; now: () => Instant }
    * reverts — there is no second code path and no inverse-of-an-inverse to get
    * wrong.
    */
-  function step(dir: 'undo' | 'redo'): ToolResult<void> {
+  function step(dir: 'undo' | 'redo'): StepResult {
     // `undoable` and `redoable` read NEWEST FIRST — the order the Undo menu and
     // the audit log render in (`Ring.entries` in `kg/repo/journal.ts`). Taking
     // the last entry undid
@@ -355,7 +374,11 @@ export function createToolRuntime(deps: { repo: Repository; now: () => Instant }
     const ring = dir === 'undo' ? repo.undoable : repo.redoable
     const target = ring[0]
     if (!target) {
-      return { ok: false, errors: [{ message: `Nothing to ${dir}.`, code: 'tool/refused' }] }
+      return {
+        ok: false,
+        errors: [{ message: `Nothing to ${dir}.`, code: 'tool/refused' }],
+        reason: 'nothing',
+      }
     }
 
     let entry: JournalEntry
@@ -365,7 +388,11 @@ export function createToolRuntime(deps: { repo: Repository; now: () => Instant }
       // Every field it changed has been written since. The repository has
       // already taken it off the ring, so the next press reaches the one below.
       if (e instanceof NothingToRevert) {
-        return { ok: false, errors: [{ message: e.message, code: 'tool/refused' }] }
+        return {
+          ok: false,
+          errors: [{ message: e.message, code: 'tool/refused' }],
+          reason: 'changed',
+        }
       }
       throw e
     }

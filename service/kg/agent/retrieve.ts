@@ -72,7 +72,7 @@
  * chosen once, from the first message, and only ever GROWS after that.
  */
 
-import { CATALOG, toWireName } from './catalog'
+import { CATALOG, IRREVERSIBLE, resolveEntry, toWireName } from './catalog'
 import { READS } from './queries'
 import { closeOver } from './tool-graph'
 
@@ -790,7 +790,9 @@ export function select(message: string): Set<string> | null {
         weight > bestWeight ||
         (weight === bestWeight &&
           (score > bestScore ||
-            (score === bestScore && bestTool !== null && catalogIndex(tool) < catalogIndex(bestTool))))
+            (score === bestScore &&
+              bestTool !== null &&
+              catalogIndex(tool) < catalogIndex(bestTool))))
       if (better) {
         bestWeight = weight
         bestScore = score
@@ -886,7 +888,15 @@ export function asksToWipe(message: string): boolean {
   return WIPE_VERB.test(message) && WHOLE_STORE.test(message)
 }
 
-export const NEVER_IMPLICIT: readonly string[] = ['memory.reset', 'memory.clear']
+/**
+ * The tools `asksToWipe` gates: `memory.reset` and `memory.clear` today.
+ *
+ * The catalog's own `IRREVERSIBLE` under the name this file has always used
+ * for it — destructive and not undoable, derived rather than listed, so a third
+ * such tool is stripped here the day it is written instead of being offered
+ * until somebody remembers this line.
+ */
+export const NEVER_IMPLICIT: readonly string[] = IRREVERSIBLE
 
 /**
  * Every tool except the two that empty the store.
@@ -1099,7 +1109,7 @@ export function offeredFor(
    */
   let room = CARRY_LIMIT
   for (const name of carried ?? []) {
-    const entry = CATALOG.find((e) => e.name === name || e.wireName === name)
+    const entry = resolveEntry(name)
     if (entry === undefined) continue
     if (out.has(entry.name)) continue
     if (room <= 0) break

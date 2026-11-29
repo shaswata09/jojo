@@ -79,7 +79,13 @@ const bold = (text: string | undefined, spans: readonly NoteSpan[] | undefined) 
     .map((r) => r.text)
 
 const app = (h: ReturnType<typeof harness>, extra: Record<string, unknown> = {}) =>
-  h.run('application.create', { org: 'Rice', role: 'Asst Prof', roleTag: 'Academic', stage: 'draft', ...extra })
+  h.run('application.create', {
+    org: 'Rice',
+    role: 'Asst Prof',
+    roleTag: 'Academic',
+    stage: 'draft',
+    ...extra,
+  })
 
 describe('a timeline item’s note (Q268)', () => {
   it('saves the formatting sent with it, on create and on edit', () => {
@@ -128,7 +134,12 @@ describe('a timeline item’s note (Q268)', () => {
 
   it('leaves an item saved before formatting existed exactly as it was', () => {
     const h = harness()
-    const id = h.run('timeline.item.create', { title: 'Old', date: '2026-10-20', kind: 'admin', note: 'plain' })
+    const id = h.run('timeline.item.create', {
+      title: 'Old',
+      date: '2026-10-20',
+      kind: 'admin',
+      note: 'plain',
+    })
     expect(h.props(id)).not.toHaveProperty('noteFormat')
     h.run('timeline.item.update', { id, note: 'still plain' })
     expect(h.props(id)).not.toHaveProperty('noteFormat')
@@ -138,7 +149,11 @@ describe('a timeline item’s note (Q268)', () => {
 describe('a person’s note (Q268)', () => {
   it('saves the formatting sent with it, on create and on edit', () => {
     const h = harness()
-    const id = h.run('vault.person.create', { name: 'Anita', note: 'Owes the letter', noteFormat: '5-8:i::' })
+    const id = h.run('vault.person.create', {
+      name: 'Anita',
+      note: 'Owes the letter',
+      noteFormat: '5-8:i::',
+    })
     expect(h.props(id).noteFormat).toEqual([{ start: 5, end: 8, italic: true }])
     h.run('vault.person.update', { id, note: 'Owes the letter', noteFormat: '0-4:b:red:' })
     expect(h.props(id).noteFormat).toEqual([{ start: 0, end: 4, bold: true, colour: 'red' }])
@@ -146,7 +161,11 @@ describe('a person’s note (Q268)', () => {
 
   it('moves the formatting when only the text is sent', () => {
     const h = harness()
-    const id = h.run('vault.person.create', { name: 'Anita', note: 'URGENT chase', noteFormat: '0-6:b::' })
+    const id = h.run('vault.person.create', {
+      name: 'Anita',
+      note: 'URGENT chase',
+      noteFormat: '0-6:b::',
+    })
     h.run('vault.person.update', { id, note: 'Very URGENT chase' })
     expect(bold(h.props(id).note, h.props(id).noteFormat)).toEqual(['URGENT'])
   })
@@ -209,7 +228,8 @@ describe('an offer’s note (Q268)', () => {
       (h: ReturnType<typeof harness>, id: NodeId) =>
         h.run('application.stage.advance', { id, stage: 'closed', clearOffer: true }),
       (h: ReturnType<typeof harness>, id: NodeId) => h.run('application.offer.clear', { id }),
-      (h: ReturnType<typeof harness>, id: NodeId) => h.run('application.update', { id, offer: null }),
+      (h: ReturnType<typeof harness>, id: NodeId) =>
+        h.run('application.update', { id, offer: null }),
     ]) {
       const { h, id } = offered()
       drop(h, id)
@@ -297,7 +317,11 @@ describe('stored records and backups (Q268)', () => {
   it('accepts the format props when well formed', () => {
     const spans = [{ start: 0, end: 3, bold: true }]
     const out = validateRows(
-      [item({ noteFormat: spans }), person({ noteFormat: spans }), application({ offerNoteFormat: spans })],
+      [
+        item({ noteFormat: spans }),
+        person({ noteFormat: spans }),
+        application({ offerNoteFormat: spans }),
+      ],
       [],
     )
     expect(out.skipped).toEqual([])
@@ -306,7 +330,11 @@ describe('stored records and backups (Q268)', () => {
 
   it('drops a malformed one on restore and keeps the record', () => {
     const out = validateRows(
-      [item({ noteFormat: malformed }), person({ noteFormat: malformed }), application({ offerNoteFormat: malformed })],
+      [
+        item({ noteFormat: malformed }),
+        person({ noteFormat: malformed }),
+        application({ offerNoteFormat: malformed }),
+      ],
       [],
       { salvage: true },
     )

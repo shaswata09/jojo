@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Mail, PenLine, Send, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { CopyFeedback } from '@/components/common/CopyFeedback'
+import { COPIED_MS, CopyFeedback } from '@/components/common/CopyFeedback'
 import { EmptyState } from '@/components/common/EmptyState'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
-import { applyFills, blanksIn, fillsFor } from '@/components/draft/template'
+import { applyFills, blanksIn, fillsFor } from '@jojo/service/core/template'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -22,8 +22,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { displayName } from '@/data/seed'
-import type { Snippet } from '@/data/vault'
+import { displayName } from '@jojo/service/core/model'
+import type { Snippet } from '@jojo/service/core/model'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useVault } from '@jojo/service/react/use-vault'
@@ -32,9 +32,6 @@ import { TODAY } from '@/lib/today'
 import { cn } from '@/lib/utils'
 import { contentModal } from '@/components/ui/dialog-width'
 import { announceRefusal } from '@/components/common/write-result'
-
-/** How long the copied confirmation stays up — the same beat as SnippetsTool. */
-const COPIED_MS = 1600
 
 /** The quiet line under a control — the same weight the form hints use. */
 const HINT = 'text-xs text-text-3'

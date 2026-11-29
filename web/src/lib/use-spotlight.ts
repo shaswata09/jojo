@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { isTypingTarget } from '@/components/common/typing-target'
+import { isTypingTarget } from '@/lib/typing-target'
 
 /** Opens on ⌘K / Ctrl-K, and ignores the shortcut while you are typing. */
 export function useSpotlight() {

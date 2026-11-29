@@ -40,7 +40,9 @@ describe('reading id slots out of a schema', () => {
      * closure pull in producers for a chain the model may never walk — the same
      * reading `json-schema.ts` takes when it decides what goes in `required`.
      */
-    const slots = idSlots(s.object({ mint: s.optional(s.object({ id: s.id('application') })) }).meta)
+    const slots = idSlots(
+      s.object({ mint: s.optional(s.object({ id: s.id('application') })) }).meta,
+    )
     expect(slots[0]?.required).toBe(false)
   })
 

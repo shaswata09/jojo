@@ -78,13 +78,19 @@ export function inlineScriptHashes(html) {
  */
 export function withScriptPolicy(html, { analytics = false } = {}) {
   if (!META.test(html)) throw new Error('csp: index.html has no Content-Security-Policy meta tag')
-  const script = ["'self'", ...inlineScriptHashes(html), "'wasm-unsafe-eval'", ...(analytics ? [GTM] : [])]
+  const script = [
+    "'self'",
+    ...inlineScriptHashes(html),
+    "'wasm-unsafe-eval'",
+    ...(analytics ? [GTM] : []),
+  ]
   return html.replace(META, (_, open, policy, close) => {
     if (/(^|;)\s*(script|worker)-src\b/.test(policy)) {
-      throw new Error('csp: the policy already names script-src or worker-src; it is added at build time')
+      throw new Error(
+        'csp: the policy already names script-src or worker-src; it is added at build time',
+      )
     }
     const base = policy.trim().replace(/;\s*$/, '')
     return `${open}${base}; script-src ${script.join(' ')}; worker-src 'self'${close}`
   })
 }
-

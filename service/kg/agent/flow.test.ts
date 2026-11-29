@@ -33,7 +33,15 @@ describe('running in a line', () => {
 
   it('carries each step’s state into the next', async () => {
     const out = await runFlow(
-      flow(node('a'), node('b', { run: async (s) => ({ ok: true, state: { seen: [...s.seen, `b(${String(s.seen.length)})`] } }) })),
+      flow(
+        node('a'),
+        node('b', {
+          run: async (s) => ({
+            ok: true,
+            state: { seen: [...s.seen, `b(${String(s.seen.length)})`] },
+          }),
+        }),
+      ),
       start,
     )
     expect(out.state.seen).toEqual(['a', 'b(1)'])
@@ -46,7 +54,11 @@ describe('running in a line', () => {
      * single try/catch around the whole run throws away.
      */
     const out = await runFlow(
-      flow(node('a'), node('b', { run: async () => ({ ok: false, reason: 'no reader configured' }) }), node('c')),
+      flow(
+        node('a'),
+        node('b', { run: async () => ({ ok: false, reason: 'no reader configured' }) }),
+        node('c'),
+      ),
       start,
     )
     expect(out.ok).toBe(false)
@@ -88,13 +100,15 @@ describe('retrying', () => {
      */
     let tries = 0
     const out = await runFlow(
-      flow(node('x', {
-        attempts: 3,
-        run: async (s) => {
-          tries += 1
-          return { ok: true, state: s }
-        },
-      })),
+      flow(
+        node('x', {
+          attempts: 3,
+          run: async (s) => {
+            tries += 1
+            return { ok: true, state: s }
+          },
+        }),
+      ),
       start,
     )
     expect(out.ok).toBe(true)
@@ -111,13 +125,15 @@ describe('retrying', () => {
      */
     let tries = 0
     const out = await runFlow(
-      flow(node('x', {
-        attempts: 5,
-        run: async () => {
-          tries += 1
-          return { ok: false, reason: 'no model configured' }
-        },
-      })),
+      flow(
+        node('x', {
+          attempts: 5,
+          run: async () => {
+            tries += 1
+            return { ok: false, reason: 'no model configured' }
+          },
+        }),
+      ),
       start,
     )
     expect(out.ok).toBe(false)
@@ -127,13 +143,15 @@ describe('retrying', () => {
   it('gives up after the last attempt', async () => {
     let tries = 0
     await runFlow(
-      flow(node('x', {
-        attempts: 2,
-        run: async () => {
-          tries += 1
-          return { ok: false, reason: 'again', retry: true }
-        },
-      })),
+      flow(
+        node('x', {
+          attempts: 2,
+          run: async () => {
+            tries += 1
+            return { ok: false, reason: 'again', retry: true }
+          },
+        }),
+      ),
       start,
     )
     expect(tries).toBe(2)
@@ -145,14 +163,16 @@ describe('retrying', () => {
     // is the thing this replaces.
     let tries = 0
     const out = await runFlow(
-      flow(node('x', {
-        attempts: 2,
-        run: async (s) => {
-          tries += 1
-          if (tries === 1) throw new Error('socket hang up')
-          return { ok: true, state: s }
-        },
-      })),
+      flow(
+        node('x', {
+          attempts: 2,
+          run: async (s) => {
+            tries += 1
+            if (tries === 1) throw new Error('socket hang up')
+            return { ok: true, state: s }
+          },
+        }),
+      ),
       start,
     )
     expect(out.ok).toBe(true)
@@ -170,7 +190,10 @@ describe('steps that may be skipped', () => {
     const out = await runFlow(
       flow(
         node('read'),
-        node('relate', { optional: true, run: async () => ({ ok: false, reason: 'model timed out' }) }),
+        node('relate', {
+          optional: true,
+          run: async () => ({ ok: false, reason: 'model timed out' }),
+        }),
         node('save'),
       ),
       start,
@@ -182,7 +205,12 @@ describe('steps that may be skipped', () => {
 
   it('records why it was skipped rather than hiding it', async () => {
     const out = await runFlow(
-      flow(node('relate', { optional: true, run: async () => ({ ok: false, reason: 'model timed out' }) })),
+      flow(
+        node('relate', {
+          optional: true,
+          run: async () => ({ ok: false, reason: 'model timed out' }),
+        }),
+      ),
       start,
     )
     expect(describeTrace(out.trace).join(' ')).toContain('model timed out')
@@ -197,11 +225,7 @@ describe('routing that is not a line', () => {
      * it is the one that gets worse the smaller the model is.
      */
     const out = await runFlow(
-      flow(
-        node('a', { to: (s) => (s.seen.includes('a') ? 'c' : 'b') }),
-        node('b'),
-        node('c'),
-      ),
+      flow(node('a', { to: (s) => (s.seen.includes('a') ? 'c' : 'b') }), node('b'), node('c')),
       start,
     )
     expect(out.state.seen).toEqual(['a', 'c'])
@@ -279,7 +303,15 @@ describe('being stopped', () => {
      */
     const stop = { aborted: false }
     const out = await runFlow(
-      flow(node('a', { run: async (s) => { stop.aborted = true; return { ok: true, state: { seen: [...s.seen, 'a'] } } } }), node('b')),
+      flow(
+        node('a', {
+          run: async (s) => {
+            stop.aborted = true
+            return { ok: true, state: { seen: [...s.seen, 'a'] } }
+          },
+        }),
+        node('b'),
+      ),
       start,
       { signal: stop },
     )

@@ -65,7 +65,9 @@ describe('the legends wired to it', () => {
   })
 
   it('the donut and the source bars toggle the same slices', () => {
-    expect(source('charts/Donut.tsx')).toMatch(/const visible = slices\.filter\(\(s\) => !isHidden\(s\.key\)\)/)
+    expect(source('charts/Donut.tsx')).toMatch(
+      /const visible = slices\.filter\(\(s\) => !isHidden\(s\.key\)\)/,
+    )
     expect(source('charts/Donut.tsx')).toMatch(/onClick=\{\(\) => onToggle\(s\.key\)\}/)
     const sourcesPanel = source('dashboard/ApplicationSources.tsx')
     expect(sourcesPanel).toMatch(/<Donut[^>]*onToggle=\{toggle\}/)

@@ -16,12 +16,15 @@ import shell from '@/components/layout/AppShell.tsx?raw'
 
 /** One `const name = (async) () => { … }` handler, up to its closing brace. */
 const handler = (name: string) =>
-  new RegExp(`const ${name} = (?:async )?\\(\\) => \\{[\\s\\S]*?\\n {2}\\}\\n`).exec(offer)?.[0] ?? ''
+  new RegExp(`const ${name} = (?:async )?\\(\\) => \\{[\\s\\S]*?\\n {2}\\}\\n`).exec(offer)?.[0] ??
+  ''
 
 describe('Q184 — a document filed for applications is read into the profile only with consent', () => {
   it('is on every page, deciding what to offer from the newly readable documents', () => {
     expect(shell).toContain('<ProfileUpdateOffer />')
-    expect(offer).toMatch(/newlyReadable\(\s*seen,\s*twinState\(graph, 12, \(f\) => blobs\.has\(f\.id\)\),?\s*\)/)
+    expect(offer).toMatch(
+      /newlyReadable\(\s*seen,\s*twinState\(graph, 12, \(f\) => blobs\.has\(f\.id\)\),?\s*\)/,
+    )
   })
 
   it('reads only when the person presses Read it', () => {

@@ -37,8 +37,13 @@ import { defineTool } from './tool'
  * exist — both edges are written in the same commit — but a half-formed record
  * off a truncated restore must not be compared against, because a claim with no
  * subject would match every proposal about anything.
+ *
+ * Exported for `profile.background.import`, which checks each relation a CV
+ * reading proposed against the same list before it calls `claim.add`. It had
+ * its own copy of these lines, with a comment saying it skipped what this
+ * skips; one function is what makes that sentence stay true.
  */
-function storedClaims(memory: GraphSnapshot): Claim[] {
+export function storedClaims(memory: GraphSnapshot): Claim[] {
   return memory.ofType('claim').flatMap((n) => {
     const subject = memory.out(n.id, 'SUBJECT')[0]?.to
     const object = memory.out(n.id, 'OBJECT')[0]?.to
@@ -98,17 +103,17 @@ export const claimAdd = defineTool({
        * "BUILT" — so without it the refusal reads as a bug and the obvious next
        * move is to add the same fact under a third name.
        */
-      ctx.fail(
-        `${verdict.why} It is already there as “${labelOf(verdict.existing.predicate)}”.`,
-        { code: 'graph/invariant' },
-      )
+      ctx.fail(`${verdict.why} It is already there as “${labelOf(verdict.existing.predicate)}”.`, {
+        code: 'graph/invariant',
+      })
     }
     if (verdict.verdict !== 'new') throw new Error('unreachable')
 
     // Both ends have to exist. `s.id` checks the SHAPE of an id; only the store
     // knows whether anything answers to it.
     for (const end of [input.subject, input.object]) {
-      if (!ctx.memory.node(end)) ctx.fail('One end of that relation is no longer here.', { code: 'graph/not-found' })
+      if (!ctx.memory.node(end))
+        ctx.fail('One end of that relation is no longer here.', { code: 'graph/not-found' })
     }
 
     const id = ctx.newId('claim')

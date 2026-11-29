@@ -6,10 +6,10 @@ import {
   DEFAULT_THINKING,
   normaliseEndpoint,
   sendsThinking,
-  serverAt,
   serversFor,
 } from '@jojo/service/core/model-server'
-import type { ModelFailure, ModelServer, Thinking } from '@jojo/service/core/model-server'
+import type { Thinking } from '@jojo/service/core/model-server'
+import { useModelConnection } from '@jojo/service/react/use-model-connection'
 import { Chip } from '@/components/common/Chip'
 import { Field, SettingRow } from '@/components/common/Field'
 import { Segment } from '@/components/common/Segment'
@@ -21,7 +21,6 @@ import { reportableProvider } from '@jojo/service/core/analytics'
 import { useModelSettings } from '@/lib/model-settings-context'
 import {
   PROVIDERS,
-  cleanKey,
   isRemoteEndpoint,
   parseContextWindow,
   providerMeta,
@@ -47,11 +46,16 @@ const REASONING = [
  * Point the app at a model that is already running on this machine.
  *
  * THE SHAPE OF THE CARD IS THE ARGUMENT. Endpoint is something a person can
- * type; a model id is not — for vLLM it is the full HuggingFace path, and
+ * type; a model id is harder — for vLLM it is the full HuggingFace path, and
  * getting it wrong fails at the first real request with a 404 rather than here.
- * So Model is empty and disabled until the server has named itself, and "Test
- * connection" is the act that fills it in. A filled Model field is this app's
- * record that the address answered; nothing else can write one.
+ * So "Test connection" is the act that fills Model in, from the server's own
+ * list. The field can be typed into as well (a hosted catalogue gives its ids on
+ * a web page, not from a list call), which is why a filled Model field is NOT
+ * the record that the address answered: that record is the form's `tested`
+ * verdict, in `@jojo/service/core/model-connection`, and it is what the
+ * Connected chip reads. The card once disabled Model until a test passed and
+ * read "Connected" off the box being non-empty; both went when typing an id
+ * turned the chip green with no request made.
  *
  * Connecting also keeps the address, which is why there is no Save button. The
  * thing worth saving is a URL with a port in it, and the port is the part nobody
@@ -72,11 +76,6 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
   const { t, i18n } = useTranslation('settings')
   const domain = useDomain()
   const { settings, servers, save, remember, rename, forget } = useModelSettings()
-  /*
-   * Started from what was stored, which is why a returning user is connected
-   * without pressing anything: the stored model got there by a successful test
-   * in an earlier session.
-   */
   /** Everything that differs between providers, looked up once per render. */
   const provider = providerMeta(settings.provider)
 
@@ -93,8 +92,53 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
   // The first-run dialog can mount this panel over the Settings page that also
   // shows it, and two `id="provider"`s would point both labels at one select.
   const providerId = useId()
-  const [endpoint, setEndpoint] = useState(settings.endpoint)
-  const [model, setModel] = useState(settings.model)
+  /*
+   * The connection itself — the address and the model in the boxes, whether a
+   * test is running, what the last one said, and every handler that changes
+   * any of it — is `useModelConnection`, shared with the phone's panel. The
+   * rules are `@jojo/service/core/model-connection`, where they are tested and
+   * where their reasons are written down:
+   *
+   *   - `connected` is A SUCCESSFUL TEST of what is in the boxes now, not a
+   *     non-empty Model box (`ModelConnection.tested`);
+   *   - the boxes start from what was stored and the chip starts at "Not
+   *     connected" (`connectionAt`) — a returning user's model was verified in
+   *     an earlier session, not in this one;
+   *   - a new address clears the model, a failed test does not, a loaded row is
+   *     filled in but untested, and a typed model the server lists is kept
+   *     (`connectionStep`, `modelToKeep`);
+   *   - connecting also saves the row (`serverToRemember`).
+   *
+   * What this app lends it is its storage (`useModelSettings`, which is
+   * `localStorage`) and its `fetch` (`listModels`).
+   */
+  const {
+    endpoint,
+    model,
+    name,
+    testing,
+    failure,
+    connected,
+    onEndpointChange,
+    onModelChange,
+    onModelBlur,
+    onKeyChange,
+    onProvider,
+    onLoad,
+    onTest,
+    onNameChange,
+    onRename,
+  } = useModelConnection({
+    settings,
+    servers,
+    save,
+    remember,
+    rename,
+    listModels,
+    onConnected: (reached) => {
+      report('model_connected', { provider: reportableProvider(reached) })
+    },
+  })
   /*
    * An edit buffer, because the stored value is a number and the field is text
    * — a half-typed "3" is not 3 tokens, and writing it through on every
@@ -104,177 +148,7 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
   const [windowEdit, setWindowEdit] = useState(
     settings.contextWindow === undefined ? '' : String(settings.contextWindow),
   )
-  /*
-   * `null` means "not edited in this session", which is different from "" —
-   * a distinction a live reload forced. Holding the name as a plain string
-   * seeded from '' meant that reopening Settings showed an empty Saved-as field
-   * for a server the user had named, and blurring that empty field renamed it
-   * back to the model id. The stored name is the truth; this is an edit buffer
-   * over it, and dropping back to `null` after a write is what re-reads it.
-   */
-  const [nameEdit, setNameEdit] = useState<string | null>(null)
-  const [testing, setTesting] = useState(false)
-  const [failure, setFailure] = useState<ModelFailure | null>(null)
   const [listOpen, setListOpen] = useState(false)
-
-  /*
-   * A SUCCESSFUL TEST, not a non-empty box.
-   *
-   * This was `model.trim().length > 0`, which was true enough while the model
-   * could only be filled in BY a successful test — the field was disabled until
-   * then. It stopped being true the moment the field became typeable for hosted
-   * catalogues: typing a model id, or pasting a key and typing the id the provider's
-   * own site gave you, flipped the chip to "Connected" without a single request
-   * having been made. A green light that means "you have typed something" is
-   * worse than no light.
-   *
-   * `null` is the third state and it matters: nothing has been tried yet, which
-   * is neither connected nor failed. Cleared back to null whenever an input
-   * changes, because an answer about the old address says nothing about the new
-   * one.
-   */
-  const [tested, setTested] = useState<boolean | null>(null)
-  const connected = tested === true
-  // The model too: a saved row is one MODEL at one address now, so a hosted
-  // provider has several rows sharing an endpoint and the name belongs to the
-  // one being edited rather than to whichever of them was stored first.
-  const saved = serverAt(servers, endpoint, model)
-  const name = nameEdit ?? saved?.name ?? model
-
-  /**
-   * A new address invalidates the model, so typing one clears it.
-   *
-   * Without this, editing the endpoint after a successful test leaves the old
-   * server's model id sitting in an enabled field — and the next request goes to
-   * the new address asking for a model it has never heard of, which fails with a
-   * message about the model rather than about the change just made.
-   */
-  const onEndpointChange = (next: string) => {
-    setEndpoint(next)
-    if (normaliseEndpoint(next) !== normaliseEndpoint(endpoint)) {
-      setModel('')
-      setNameEdit(null)
-      setFailure(null)
-      // A different address has not been reached, whatever the last one did.
-      setTested(null)
-    }
-  }
-
-  /** Puts a saved server back in the fields. Already verified, so connected. */
-  /*
-   * Restores the WHOLE connection, not just its address.
-   *
-   * It used to put back the endpoint and the model, which is everything a local
-   * server is. A cloud one is also a provider and a key, and without those a
-   * saved Claude row loaded as an `openai-compatible` server with no
-   * credentials — the list's whole purpose is "do not set this up again", and it
-   * was useless for exactly the providers that take the most setting up.
-   */
-  const onLoad = (server: ModelServer) => {
-    setEndpoint(server.endpoint)
-    setModel(server.model)
-    setNameEdit(null)
-    setFailure(null)
-    setListOpen(false)
-    /*
-     * Unknown, not connected. The row was verified when it was SAVED, which was
-     * possibly months and one laptop reboot ago — the header on this component
-     * makes exactly this argument about the sidebar tile, and it applies here.
-     * The fields are filled in and one press of Test says whether it still
-     * answers.
-     */
-    setTested(null)
-    save({
-      ...settings,
-      // Through `providerMeta`, which never returns undefined: a row written by
-      // a newer build naming a provider this one has not heard of reads as the
-      // open-ended OpenAI-compatible entry, which is what it most likely is.
-      provider: providerMeta(server.provider ?? settings.provider).id,
-      endpoint: server.endpoint,
-      model: server.model,
-      // An entry saved before keys were kept has none; leaving what is already
-      // typed is better than clearing a key the user just pasted.
-      apiKey: server.apiKey ?? settings.apiKey,
-    })
-  }
-
-  const onTest = async () => {
-    setTesting(true)
-    setFailure(null)
-    const result = await listModels({ ...settings, endpoint: endpoint.trim() })
-    setTesting(false)
-    if (!result.ok) {
-      setFailure(result)
-      setTested(false)
-      /*
-       * The model is NOT cleared any more.
-       *
-       * It used to be, on the reasoning that a model id belongs to a server that
-       * answered. That reads as "reset the form" the moment the id is something
-       * the user typed rather than something the server reported — press Test
-       * against a hosted provider, get a transport error, and the id you pasted from their
-       * site is gone and has to be found again. A local server never showed this
-       * because its test rarely fails and its id was never hand-typed.
-       *
-       * The failure is already reported in words underneath. Deleting the user's
-       * input as well is punishing them for a request that did not arrive.
-       */
-      return
-    }
-    setTested(true)
-    /*
-     * Which KIND of provider people actually get working — not the address,
-     * which is frequently a hostname on the user's own network and therefore a
-     * fact about them rather than about jojo. Reported on success only: a list
-     * of failed attempts would say more about someone's network than about
-     * whether this feature works.
-     */
-    report('model_connected', { provider: reportableProvider(settings.provider) })
-    /*
-     * The user's choice wins when the server confirms it exists.
-     *
-     * This took `result.models[0]` unconditionally, on the reasoning that vLLM
-     * serves exactly one model and lists it, and Ollama lists most-recent first.
-     * Both true, and both about servers with a handful of models.
-     *
-     * A hosted catalogue breaks it. NVIDIA's (removed in Q345) listed over a hundred, alphabetically,
-     * so the first is `01-ai/yi-large` — and pressing Test connection silently
-     * replaced a deliberately typed `nvidia/nemotron-3.5-lightning-30b-a3b` with
-     * a model the account cannot call. Measured against the live API: three
-     * `200`s with the typed model, then `404 Function not found for account`
-     * after the test overwrote it.
-     *
-     * So: keep what is there when the server lists it, and only fall back to the
-     * first when the box is empty or names something the server does not have.
-     */
-    const current = model.trim()
-    const found = current && result.models.includes(current) ? current : (result.models[0] ?? '')
-    const label = saved?.name ?? found
-    setModel(found)
-    setNameEdit(null)
-    save({ ...settings, endpoint: endpoint.trim(), model: found })
-    // Saved under the model's own name unless this address already had one the
-    // user chose. That is the "auto-saved" half: connecting is the act, and
-    // keeping the address is a consequence of it rather than a second button.
-    remember({
-      name: label,
-      endpoint,
-      model: found,
-      // Kept so the row can be loaded back whole. Never reaches the graph, so a
-      // backup file cannot carry it — see `ModelServer.apiKey`.
-      provider: settings.provider,
-      ...(settings.apiKey ? { apiKey: settings.apiKey } : {}),
-    })
-  }
-
-  /** Renaming the entry on this card renames the row in the list. */
-  const onRename = () => {
-    if (!saved) return
-    rename(saved.id, name)
-    // Back to reading the stored value, which `renameServer` may have replaced
-    // with the model id if the user blanked the field.
-    setNameEdit(null)
-  }
 
   return (
     <Shell bare={bare} tour="model" focusId="model">
@@ -313,35 +187,9 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
           className="h-9 w-full rounded-md border border-hairline bg-panel px-2.5 text-sm"
           value={settings.provider}
           onChange={(e) => {
-            const next = e.target.value as ProviderId
-            const meta = providerMeta(next)
-            /*
-             * The endpoint is replaced rather than kept. A fixed-endpoint
-             * provider ignores what is stored anyway, and carrying
-             * `http://localhost:11434` across into a Claude request would fail
-             * for a reason nobody could guess from the screen.
-             */
-            setEndpoint(meta.endpoint)
-            // Switching provider switches everything the test was about.
-            setTested(null)
-            setFailure(null)
-            /*
-             * The key is DROPPED, not carried.
-             *
-             * Keeping it looked harmless and was not: switching Anthropic to
-             * OpenAI without pasting a new one would have sent the Anthropic
-             * key to OpenAI in an `Authorization` header. A credential going to
-             * the wrong company is not a style question, and the cost of
-             * clearing it is one paste.
-             */
-            save({
-              ...settings,
-              provider: next,
-              endpoint: meta.endpoint,
-              model: '',
-              apiKey: '',
-            })
-            setModel('')
+            // Replaces the address, and drops the model and the KEY with it —
+            // see `settingsForProvider` for why the key is not carried across.
+            onProvider(e.target.value as ProviderId)
           }}
         >
           {PROVIDERS.map((p) => (
@@ -357,7 +205,10 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
         <SavedServers
           servers={shown}
           current={{ endpoint: normaliseEndpoint(endpoint), model }}
-          onLoad={onLoad}
+          onLoad={(server) => {
+            setListOpen(false)
+            onLoad(server)
+          }}
           onForget={forget}
         />
       ) : null}
@@ -425,9 +276,7 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
             onChange={(e) => {
               // A new key is a new question. Leaving the previous verdict up
               // would show "Connected" for credentials nothing has tried.
-              setTested(null)
-              setFailure(null)
-              save({ ...settings, apiKey: cleanKey(e.target.value) })
+              onKeyChange(e.target.value)
             }}
           />
         ) : null}
@@ -483,12 +332,9 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
           onChange={(e) => {
             // Typing a model id is not evidence that anything answered — which
             // is exactly the bug this replaced.
-            setTested(null)
-            setModel(e.target.value)
+            onModelChange(e.target.value)
           }}
-          onBlur={() => {
-            save({ ...settings, endpoint: endpoint.trim(), model: model.trim() })
-          }}
+          onBlur={onModelBlur}
         />
         {/* Only once there is something to name. Before that it would be a
             label for a connection that does not exist. */}
@@ -501,7 +347,7 @@ export function LocalModelPanel({ bare = false }: { bare?: boolean } = {}) {
             placeholder={model}
             hint={t('model.savedAs.hint')}
             onChange={(e) => {
-              setNameEdit(e.target.value)
+              onNameChange(e.target.value)
             }}
             onBlur={onRename}
           />

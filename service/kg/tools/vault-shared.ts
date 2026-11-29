@@ -36,9 +36,6 @@ export const applicationIds = s.optional(
   s.nullable(s.array(s.id('application'), { label: 'Filed under' })),
 )
 
-export const cleared = (value: string | undefined) =>
-  value === undefined ? undefined : value.trim() || undefined
-
 /**
  * Files a record under exactly the applications given.
  *
@@ -51,7 +48,11 @@ export const cleared = (value: string | undefined) =>
  * Absent still means "leave it where it is", or renaming a link would unfile it
  * from every application it was saved against.
  */
-export function fileUnder(ctx: ToolContext, id: NodeId, appIds: readonly NodeId[] | null | undefined) {
+export function fileUnder(
+  ctx: ToolContext,
+  id: NodeId,
+  appIds: readonly NodeId[] | null | undefined,
+) {
   if (appIds === undefined) return
 
   /*

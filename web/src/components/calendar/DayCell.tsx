@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { DraggableChip } from '@/components/calendar/EventChip'
 import { DAY_DROP_PREFIX } from '@/components/calendar/drop-target'
 import { DAY_DOT } from '@/components/calendar/marks'
-import type { TimelineItem } from '@/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { markOf } from '@/lib/timeline-visuals'
 import { cn } from '@/lib/utils'
 

@@ -16,14 +16,13 @@ import { MutableSnapshot } from '../core/snapshot'
 import { checkInvariants, validateRows } from '../core/validate'
 import { kgLog, kgWarn } from '../log'
 import type { Driver, DurableOp, Rows } from '../storage/driver'
-import type { StoredRow } from '../storage/schema'
 import type { BootResult, DurableBootOptions } from './boot'
 import { live } from './boot-live'
 import { AUDIT_CAP, readJournalRows, trimJournal } from './journal'
 import type { JournalEntry } from './journal'
 import { metaRow, opened } from './meta'
 import type { StoreMeta } from './meta'
-import { createRepository } from './repository'
+import { createRepository, journalRowOf } from './repository'
 
 /**
  * Edge rows whose ends are not in the store AT ALL — the only rows boot deletes.
@@ -158,7 +157,9 @@ export async function ready(
   // While that field was dropped on read, this was true on EVERY open: each
   // launch cleared `ops` and wrote all 200 rows back byte-identical, and said
   // 'pruned the audit log from 200 to 200 entries' while doing it.
-  const trimmedSomething = kept.some((entry, i) => entry !== history[history.length - kept.length + i])
+  const trimmedSomething = kept.some(
+    (entry, i) => entry !== history[history.length - kept.length + i],
+  )
   if ((kept.length < history.length || trimmedSomething) && keys !== undefined) {
     /*
      * Row by row, at the keys the read saw — never `clear()`.
@@ -179,7 +180,7 @@ export async function ready(
       const original = history[history.length - kept.length + index]
       const key = original === undefined ? undefined : keyOf.get(original)
       if (entry === original || key === undefined) return
-      chores.push({ kind: 'put', store: 'ops', key, value: entry as unknown as StoredRow })
+      chores.push({ kind: 'put', store: 'ops', key, value: journalRowOf(entry) })
     })
     kgLog(`pruned the audit log from ${history.length} to ${kept.length} entries`)
   } else if (kept.length < history.length || trimmedSomething) {
@@ -191,7 +192,7 @@ export async function ready(
         kind: 'put',
         store: 'ops',
         key: index + 1,
-        value: entry as unknown as StoredRow,
+        value: journalRowOf(entry),
       })
     })
     kgLog(`pruned the audit log from ${history.length} to ${kept.length} entries`)

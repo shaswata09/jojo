@@ -1,4 +1,5 @@
 import type { SVGProps } from 'react'
+import type { LucideIcon } from 'lucide-react'
 
 /**
  * The flat-design robot, rebuilt as inline SVG.
@@ -57,3 +58,18 @@ export function RobotIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   )
 }
+
+/**
+ * The same mark, typed for a slot that takes a Lucide icon.
+ *
+ * `EmptyState`, the topbar's links and the search palette's rows all declare
+ * `icon: LucideIcon` and render it as `<Icon className=… strokeWidth=… />`.
+ * The brand mark is a plain SVG component, not a `forwardRef` one, so the types
+ * do not line up. What those slots actually pass works all the same, because
+ * `RobotIcon` spreads every prop it is given onto its `<svg>`. So the cast is
+ * safe — and it lives here, once, with its reason, rather than as `RobotIcon as
+ * unknown as LucideIcon` at each of the four places that pass the robot into
+ * such a slot. A slot that began handing its icon a `ref` would be the thing
+ * to check.
+ */
+export const RobotLucideIcon = RobotIcon as unknown as LucideIcon

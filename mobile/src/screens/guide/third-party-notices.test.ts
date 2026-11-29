@@ -54,7 +54,10 @@ describe('the committed notices', () => {
     // installs it, then found the committed file stale on every push.
     expect(data.packages.some((p) => p.name === 'fsevents')).toBe(false)
     for (const p of productionTree(MOBILE)) {
-      const manifest = JSON.parse(readFileSync(`${p.dir}/package.json`, 'utf8')) as { os?: unknown; cpu?: unknown }
+      const manifest = JSON.parse(readFileSync(`${p.dir}/package.json`, 'utf8')) as {
+        os?: unknown
+        cpu?: unknown
+      }
       expect(manifest.os === undefined && manifest.cpu === undefined, p.name).toBe(true)
     }
   })
@@ -91,7 +94,7 @@ describe('the committed notices', () => {
     expect(react?.texts[0]?.text).not.toContain('Permission is hereby granted')
   })
 
-  it('include the fonts and Google\'s terms, which are neither packages nor libraries', () => {
+  it("include the fonts and Google's terms, which are neither packages nor libraries", () => {
     const headings = data.extra.map((e) => e.heading).join('\n')
     expect(headings).toMatch(/Inter and JetBrains Mono/)
     expect(headings).toMatch(/Firebase and Google Play services/)
@@ -231,9 +234,7 @@ describe('the native libraries', () => {
 
   it('point only at shared and bundled texts the file contains', () => {
     const rows: NativeNotice[] = [...android, ...ios]
-    expect(rows.filter((p) => p.shared.some((k) => !data.shared[k])).map((p) => p.name)).toEqual(
-      [],
-    )
+    expect(rows.filter((p) => p.shared.some((k) => !data.shared[k])).map((p) => p.name)).toEqual([])
     expect(
       rows.filter((p) => p.bundled.some((b) => !data.native.bundled[b])).map((p) => p.name),
     ).toEqual([])

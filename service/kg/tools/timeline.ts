@@ -26,7 +26,7 @@ import { decodeFormat, formatWire, formatWrite, normaliseFormat } from '../core/
 import { s } from '../core/schema'
 import { defineTool } from './tool'
 import type { ToolContext } from './tool'
-import { dayOf, opt } from './support'
+import { cleared, dayOf, opt } from './support'
 
 const itemId = s.id('timelineItem', { label: 'Item' })
 
@@ -72,9 +72,6 @@ const fields = {
     ),
   ),
 }
-
-const cleared = (value: string | undefined) =>
-  value === undefined ? undefined : value.trim() || undefined
 
 /**
  * Makes the item about exactly the applications given.
@@ -191,7 +188,12 @@ export const timelineItemUpdate = defineTool({
      * carries the existing spans across, so a bold word stays on that word
      * and never lands on a different one.
      */
-    const noteFormat = formatWrite(current.props.note ?? '', note, current.props.noteFormat, input.noteFormat)
+    const noteFormat = formatWrite(
+      current.props.note ?? '',
+      note,
+      current.props.noteFormat,
+      input.noteFormat,
+    )
     ctx.tx.patch<'timelineItem'>(input.id, {
       ...(input.title === undefined ? {} : { title: input.title.trim() }),
       ...(input.date === undefined ? {} : { date: input.date }),

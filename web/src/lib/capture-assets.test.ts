@@ -41,7 +41,11 @@ const NONCE = 'a1b2c3d4e5f60718293a4b5c'
 /** Token `n` as the worker and serialiser now spell it. */
 const tok = (n: number) => `__JOJO_ASSET_${NONCE}_${String(n)}__`
 
-type RealInline = (page: Page, nonce: string, deadline?: number) => Promise<{ html: string; dropped: number }>
+type RealInline = (
+  page: Page,
+  nonce: string,
+  deadline?: number,
+) => Promise<{ html: string; dropped: number }>
 
 /** The real `inline`, with every `fetch` it makes answered by `fetchImpl`. */
 function liftRealInline(fetchImpl: (href: string) => Promise<Fetched>): RealInline {
@@ -62,7 +66,10 @@ function liftInline(fetchImpl: (href: string) => Promise<Fetched>, budgetMs = 60
   const inline = liftRealInline(fetchImpl)
   return (page) =>
     inline(
-      { ...page, html: page.html.replace(/__JOJO_ASSET_(\d+)__/g, (_w, n: string) => tok(Number(n))) },
+      {
+        ...page,
+        html: page.html.replace(/__JOJO_ASSET_(\d+)__/g, (_w, n: string) => tok(Number(n))),
+      },
       NONCE,
       Date.now() + budgetMs,
     )
@@ -331,7 +338,8 @@ describe('the final sweep', () => {
 function tokeniserSource(): string {
   const at = serialiseSource.indexOf('  function cssUnescape(')
   const fn = serialiseSource.indexOf('  function queueCssUrls(')
-  if (at === -1 || fn === -1 || fn < at) throw new Error('the CSS tokeniser is not in extension/serialise.js any more')
+  if (at === -1 || fn === -1 || fn < at)
+    throw new Error('the CSS tokeniser is not in extension/serialise.js any more')
   let depth = 0
   for (let i = serialiseSource.indexOf('{', fn); i < serialiseSource.length; i += 1) {
     if (serialiseSource[i] === '{') depth += 1
@@ -430,11 +438,16 @@ describe('a quoted url() holding a ) or the other quote', () => {
       fetched.push(href)
       return Promise.resolve(
         href.endsWith('s.css')
-          ? sheet(`.a{background:url("https://cdn.test/a)b.png")}.b{background:url('https://cdn.test/c"d.png')}.c{background:url("https://cdn.test/e\\"f.png")}`)
+          ? sheet(
+              `.a{background:url("https://cdn.test/a)b.png")}.b{background:url('https://cdn.test/c"d.png')}.c{background:url("https://cdn.test/e\\"f.png")}`,
+            )
           : { ...sheet(''), blob: () => Promise.resolve({ size: 4 }) },
       )
     })
-    const result = await inline({ html: '<style>__JOJO_ASSET_0__</style>', assets: [{ href: 'https://cdn.test/s.css', kind: 'css' }] })
+    const result = await inline({
+      html: '<style>__JOJO_ASSET_0__</style>',
+      assets: [{ href: 'https://cdn.test/s.css', kind: 'css' }],
+    })
     expect(fetched).toContain('https://cdn.test/a)b.png')
     expect(fetched).toContain('https://cdn.test/c%22d.png')
     // An escaped quote is the quote itself, not a backslash in the address.
@@ -447,7 +460,12 @@ describe('a quoted url() holding a ) or the other quote', () => {
     const region = tokeniserSource()
     const queued: string[] = []
     // eslint-disable-next-line @typescript-eslint/no-implied-eval, no-new-func
-    const run = new Function('absolute', 'token', 'TOKEN', `let dropped = 0; ${region}; return queueCssUrls`)(
+    const run = new Function(
+      'absolute',
+      'token',
+      'TOKEN',
+      `let dropped = 0; ${region}; return queueCssUrls`,
+    )(
       (v: string) => new URL(v, 'https://board.test/').href,
       (href: string) => {
         queued.push(href)
@@ -455,7 +473,10 @@ describe('a quoted url() holding a ) or the other quote', () => {
       },
       '__JOJO_ASSET_x_',
     ) as (css: string, inAttribute: boolean) => string
-    const out = run(`.a{background:url("https://cdn.test/a)b.png")} .b{background:url('https://cdn.test/c"d.png')}`, false)
+    const out = run(
+      `.a{background:url("https://cdn.test/a)b.png")} .b{background:url('https://cdn.test/c"d.png')}`,
+      false,
+    )
     expect(queued).toEqual(['https://cdn.test/a)b.png', 'https://cdn.test/c%22d.png'])
     expect(out).toBe('.a{background:url("T0")} .b{background:url("T1")}')
   })
@@ -530,7 +551,10 @@ describe('inlining against a deadline', () => {
   })
 
   it('keeps what arrived in time and drops only the rest', async () => {
-    const inline = liftInline((href) => (href.endsWith('fast.css') ? Promise.resolve(sheet('body{}')) : never()), 300)
+    const inline = liftInline(
+      (href) => (href.endsWith('fast.css') ? Promise.resolve(sheet('body{}')) : never()),
+      300,
+    )
     const result = await inline({
       html: '<style>__JOJO_ASSET_0__</style><style>__JOJO_ASSET_1__</style>',
       assets: [
@@ -563,7 +587,9 @@ describe('inlining against a deadline', () => {
     // been spliced. Splicing by token index is what keeps the nested sheet.
     const inline = liftInline((href) =>
       href.endsWith('a.css')
-        ? new Promise((resolve) => setTimeout(() => resolve(sheet('@import "/b.css"; .a{color:blue}')), 30))
+        ? new Promise((resolve) =>
+            setTimeout(() => resolve(sheet('@import "/b.css"; .a{color:blue}')), 30),
+          )
         : Promise.resolve(sheet('.b{color:red}')),
     )
     const result = await inline({
@@ -607,7 +633,10 @@ describe('an asset that points at this machine or the LAN', () => {
 
   it('is dropped when a public address redirects onto it', async () => {
     const inline = liftInline((href) =>
-      Promise.resolve({ ...sheet(`a{content:"${SECRET}"}`), url: href.replace('https://cdn.example/', 'http://127.0.0.1:8931/') }),
+      Promise.resolve({
+        ...sheet(`a{content:"${SECRET}"}`),
+        url: href.replace('https://cdn.example/', 'http://127.0.0.1:8931/'),
+      }),
     )
     const result = await inline({
       html: '<style>__JOJO_ASSET_0__</style>',

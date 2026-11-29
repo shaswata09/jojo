@@ -42,8 +42,9 @@ function constant(name) {
 const headline = constant('STATUS_HEADLINE')
 
 /** Every point's label, in declaration order. */
-const labels = [...source.slice(source.indexOf('STATUS_POINTS')).matchAll(/label:\s*'((?:[^'\\]|\\.)*)'/g)]
-  .map((m) => m[1].replaceAll("\\'", "'"))
+const labels = [
+  ...source.slice(source.indexOf('STATUS_POINTS')).matchAll(/label:\s*'((?:[^'\\]|\\.)*)'/g),
+].map((m) => m[1].replaceAll("\\'", "'"))
 
 if (labels.length === 0) throw new Error('check-status: no STATUS_POINTS found to check')
 

@@ -7,18 +7,21 @@
   "engines": {
     "node": ">=22.22.0"
   },
+  "//build": "`build:bundle` is every step that makes the site, written once: gate.sh runs it with JOJO_DIST pointing at a scratch directory (vite.config.ts, spa-fallback.mjs and make-sw.mjs all read it), while CI and the Pages deploy run `build`, which type-checks first. A step added to the bundle is therefore a step the gate runs. It used to be listed a second time in gate.sh, by hand.",
   "scripts": {
-    "build": "npm run pack-extension && npm run make-pwa-icons && tsc -b && vite build && node scripts/spa-fallback.mjs && npm run make-sw",
+    "build": "tsc -b && npm run build:bundle",
+    "build:bundle": "npm run pack-extension && npm run make-pwa-icons && vite build && node scripts/spa-fallback.mjs && npm run make-sw",
     "dev": "npm run pack-extension -- --dev && vite",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "npm -w @jojo/service run lint && oxlint --config .oxlintrc.json --deny-warnings src extension && node scripts/check-outside-router.mjs",
+    "lint": "npm -w @jojo/service run lint && oxlint --config .oxlintrc.json --deny-warnings src extension scripts vite.config.ts public/jojo-bridge.mjs && node scripts/check-outside-router.mjs && node scripts/check-lib-imports.mjs",
     "make-extension-icons": "node scripts/make-extension-icons.mjs",
     "make-pwa-icons": "node scripts/make-pwa-icons.mjs",
     "make-sw": "node scripts/make-sw.mjs",
     "pack-extension": "npm run make-extension-icons && node scripts/pack-extension.mjs",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc -b --force"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

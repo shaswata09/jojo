@@ -90,7 +90,11 @@ export function WorkflowFlow({ conversation }: { conversation: Conversation }) {
   }
 
   const nodes: Node[] = layout.nodes.map((n) => ({ ...n, data: { ...n.data } }))
-  const edges: Edge[] = layout.edges.map((e) => ({ ...e, animated: false, style: { strokeWidth: 1.5 } }))
+  const edges: Edge[] = layout.edges.map((e) => ({
+    ...e,
+    animated: false,
+    style: { strokeWidth: 1.5 },
+  }))
   const drawn = conversation.workflow === undefined ? 'none' : shapeOf(conversation.workflow)
 
   return (
@@ -125,7 +129,10 @@ export function WorkflowFlow({ conversation }: { conversation: Conversation }) {
         anything unconnected may run in either order. Scored as node F1 on the tools, edge F1 on the
         arrows, and an exact match on every argument not marked <em>from</em> another call.
         {drawn === conversation.workflow?.shape ? null : (
-          <span className="text-warning"> Declared {conversation.workflow?.shape}, draws {drawn}.</span>
+          <span className="text-warning">
+            {' '}
+            Declared {conversation.workflow?.shape}, draws {drawn}.
+          </span>
         )}
       </p>
     </div>

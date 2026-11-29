@@ -11,14 +11,15 @@ import { TextField } from '@/components/ui/Field'
 import { Sheet } from '@/components/ui/Sheet'
 import { Divider } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import type { VaultFile } from '@jojo/service/data/vault'
-import { displayName } from '@jojo/service/data/seed'
+import type { VaultFile } from '@jojo/service/core/model'
+import { displayName } from '@jojo/service/core/model'
 import { ApplicationPickerSheet } from '@/components/common/ApplicationPickerSheet'
 import { PageViewer } from '@/screens/vault/PageViewer'
 import { FILE_KIND_ICON } from '@/lib/files'
 import { useApplications, useVault } from '@/lib/store-context'
 import { capitalize } from '@/lib/text'
 import { useToast } from '@/lib/toast-context'
+import { announceRefusal } from '@/lib/write-result'
 import { s } from '@/theme/styles'
 import { useColors } from '@/theme/theme-context'
 import { space } from '@/theme/tokens'
@@ -127,7 +128,7 @@ export function FileViewer({
    */
   const onFileUnder = (applicationIds: string[]) => {
     const before = file.applicationIds
-    updateFile(file.id, { applicationIds })
+    if (announceRefusal(updateFile(file.id, { applicationIds }), toast)) return
     const chosen = applicationIds.map((id) => byId.get(id)).filter((a) => a !== undefined)
     toast({
       title: capitalize(domain.filedUnder(chosen.map(displayName))),
@@ -141,7 +142,9 @@ export function FileViewer({
 
   const saveNote = () => {
     const before = file.note
-    updateFile(file.id, { note: note.trim() || undefined })
+    // Refused: the field stays open with what was typed, rather than closing
+    // under "Note saved".
+    if (announceRefusal(updateFile(file.id, { note: note.trim() || undefined }), toast)) return
     setEditingNote(false)
     toast({
       title: t('fileViewer.toast.noteSaved'),

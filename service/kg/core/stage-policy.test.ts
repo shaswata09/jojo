@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Application, Stage } from '../../data/seed'
+import type { Application, Stage } from './model'
 import {
   RESPOND_BY_FLOOR_DAYS,
   buildStageItem,
@@ -84,7 +84,9 @@ describe('buildStagePatch', () => {
 
   it('keeps the confirmation reference on the record, where the next stage move cannot overwrite it', () => {
     const a = app()
-    expect(buildStagePatch(a, 'submitted', draftFor(a, { reference: ' AB-9 ' })).confirmationRef).toBe('AB-9')
+    expect(
+      buildStagePatch(a, 'submitted', draftFor(a, { reference: ' AB-9 ' })).confirmationRef,
+    ).toBe('AB-9')
     // A blank reference writes nothing, so it cannot clear one recorded earlier.
     expect(buildStagePatch(a, 'submitted', draftFor(a))).not.toHaveProperty('confirmationRef')
   })

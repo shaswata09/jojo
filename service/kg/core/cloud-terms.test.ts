@@ -29,7 +29,9 @@ describe('cloudTerms', () => {
 
   it('keeps the "different bargain", which the phone had lost, for every provider', () => {
     for (const p of PROVIDERS.filter((x) => x.cloud)) {
-      expect(flat(cloudTerms(p)), p.id).toContain('a different bargain from the local option, not a worse one')
+      expect(flat(cloudTerms(p)), p.id).toContain(
+        'a different bargain from the local option, not a worse one',
+      )
     }
   })
 
@@ -157,7 +159,12 @@ describe('cloudTerms: translated, not English in every language', () => {
   it('asks only for keys the English catalog has', () => {
     const missing: string[] = []
     const lookup = (key: string) =>
-      key.split('.').reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], CLOUD_TERMS_EN)
+      key
+        .split('.')
+        .reduce<unknown>(
+          (at, part) => (at as Record<string, unknown> | undefined)?.[part],
+          CLOUD_TERMS_EN,
+        )
     for (const p of PROVIDERS.filter((x) => x.cloud)) {
       cloudTerms(p, (key) => {
         if (typeof lookup(key) !== 'string') missing.push(key)

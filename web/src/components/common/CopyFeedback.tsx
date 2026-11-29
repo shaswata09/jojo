@@ -2,6 +2,15 @@ import { Ban, Check, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 /**
+ * How long the copied confirmation stays up, for every copy button in the app.
+ *
+ * Here beside the appearance it times, because every caller that needs the
+ * number already draws this component. It was `1600` in five files, four of
+ * them with a comment saying it matched one of the others.
+ */
+export const COPIED_MS = 1600
+
+/**
  * The icon and word a copy button shows, for all three of them.
  *
  * There are three copy buttons in the app — a Vault snippet, the draft dialog,

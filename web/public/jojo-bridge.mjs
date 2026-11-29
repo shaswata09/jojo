@@ -286,7 +286,8 @@ export function createBridge({
 
   async function onMcp(req, res) {
     // A browser always sends Origin; an MCP client never does. See the header.
-    if (req.headers.origin !== undefined) return send(res, 403, { error: 'Browsers may not call this.' })
+    if (req.headers.origin !== undefined)
+      return send(res, 403, { error: 'Browsers may not call this.' })
     if (!tokenMatches(token, req.headers.authorization)) {
       return send(res, 401, { error: 'The token does not match the one jojo shows in Settings.' })
     }
@@ -297,7 +298,8 @@ export function createBridge({
 
     const body = await readJson(req)
     if (!body.ok) {
-      const why = body.status === 413 ? 'That message is too large.' : 'That was not a JSON-RPC message.'
+      const why =
+        body.status === 413 ? 'That message is too large.' : 'That was not a JSON-RPC message.'
       return refuse(req, res, body.status, rpcError(null, why))
     }
     const message = body.value
@@ -434,7 +436,12 @@ export function createBridge({
       wasAttached = false
       log('jojo disconnected — the tab was closed, or the link was turned off.')
     }
-    return { attached: now, polling: parked !== null, queued: queue.length, inflight: inflight.size }
+    return {
+      attached: now,
+      polling: parked !== null,
+      queued: queue.length,
+      inflight: inflight.size,
+    }
   }
 
   return { handle, state }
@@ -470,7 +477,9 @@ function main() {
   }
   if (port !== DEFAULT_PORT) {
     // Kept for testing. jojo, its extension and Settings all dial 3002.
-    console.error(`Note: jojo only connects on port ${String(DEFAULT_PORT)}; on ${String(port)} it will not find this.`)
+    console.error(
+      `Note: jojo only connects on port ${String(DEFAULT_PORT)}; on ${String(port)} it will not find this.`,
+    )
   }
 
   const bridge = createBridge({ token, port, log: (line) => console.log(line) })
@@ -489,7 +498,9 @@ function main() {
   })
   server.listen(port, '127.0.0.1', () => {
     console.log(`jojo-bridge is listening on http://127.0.0.1:${String(port)}/mcp`)
-    console.log('Waiting for jojo — open it in your browser and turn on "Connect from an MCP client" in Settings.')
+    console.log(
+      'Waiting for jojo — open it in your browser and turn on "Connect from an MCP client" in Settings.',
+    )
     console.log('Leave this window open while you use it. Ctrl+C stops it.')
   })
   // Notices a tab that went away, so the status line above stays true.

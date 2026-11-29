@@ -26,7 +26,7 @@
  * on screen rather than being shadowed by a copy of what used to be there.
  */
 
-import type { ProfileText } from '@jojo/service/data/profile'
+import type { ProfileText } from '@jojo/service/core/model'
 
 /**
  * Whether two profile records say the same thing.

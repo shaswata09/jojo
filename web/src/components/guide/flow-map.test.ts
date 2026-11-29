@@ -10,7 +10,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { CHANNELS, CONTROL_FLOWS, FLOW_LAYERS, flowMapPaths, flowSteps, tabForKey } from './flow-map'
+import {
+  CHANNELS,
+  CONTROL_FLOWS,
+  FLOW_LAYERS,
+  flowMapPaths,
+  flowSteps,
+  tabForKey,
+} from './flow-map'
 import type { ControlFlow } from './flow-map'
 import { hasForwardCycle } from './flow-layout'
 
@@ -22,7 +29,7 @@ const listed = import.meta.glob(
     '../../../../web/extension/worker/*.js',
     '../../../../mobile/{src,scripts}/**/*.{ts,tsx,mjs}',
     '../../../../mobile/App.tsx',
-    '../../../../jojo-bridge.mjs',
+    '../../../../web/public/jojo-bridge.mjs',
     '../../../../gate.sh',
     '../../../../.github/workflows/ci.yml',
   ],
@@ -39,7 +46,9 @@ const listed = import.meta.glob(
  */
 const HERE = ['web', 'src', 'components', 'guide']
 const repoPath = (key: string) => {
-  const parts = key.startsWith('/') ? ['web', ...key.slice(1).split('/')] : [...HERE, ...key.split('/')]
+  const parts = key.startsWith('/')
+    ? ['web', ...key.slice(1).split('/')]
+    : [...HERE, ...key.split('/')]
   const out: string[] = []
   for (const part of parts) {
     if (part === '..') out.pop()
@@ -69,7 +78,8 @@ describe('the control flow map', () => {
   it('draws every node in a layer the map defines', () => {
     const layers = new Set(FLOW_LAYERS.map((layer) => layer.id))
     for (const flow of CONTROL_FLOWS) {
-      for (const node of flow.nodes) expect(layers.has(node.layer), `${flow.id}/${node.id}`).toBe(true)
+      for (const node of flow.nodes)
+        expect(layers.has(node.layer), `${flow.id}/${node.id}`).toBe(true)
     }
   })
 })
@@ -152,7 +162,10 @@ describe('the charts say what the code does', () => {
     const f = flow('from-link')
     for (const id of ['capture', 'gate']) {
       expect(kindOf(f, id), id).toBe('decision')
-      expect(exits(f, id).some((e) => kindOf(f, e.to) === 'stop'), id).toBe(true)
+      expect(
+        exits(f, id).some((e) => kindOf(f, e.to) === 'stop'),
+        id,
+      ).toBe(true)
     }
     // And the reader's fetch, which `convertUrl` can fail the same way.
     expect(exits(f, 'fetch').some((e) => kindOf(f, e.to) === 'stop')).toBe(true)
@@ -180,7 +193,10 @@ describe('the charts say what the code does', () => {
   it('Creating: the duplicate prompt offers all four of its buttons', () => {
     const labels = exits(flow('create-web'), 'confirm').map((e) => e.label ?? '')
     for (const word of ['open', 'discard', 'edit instead', 'add anyway']) {
-      expect(labels.some((l) => l.toLowerCase().includes(word)), word).toBe(true)
+      expect(
+        labels.some((l) => l.toLowerCase().includes(word)),
+        word,
+      ).toBe(true)
     }
   })
 })
@@ -207,7 +223,11 @@ describe('a chart as text', () => {
       {
         id: 'b',
         text: 'Decision: Good? In web/b.ts',
-        exits: ['no: step 3, Refused', 'yes: step 4, Done', 'retry: step 1, Begin (back to an earlier step)'],
+        exits: [
+          'no: step 3, Refused',
+          'yes: step 4, Done',
+          'retry: step 1, Begin (back to an earlier step)',
+        ],
       },
       { id: 'c', text: 'Stops here: Refused. In web/c.ts', exits: ['The journey stops here.'] },
       { id: 'd', text: 'End: Done. In web/d.ts', exits: ['The journey ends here.'] },
@@ -237,7 +257,8 @@ describe('the journey tabs', () => {
   })
 
   it('leave every other key alone, so Tab still leaves the list', () => {
-    for (const key of ['Tab', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'a']) expect(tabForKey(key, 2, 6)).toBeNull()
+    for (const key of ['Tab', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'a'])
+      expect(tabForKey(key, 2, 6)).toBeNull()
     expect(tabForKey('ArrowRight', 0, 0)).toBeNull()
   })
 })

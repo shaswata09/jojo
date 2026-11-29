@@ -54,7 +54,6 @@ const failures = rows.filter((r) => !r.pass)
 const models = [...new Set(summary.map((s) => s.model))]
 
 export function ToolEvalTable() {
-
   return (
     <div>
       <div className="overflow-x-auto">
@@ -135,8 +134,8 @@ export function ToolEvalTable() {
           (report as { measured?: Record<string, string> }).measured,
           (m) => summary.find((s) => s.model === m)?.label ?? m,
         )}{' '}
-        against {serversText(models.length)}.
-        Re-running the evaluation is what updates this table — the numbers are generated, not typed.
+        against {serversText(models.length)}. Re-running the evaluation is what updates this table —
+        the numbers are generated, not typed.
       </p>
     </div>
   )

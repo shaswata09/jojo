@@ -171,7 +171,10 @@ describe('a reply that stopped mid-answer', () => {
 })
 
 describe('what the model is shown', () => {
-  const joined = (b: ChecklistBrief) => checklistMessages(b).map((m) => m.content).join('\n')
+  const joined = (b: ChecklistBrief) =>
+    checklistMessages(b)
+      .map((m) => m.content)
+      .join('\n')
 
   it('carries the existing list, marking what is already done', () => {
     const text = joined({

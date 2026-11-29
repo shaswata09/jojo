@@ -38,7 +38,8 @@ export type CvSection = { readonly heading: string; readonly text: string }
  * section heading would split a publication list into forty sections of one
  * line each.
  */
-const HEADING = /^(?:#{1,6}\s+(?<hash>.+?)\s*|\*\*(?<bold>[^*]{1,60})\*\*\s*|(?<caps>[A-Z][A-Z0-9 &/,'()-]{2,59}))$/
+const HEADING =
+  /^(?:#{1,6}\s+(?<hash>.+?)\s*|\*\*(?<bold>[^*]{1,60})\*\*\s*|(?<caps>[A-Z][A-Z0-9 &/,'()-]{2,59}))$/
 
 /** Anything before the first heading: a name, contact details, a summary. */
 const PREAMBLE = 'Top of the document'

@@ -7,7 +7,8 @@ import { fromReactKey, shouldSend } from '@/lib/composer-keys'
 import { vaultPath } from '@/lib/links'
 import { useToast } from '@/lib/toast-context'
 import { useVault } from '@jojo/service/react/use-vault'
-import { COPIED_MS, scriptById, scriptedExchange } from './scripts'
+import { COPIED_MS } from '@/components/common/CopyFeedback'
+import { scriptById, scriptedExchange } from './scripts'
 import type { Message } from './scripts'
 
 /** The scripted panel's conversation: the canned exchange, copy, save to snippets, clear. */

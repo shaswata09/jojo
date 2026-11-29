@@ -83,7 +83,13 @@ describe('tagIndexOf and sameTagging', () => {
   let clock = Date.UTC(2026, 10, 14)
   const node = <T extends NodeType>(type: T, props: NodePropsByType[T]): StoredNode<T> => {
     clock += 1
-    return { id: newNodeId(type, clock), type, props, createdAt: NOW, updatedAt: NOW } as StoredNode<T>
+    return {
+      id: newNodeId(type, clock),
+      type,
+      props,
+      createdAt: NOW,
+      updatedAt: NOW,
+    } as StoredNode<T>
   }
   const tag = (from: StoredNode, to: StoredNode): StoredEdge => ({
     id: edgeId(from.id, 'TAGS', to.id),
@@ -102,7 +108,10 @@ describe('tagIndexOf and sameTagging', () => {
   const baylor = node('organisation', { slug: 'baylor', name: 'Baylor' })
 
   it('answers who carries what', () => {
-    const g = MutableSnapshot.from([referral, remote, rice, baylor], [tag(referral, rice), tag(remote, rice)])
+    const g = MutableSnapshot.from(
+      [referral, remote, rice, baylor],
+      [tag(referral, rice), tag(remote, rice)],
+    )
     const index = tagIndexOf(g)
     expect([...(index.onRecord.get(rice.id) ?? [])].sort()).toEqual([referral.id, remote.id].sort())
     expect(index.onRecord.get(baylor.id)).toBeUndefined()
@@ -143,7 +152,10 @@ describe('tagIndexOf and sameTagging', () => {
  */
 describe('removalOf', () => {
   it('carries the refusal, and an undo that does nothing, when the tool said no', () => {
-    const removal = removalOf({ ok: false, errors: [{ path: 'id', message: 'No such keyword.' }] } as never)
+    const removal = removalOf({
+      ok: false,
+      errors: [{ path: 'id', message: 'No such keyword.' }],
+    } as never)
     expect(removal.ok).toBe(false)
     expect(removal.refusal).toBe('No such keyword.')
     expect(() => removal.restore()).not.toThrow()

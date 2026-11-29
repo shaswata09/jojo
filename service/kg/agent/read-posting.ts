@@ -35,6 +35,7 @@ import { ROLES, SOURCES } from '../core/model'
 import { foldName } from '../core/ref'
 import { s } from '../core/schema'
 import type { Application, RoleTag, Source } from '../core/model'
+import { NO_REPLY } from '../core/job-reasons'
 import { firstJsonObject } from '../core/json-reply'
 import type { ChatMessage } from '../core/model-server'
 
@@ -268,7 +269,10 @@ export function postingTextFromHtml(html: string): string {
   for (const tag of NOT_THE_POSTING) {
     // `(?![\w-])`, not `\b`: a hyphen is a word boundary, so `<svg\b` opened
     // on `<svg-icon>` and erased the posting up to the next real `</svg>` (R28).
-    page = page.replace(new RegExp(`<${tag}(?![\\w-])${ATTRS}>[\\s\\S]*?</${tag}(?![\\w-])\\s*>`, 'gi'), ' ')
+    page = page.replace(
+      new RegExp(`<${tag}(?![\\w-])${ATTRS}>[\\s\\S]*?</${tag}(?![\\w-])\\s*>`, 'gi'),
+      ' ',
+    )
   }
   const main = /<main(?![\w-])[^>]*>([\s\S]*)<\/main\s*>/i.exec(page)?.[1]
   if (main !== undefined) {
@@ -651,7 +655,7 @@ export async function askForPosting(
   ask: () => Promise<string | null>,
   attempts = 2,
 ): Promise<PostingRead & { readonly attempts: number }> {
-  let last: PostingRead = { ok: false, reason: 'The model answered with nothing at all.' }
+  let last: PostingRead = { ok: false, reason: NO_REPLY }
   for (let attempt = 1; attempt <= Math.max(1, attempts); attempt += 1) {
     const reply = await ask()
     // Not a parse failure, so not something a second draw fixes: an empty

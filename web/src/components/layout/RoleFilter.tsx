@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
-import type { RoleTag } from '@/data/seed'
+import type { RoleTag } from '@jojo/service/core/model'
 import { useRoleVocabulary } from '@jojo/service/react/use-roles'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { useRoles } from '@/lib/roles-context'

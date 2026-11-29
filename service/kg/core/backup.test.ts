@@ -44,7 +44,13 @@ const node = (id: string): StoredNode =>
   }) as unknown as StoredNode
 
 const edge = (from: string, to: string): StoredEdge =>
-  ({ id: `${from}|FILED_UNDER|${to}`, rel: 'FILED_UNDER', from, to, attrs: {} }) as unknown as StoredEdge
+  ({
+    id: `${from}|FILED_UNDER|${to}`,
+    rel: 'FILED_UNDER',
+    from,
+    to,
+    attrs: {},
+  }) as unknown as StoredEdge
 
 describe('base64, which has to be exact', () => {
   it('round-trips every byte value', () => {
@@ -291,7 +297,10 @@ describe('what a restore confirmation promises about documents', () => {
 
   it('says every document goes when the backup carries each record its document', () => {
     expect(
-      replacesClause(plan([file('file:a')], [{ path: 'Documents/file:a__CV.pdf', data: new Uint8Array(1) }]), 'here'),
+      replacesClause(
+        plan([file('file:a')], [{ path: 'Documents/file:a__CV.pdf', data: new Uint8Array(1) }]),
+        'here',
+      ),
     ).toBe('Restoring replaces every record and every document here')
   })
 

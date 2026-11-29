@@ -213,8 +213,9 @@ describe('arranging the same records again', () => {
   })
 
   it('does not fall over on a graph of one node, or none', () => {
-    expect(createSim([{ id: 'a', radius: 6, degree: 0 }], [], 960, 620, undefined, 4).nodes)
-      .toHaveLength(1)
+    expect(
+      createSim([{ id: 'a', radius: 6, degree: 0 }], [], 960, 620, undefined, 4).nodes,
+    ).toHaveLength(1)
     expect(createSim([], [], 960, 620, undefined, 4).nodes).toHaveLength(0)
   })
 })

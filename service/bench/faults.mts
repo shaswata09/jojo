@@ -200,7 +200,9 @@ export function faultCall(call: ToolCall, rate: number, rng: Prng): Faulted {
   // so which calls a seed touches is a function of the call sequence rather
   // than of how many earlier calls happened to be faulted.
   if (rng() >= rate) return { call, faults: [] }
-  const applicable = FAULT_KINDS.filter((k) => candidates(k, call.args as Record<string, unknown>).length > 0)
+  const applicable = FAULT_KINDS.filter(
+    (k) => candidates(k, call.args as Record<string, unknown>).length > 0,
+  )
   const kind = applicable[Math.floor(rng() * applicable.length)] as FaultKind
   return { call: apply(kind, call, call.args), faults: [kind] }
 }

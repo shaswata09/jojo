@@ -192,7 +192,7 @@ export function useAgent({
    * the same tools from an outside client — see `use-tool-host.ts` for why
    * every one of them is a getter rather than a captured value.
    */
-  const host = useToolHost(convert)
+  const host = useToolHost({ convert })
 
   const send = useCallback(
     (prompt: string) => {

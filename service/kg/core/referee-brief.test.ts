@@ -33,7 +33,11 @@ describe('parseHighlights', () => {
   })
 
   it('accepts a list too, and splits inside its items', () => {
-    expect(parseHighlights(['teaching', 'grants, outreach'])).toEqual(['teaching', 'grants', 'outreach'])
+    expect(parseHighlights(['teaching', 'grants, outreach'])).toEqual([
+      'teaching',
+      'grants',
+      'outreach',
+    ])
   })
 
   it('caps the count and cuts an over-long phrase rather than refusing it', () => {
@@ -121,7 +125,9 @@ describe('briefsWithin and briefFor', () => {
   ]
 
   it('shows only briefs for applications still filed', () => {
-    expect(briefsWithin(stored, new Set(['a']))).toEqual([{ applicationId: 'a', highlights: ['teaching'] }])
+    expect(briefsWithin(stored, new Set(['a']))).toEqual([
+      { applicationId: 'a', highlights: ['teaching'] },
+    ])
     expect(briefsWithin(undefined, new Set(['a']))).toEqual([])
   })
 

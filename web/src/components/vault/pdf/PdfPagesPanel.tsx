@@ -19,7 +19,7 @@ import { useDroppedPdfs, type PdfDelivery } from './use-dropped-pdfs'
 import { PdfSaveBar } from './PdfSaveBar'
 import { PdfThumb } from './PdfThumb'
 import { asChoice, usePdfFiles, type PdfChoice } from './use-pdf-files'
-import type { FileBucket } from '@/data/vault'
+import type { FileBucket } from '@jojo/service/core/model'
 import { fileBucketLabel } from '@/components/vault/files/bucket-label'
 
 /**

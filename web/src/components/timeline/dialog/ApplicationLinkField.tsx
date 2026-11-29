@@ -12,8 +12,8 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { displayName } from '@/data/seed'
-import type { Application } from '@/data/seed'
+import { displayName } from '@jojo/service/core/model'
+import type { Application } from '@jojo/service/core/model'
 import { appPath, hrefOutsideRouter, isPlainLeftClick } from '@/lib/links'
 
 /**

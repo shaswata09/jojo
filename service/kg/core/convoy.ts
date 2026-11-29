@@ -38,6 +38,7 @@
  * counters cannot collide either.
  */
 
+import { ascii, concatBytes, u32be } from './bytes'
 import type { Secrets } from './secrets'
 
 /** Domain separation, and the version both ends must agree on. */
@@ -77,12 +78,6 @@ export type ConvoyOutcome =
   /** Arrived after the transfer already finished. */
   | 'finished'
 
-const ascii = (text: string): Uint8Array => {
-  const out = new Uint8Array(text.length)
-  for (let i = 0; i < text.length; i += 1) out[i] = text.charCodeAt(i) & 0x7f
-  return out
-}
-
 /**
  * What each chunk commits to, beyond its own bytes.
  *
@@ -95,10 +90,7 @@ function aad(seq: number, final: boolean): Uint8Array {
   const out = new Uint8Array(label.byteLength + AAD_BYTES)
   out.set(label, 0)
   const at = label.byteLength
-  out[at] = (seq >>> 24) & 0xff
-  out[at + 1] = (seq >>> 16) & 0xff
-  out[at + 2] = (seq >>> 8) & 0xff
-  out[at + 3] = seq & 0xff
+  out.set(u32be(seq), at)
   out[at + 4] = final ? 1 : 0
   return out
 }
@@ -113,10 +105,7 @@ function aad(seq: number, final: boolean): Uint8Array {
  */
 function nonceFor(seq: number): Uint8Array {
   const out = new Uint8Array(12)
-  out[8] = (seq >>> 24) & 0xff
-  out[9] = (seq >>> 16) & 0xff
-  out[10] = (seq >>> 8) & 0xff
-  out[11] = seq & 0xff
+  out.set(u32be(seq), 8)
   return out
 }
 
@@ -208,13 +197,7 @@ export function createConvoyReceiver(secrets: Secrets, key: Uint8Array): ConvoyR
 
   const payload = (): Uint8Array | null => {
     if (!done) return null
-    const out = new Uint8Array(bytes)
-    let at = 0
-    for (const part of held) {
-      out.set(part, at)
-      at += part.byteLength
-    }
-    return out
+    return concatBytes(held)
   }
 
   return { accept, progress, payload }

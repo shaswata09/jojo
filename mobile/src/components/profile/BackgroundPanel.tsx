@@ -25,6 +25,7 @@ import { useGraph, useKg } from '@jojo/service/react/kg-context'
 import { requestProfileRead } from '@jojo/service/react/profile-read-request'
 import { useRun } from '@jojo/service/react/use-tool'
 import { useToast } from '@/lib/toast-context'
+import { announceRefusal } from '@/lib/write-result'
 import { useModelSettings } from '@/lib/model-settings-context'
 import { useColors } from '@/theme/theme-context'
 import { space } from '@/theme/tokens'
@@ -174,15 +175,19 @@ function EntrySheet({
     if (initial === null) {
       const entry = addEntryFrom(draft)
       const result = run('profile.background.add', { background: [entry] })
+      // Refused: said in the tool's words by the one helper every screen uses
+      // (`lib/write-result.ts`), and the sheet stays open with what was typed.
+      if (!result.ok) {
+        announceRefusal(result, toast)
+        return
+      }
       toast({
-        title: result.ok ? t('background.added', { title: entry.title }) : t('background.notSaved'),
-        ...(result.ok
-          ? result.undo
-            ? { action: { label: t('common:actions.undo'), onPress: result.undo } }
-            : {}
-          : { description: result.errors[0]?.message, tone: 'danger' as const }),
+        title: t('background.added', { title: entry.title }),
+        ...(result.undo
+          ? { action: { label: t('common:actions.undo'), onPress: result.undo } }
+          : {}),
       })
-      if (result.ok) onClose()
+      onClose()
       return
     }
     if (patch === null) {
@@ -190,17 +195,15 @@ function EntrySheet({
       return
     }
     const result = run('profile.background.update', { id: initial.id, ...patch })
+    if (!result.ok) {
+      announceRefusal(result, toast)
+      return
+    }
     toast({
-      title: result.ok
-        ? t('background.updated', { title: draft.title.trim() || initial.title })
-        : t('background.notSaved'),
-      ...(result.ok
-        ? result.undo
-          ? { action: { label: t('common:actions.undo'), onPress: result.undo } }
-          : {}
-        : { description: result.errors[0]?.message, tone: 'danger' as const }),
+      title: t('background.updated', { title: draft.title.trim() || initial.title }),
+      ...(result.undo ? { action: { label: t('common:actions.undo'), onPress: result.undo } } : {}),
     })
-    if (result.ok) onClose()
+    onClose()
   }
 
   return (
@@ -359,8 +362,12 @@ export function BackgroundPanel() {
   const remove = (entry: Background) => {
     const result = run('profile.background.delete', { id: entry.id })
     setConfirming(null)
+    if (!result.ok) {
+      announceRefusal(result, toast)
+      return
+    }
     toast({
-      title: result.ok ? t('background.removed', { title: entry.title }) : t('background.notSaved'),
+      title: t('background.removed', { title: entry.title }),
       /*
        * The undo the tool handed back, which was being thrown away.
        *
@@ -369,11 +376,7 @@ export function BackgroundPanel() {
        * unrecoverable — and the confirmation sheet in front of it is not a
        * substitute, because the sheet is what people learn to tap through.
        */
-      ...(result.ok
-        ? result.undo
-          ? { action: { label: t('common:actions.undo'), onPress: result.undo } }
-          : {}
-        : { description: result.errors[0]?.message, tone: 'danger' as const }),
+      ...(result.undo ? { action: { label: t('common:actions.undo'), onPress: result.undo } } : {}),
     })
   }
 

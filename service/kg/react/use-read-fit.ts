@@ -1,9 +1,12 @@
-import { useCallback } from 'react'
+import { useMemo } from 'react'
 import { readingOn } from '../core/fit-reading'
+import { NO_REPLY } from '../core/job-reasons'
 import { readRequirements, requirementMessages } from '../agent/read-requirements'
 import type { Requirement } from '../core/assess'
 import type { NodeId } from '../core/model'
 import type { ModelSettings } from '../core/provider'
+import type { Repository } from '../repo/repository'
+import type { ToolRuntime } from '../tools/runtime'
 import { useKg } from './kg-context'
 import type { ReadCvDeps } from './use-read-cv'
 import type { Cancellation } from '../agent/loop'
@@ -91,102 +94,129 @@ export type ReadFitOptions<S extends Cancellation = Cancellation> = {
  */
 const TOO_SHORT = 200
 
+/**
+ * Where the reading is looked for and where it is kept: the store, and the
+ * tool runtime that writes to it. `useReadFit` hands over the provider's; a
+ * test hands over its own. Narrowed to the one method each is used for, so
+ * what this job can do to a store is readable off its type.
+ */
+export type ReadFitStore = {
+  repo: Pick<Repository, 'getSnapshot'>
+  runtime: Pick<ToolRuntime, 'run'>
+}
+
+/**
+ * The read itself, over an injected model turn, document reader and store — a
+ * plain function, for the reason `readCvWith` gives: what it asks the model,
+ * and what it does and does not write, can be tested without rendering
+ * anything (D20). It was the body of a `useCallback` inside `useReadFit`, which
+ * nothing in this package could call. `useReadFit` below only keeps its
+ * identity stable for as long as its dependencies are.
+ */
+export function readFitWith<S extends Cancellation>({
+  turn,
+  readDocument,
+  repo,
+  runtime,
+}: ReadFitDeps<S> & ReadFitStore): (options: ReadFitOptions<S>) => Promise<FitOutcome> {
+  return async ({
+    fileId,
+    name,
+    settings,
+    force = false,
+    onStep,
+    signal,
+  }: ReadFitOptions<S>): Promise<FitOutcome> => {
+    /*
+     * `repo.getSnapshot()` rather than a rendered graph, for the reason
+     * `read-back.ts` gives: this runs from an effect, after the render that
+     * decided to call it, and a prewarm calls it with no render at all.
+     */
+    const held = readingOn(repo.getSnapshot().node(fileId as NodeId, 'file'))
+    /*
+     * A CLEARED reading stops this too, and that is the whole point of the
+     * tombstone rather than an accident of the check.
+     *
+     * The panel never asks about a cleared posting — `nextFitAction` answers
+     * "nothing" — but the panel is not the only caller. Both apps prewarm from
+     * the create form, unasked, and a prewarm that read past a clear would
+     * quietly re-read a posting the person had discarded and overwrite the
+     * tombstone with a fresh verdict. `force` is the one way past, and only a
+     * person pressing Re-run sets it.
+     *
+     * The empty list a cleared reading hands back is right for every caller:
+     * the prewarm discards its result, and nothing else reaches here without
+     * `force`.
+     */
+    if (!force && held !== undefined) {
+      return { ok: true, requirements: held.requirements, cached: true }
+    }
+
+    /* ----------------------------- 1. read ----------------------------- */
+    onStep?.('reading')
+    const document = await readDocument(fileId)
+    if (!document.ok) return { ok: false, step: 'reading', reason: document.reason }
+
+    if (document.markdown.trim().length < TOO_SHORT) {
+      return {
+        ok: false,
+        step: 'reading',
+        reason: `${name} came back nearly empty. A board that renders with JavaScript sends a blank shell to anything but a browser, and that is what was saved.`,
+      }
+    }
+
+    /* ----------------------------- 2. ask ------------------------------ */
+    onStep?.('asking')
+    const reply = await turn(settings, requirementMessages(name, document.markdown), [], signal)
+    if (!reply.ok) return { ok: false, step: 'asking', reason: reply.reason }
+    if (reply.text === null || reply.text.trim() === '') {
+      return { ok: false, step: 'asking', reason: NO_REPLY }
+    }
+
+    const read = readRequirements(reply.text)
+    if (!read.ok) return { ok: false, step: 'asking', reason: read.reason }
+
+    /* ---------------------------- 3. keep ------------------------------ */
+    /*
+     * The write's result IS checked, and that is a consequence of storing the
+     * reading rather than caution.
+     *
+     * The panels render from the graph now — that is what makes an answer
+     * survive a reload — so a refused write is not a lost head start, it is a
+     * blank card under a read that worked, with no error and nothing to press.
+     * The realistic refusal is the document being deleted while the model was
+     * thinking; whatever it is, the person needs to be told, and `Try again`
+     * is exactly the right control to be looking at.
+     */
+    const kept = runtime.run('fit.reading.set', {
+      fileId: fileId as NodeId,
+      requirements: read.requirements.map((r) => ({ text: r.text, essential: r.essential })),
+      model: settings.model,
+      // `dropped`, not `skipped.length`: the notes are prose and one of them
+      // can stand for nine entries or for none. See `RequirementsRead`.
+      ...(read.dropped === 0 ? {} : { skipped: read.dropped }),
+    })
+    if (!kept.ok) {
+      return {
+        ok: false,
+        step: 'asking',
+        reason:
+          kept.errors[0]?.message ??
+          `${name} was read, but the reading could not be saved against it.`,
+      }
+    }
+
+    return { ok: true, requirements: read.requirements, cached: false }
+  }
+}
+
 export function useReadFit<S extends Cancellation>({
   turn,
   readDocument,
 }: ReadFitDeps<S>): (options: ReadFitOptions<S>) => Promise<FitOutcome> {
   const { repo, runtime } = useKg()
-
-  return useCallback(
-    async ({
-      fileId,
-      name,
-      settings,
-      force = false,
-      onStep,
-      signal,
-    }: ReadFitOptions<S>): Promise<FitOutcome> => {
-      /*
-       * `repo.getSnapshot()` rather than a rendered graph, for the reason
-       * `read-back.ts` gives: this runs from an effect, after the render that
-       * decided to call it, and a prewarm calls it with no render at all.
-       */
-      const held = readingOn(repo.getSnapshot().node(fileId as NodeId, 'file'))
-      /*
-       * A CLEARED reading stops this too, and that is the whole point of the
-       * tombstone rather than an accident of the check.
-       *
-       * The panel never asks about a cleared posting — `nextFitAction` answers
-       * "nothing" — but the panel is not the only caller. Both apps prewarm from
-       * the create form, unasked, and a prewarm that read past a clear would
-       * quietly re-read a posting the person had discarded and overwrite the
-       * tombstone with a fresh verdict. `force` is the one way past, and only a
-       * person pressing Re-run sets it.
-       *
-       * The empty list a cleared reading hands back is right for every caller:
-       * the prewarm discards its result, and nothing else reaches here without
-       * `force`.
-       */
-      if (!force && held !== undefined) {
-        return { ok: true, requirements: held.requirements, cached: true }
-      }
-
-      /* ----------------------------- 1. read ----------------------------- */
-      onStep?.('reading')
-      const document = await readDocument(fileId)
-      if (!document.ok) return { ok: false, step: 'reading', reason: document.reason }
-
-      if (document.markdown.trim().length < TOO_SHORT) {
-        return {
-          ok: false,
-          step: 'reading',
-          reason: `${name} came back nearly empty. A board that renders with JavaScript sends a blank shell to anything but a browser, and that is what was saved.`,
-        }
-      }
-
-      /* ----------------------------- 2. ask ------------------------------ */
-      onStep?.('asking')
-      const reply = await turn(settings, requirementMessages(name, document.markdown), [], signal)
-      if (!reply.ok) return { ok: false, step: 'asking', reason: reply.reason }
-      if (reply.text === null || reply.text.trim() === '') {
-        return { ok: false, step: 'asking', reason: 'The model answered with nothing at all.' }
-      }
-
-      const read = readRequirements(reply.text)
-      if (!read.ok) return { ok: false, step: 'asking', reason: read.reason }
-
-      /* ---------------------------- 3. keep ------------------------------ */
-      /*
-       * The write's result IS checked, and that is a consequence of storing the
-       * reading rather than caution.
-       *
-       * The panels render from the graph now — that is what makes an answer
-       * survive a reload — so a refused write is not a lost head start, it is a
-       * blank card under a read that worked, with no error and nothing to press.
-       * The realistic refusal is the document being deleted while the model was
-       * thinking; whatever it is, the person needs to be told, and `Try again`
-       * is exactly the right control to be looking at.
-       */
-      const kept = runtime.run('fit.reading.set', {
-        fileId: fileId as NodeId,
-        requirements: read.requirements.map((r) => ({ text: r.text, essential: r.essential })),
-        model: settings.model,
-        // `dropped`, not `skipped.length`: the notes are prose and one of them
-        // can stand for nine entries or for none. See `RequirementsRead`.
-        ...(read.dropped === 0 ? {} : { skipped: read.dropped }),
-      })
-      if (!kept.ok) {
-        return {
-          ok: false,
-          step: 'asking',
-          reason:
-            kept.errors[0]?.message ??
-            `${name} was read, but the reading could not be saved against it.`,
-        }
-      }
-
-      return { ok: true, requirements: read.requirements, cached: false }
-    },
+  return useMemo(
+    () => readFitWith({ turn, readDocument, repo, runtime }),
     [readDocument, turn, repo, runtime],
   )
 }

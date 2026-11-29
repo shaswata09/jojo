@@ -36,6 +36,8 @@
  * `MAX_SEGMENT_BYTES`.
  */
 
+import { utf8Length, utf8Size } from './utf8'
+
 /** Everything jojo writes lands under one directory, so one `list` finds it. */
 export const BLOB_DIR = 'Documents'
 
@@ -118,23 +120,6 @@ const MAX_NAME_BYTES = MAX_SEGMENT_BYTES - RESERVED_ID_BYTES - BLOB_SEP.length
 const MAX_EXT_BYTES = 16
 
 /**
- * UTF-8 length, without a `TextEncoder`.
- *
- * Same reason as `core/utf8.ts` and `core/capture.ts`: the global is banned in
- * this layer, and Hermes does not ship one anyway — the first sign would be a
- * phone throwing at the end of a restore. Counting code points is exact for the
- * question and needs nothing.
- */
-const byteLength = (text: string): number => {
-  let bytes = 0
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0
-    bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
-  }
-  return bytes
-}
-
-/**
  * The first `budget` bytes of `text`, cut only where a character ends.
  *
  * Iterated by code point rather than sliced: `slice` counts UTF-16 units and
@@ -147,8 +132,7 @@ const cutToBytes = (text: string, budget: number): string => {
   let out = ''
   let bytes = 0
   for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0
-    const size = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+    const size = utf8Size(ch.codePointAt(0) ?? 0)
     if (bytes + size > budget) break
     out += ch
     bytes += size
@@ -176,13 +160,13 @@ const cutToBytes = (text: string, budget: number): string => {
  */
 const trimName = (name: string, budget: number): string => {
   if (budget <= 0) return ''
-  if (byteLength(name) <= budget) return name
+  if (utf8Length(name) <= budget) return name
   const dot = name.lastIndexOf('.')
   // `dot > 0`, not `>= 0`: in `.gitignore` the dot opens a HIDDEN FILE rather
   // than an extension, and treating the whole name as one to preserve would keep
   // the tail and drop the stem — the opposite of what the person named.
   const ext = dot > 0 ? name.slice(dot) : ''
-  const extBytes = byteLength(ext)
+  const extBytes = utf8Length(ext)
   if (extBytes > 0 && extBytes <= MAX_EXT_BYTES && extBytes < budget) {
     return cutToBytes(name.slice(0, dot), budget - extBytes) + ext
   }
@@ -232,7 +216,7 @@ export const encodeName = (name: string) =>
  * function can do to the name would bring it back under.
  */
 export const blobPath = (id: string, name: string) =>
-  `${BLOB_DIR}/${id}${BLOB_SEP}${trimName(encodeName(name), MAX_SEGMENT_BYTES - BLOB_SEP.length - byteLength(id))}`
+  `${BLOB_DIR}/${id}${BLOB_SEP}${trimName(encodeName(name), MAX_SEGMENT_BYTES - BLOB_SEP.length - utf8Length(id))}`
 
 /**
  * `Documents/file_01H…__CV.pdf` -> `file_01H…`. Null for anything else.

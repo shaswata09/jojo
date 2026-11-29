@@ -18,7 +18,8 @@ export function tokens(text) {
     const last = out[out.length - 1]
     if (last === undefined) return true
     if (last.kind === 'string') return false
-    if (last.kind === 'word') return /^(return|typeof|case|do|else|in|of|new|void|throw|await|yield)$/.test(last.text)
+    if (last.kind === 'word')
+      return /^(return|typeof|case|do|else|in|of|new|void|throw|await|yield)$/.test(last.text)
     return !/^[)\]}]$/.test(last.text)
   }
   while (i < n) {

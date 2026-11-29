@@ -210,9 +210,7 @@ export type BackupReadFailure =
   /** Ours and the right version, but damaged. */
   | { code: 'backup/corrupt'; message: string }
 
-export type BackupRead =
-  | { ok: true; value: RestorePlan }
-  | { ok: false; error: BackupReadFailure }
+export type BackupRead = { ok: true; value: RestorePlan } | { ok: false; error: BackupReadFailure }
 
 /** What a restore actually needs: rows to write, and bytes to write beside them. */
 export type RestorePlan = {
@@ -377,7 +375,8 @@ export function replacesClause(plan: RestorePlan, here: string): string {
 export function describeBackup(plan: RestorePlan): string {
   const docs = plan.documents.length
   const loss =
-    plan.loss ?? lossOf(plan.nodes, plan.edges, validateRows(plan.nodes, plan.edges, { salvage: true }))
+    plan.loss ??
+    lossOf(plan.nodes, plan.edges, validateRows(plan.nodes, plan.edges, { salvage: true }))
   return (
     `${count(plan.nodes.length, 'record')}, ${count(plan.edges.length, 'link')}` +
     (docs === 0 ? ', no documents' : `, ${count(docs, 'document')}`) +
@@ -400,9 +399,7 @@ function lossClause(loss: RowLoss): string {
   ]
   const parts = [
     ...(left.length > 0 ? [`${left.join(' and ')} cannot be read and will be left out`] : []),
-    ...(loss.changed > 0
-      ? [`${count(loss.changed, 'record')} will come back changed`]
-      : []),
+    ...(loss.changed > 0 ? [`${count(loss.changed, 'record')} will come back changed`] : []),
   ]
   return parts.length === 0 ? '' : ` — of which ${parts.join(', and ')}`
 }

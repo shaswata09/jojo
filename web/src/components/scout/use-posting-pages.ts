@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SavedPosting } from '@/data/scout'
-import type { VaultFile } from '@/data/vault'
+import type { SavedPosting, VaultFile } from '@jojo/service/core/model'
 import { useGraph } from '@jojo/service/react/kg-context'
 import { useVault } from '@jojo/service/react/use-vault'
 import { useToast } from '@/lib/toast-context'
 import { useModelSettings } from '@/lib/model-settings-context'
 import { useKeepPostingPage } from '@/lib/posting-agent'
 import type { KeptPage } from '@/lib/posting-agent'
-import { postingIdentity } from '@jojo/service/core/capture'
+import { postingIdentity } from '@jojo/service/core/posting-url'
 import { postingSourceForUrl } from '@jojo/service/core/posting-source'
 
 /*

@@ -291,7 +291,10 @@ export function checkMarks(body: string, source: string): MarkCheck {
     // Punctuation-only tokens take the mark of the words on both sides, or none.
     line.tokens.forEach((t, i) => {
       if (t.space || t.key !== '') return
-      const before = line.tokens.slice(0, i).reverse().find((u) => u.key !== '')
+      const before = line.tokens
+        .slice(0, i)
+        .reverse()
+        .find((u) => u.key !== '')
       const after = line.tokens.slice(i + 1).find((u) => u.key !== '')
       t.now = before && after && before.now === after.now ? before.now : 'plain'
     })
@@ -322,7 +325,9 @@ export function checkMarks(body: string, source: string): MarkCheck {
     if (block.kind === 'blank' || line === null || line === undefined) return ''
     if (line.heading !== null) {
       // Headings and the closing note as written, the model's marks put back.
-      return line.heading === '' ? renderAs(line.tokens) : `${line.heading} ${renderAs(line.tokens)}`
+      return line.heading === ''
+        ? renderAs(line.tokens)
+        : `${line.heading} ${renderAs(line.tokens)}`
     }
     return render(line.tokens)
   })

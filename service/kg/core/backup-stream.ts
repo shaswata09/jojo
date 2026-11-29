@@ -185,7 +185,9 @@ class Base64Stream {
     // Capped, because `bytes` is a number in a file and a damaged one must not
     // be able to ask for gigabytes; past the cap the buffer simply grows.
     const size =
-      expected !== undefined && Number.isInteger(expected) && expected >= 0 ? Math.min(expected, PREALLOCATE_MAX) : 1 << 20
+      expected !== undefined && Number.isInteger(expected) && expected >= 0
+        ? Math.min(expected, PREALLOCATE_MAX)
+        : 1 << 20
     this.#buf = new Uint8Array(Math.max(1, size))
   }
 
@@ -248,7 +250,8 @@ class Base64Stream {
 
   end(): Uint8Array | typeof UNDECODABLE {
     if (this.bad || this.#inQuad !== 0) return UNDECODABLE
-    if (this.#chunks.length === 0) return this.#at === this.#buf.length ? this.#buf : this.#buf.slice(0, this.#at)
+    if (this.#chunks.length === 0)
+      return this.#at === this.#buf.length ? this.#buf : this.#buf.slice(0, this.#at)
     const out = new Uint8Array(this.#total)
     let o = 0
     for (const c of this.#chunks) {
@@ -294,7 +297,12 @@ const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
 /** Sets a key the way `JSON.parse` does — as an own property, `__proto__` included. */
 function setKey(target: Record<string, unknown>, key: string, value: unknown): void {
   if (key === '__proto__') {
-    Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true })
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
   } else {
     target[key] = value
   }
@@ -602,7 +610,8 @@ class ChunkedJson {
   }
 
   end(): { ok: true; value: unknown } | { ok: false; message: string } {
-    if (this.#error === null && (this.#mode === 'number' || this.#mode === 'literal')) this.#finishToken()
+    if (this.#error === null && (this.#mode === 'number' || this.#mode === 'literal'))
+      this.#finishToken()
     if (this.#error !== null) return { ok: false, message: this.#error }
     if (this.#mode !== 'done') return { ok: false, message: 'Unexpected end of JSON input' }
     return { ok: true, value: this.#root }
@@ -622,7 +631,8 @@ export function createBackupReader(): { push: (text: string) => void; end: () =>
     },
     end: () => {
       const parsed = json.end()
-      if (!parsed.ok) return { ok: false, error: { code: 'backup/unreadable', message: parsed.message } }
+      if (!parsed.ok)
+        return { ok: false, error: { code: 'backup/unreadable', message: parsed.message } }
       return validateBackup(parsed.value, (data) =>
         data instanceof Uint8Array ? data : data === UNDECODABLE ? 'bad' : 'missing',
       )

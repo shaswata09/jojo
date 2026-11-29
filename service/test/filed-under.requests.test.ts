@@ -25,6 +25,8 @@ describe('the application page reads through filedUnder (Q089)', () => {
   })
 
   it('selects the timeline items filed under a job with filedUnder', () => {
-    expect(source('kg/react/use-timeline.ts')).toContain('(appId: string) => filedUnder(all, appId)')
+    expect(source('kg/react/use-timeline.ts')).toContain(
+      '(appId: string) => filedUnder(all, appId)',
+    )
   })
 })

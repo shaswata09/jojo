@@ -26,7 +26,7 @@ import {
   TRIM_MARKER,
   trimLevelOf,
 } from '../core/model'
-import { displayOf, nameOf } from './support'
+import { clamp, displayOf, nameOf } from './support'
 import { defineTool } from './tool'
 
 /**
@@ -44,11 +44,7 @@ const TURN_CAP = 200
 /** Untitled threads take their name from the first thing said, trimmed short. */
 const TITLE_MAX = 60
 
-export const titleFor = (text: string) => {
-  const clean = text.trim().replace(/\s+/g, ' ')
-  if (clean.length === 0) return 'New conversation'
-  return clean.length > TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1)}…` : clean
-}
+export const titleFor = (text: string) => clamp(text, TITLE_MAX, 'New conversation')
 
 /**
  * The turns, as opaque values.
@@ -211,7 +207,10 @@ export const threadSet = defineTool({
       ...(covered === null ? {} : { contextThrough: covered.length }),
     })
   },
-  describe: (input, _output, m) => ({ title: 'Conversation saved', description: nameOf(m, input.id) }),
+  describe: (input, _output, m) => ({
+    title: 'Conversation saved',
+    description: nameOf(m, input.id),
+  }),
 })
 
 export const threadRename = defineTool({
@@ -388,5 +387,8 @@ export const threadContextSet = defineTool({
     ctx.require('thread', input.id)
     ctx.tx.patch<'thread'>(input.id, { context: input.context, contextThrough: input.through })
   },
-  describe: (input, _output, m) => ({ title: 'Earlier messages summarised', description: nameOf(m, input.id) }),
+  describe: (input, _output, m) => ({
+    title: 'Earlier messages summarised',
+    description: nameOf(m, input.id),
+  }),
 })

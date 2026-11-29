@@ -82,10 +82,13 @@ describe('mapping an answer back onto the right record', () => {
         ask: async (messages) => {
           const shown = shownIn(messages)
           // Only answer for the batch that holds the last two facts.
-          if (!shown.includes('fact 6') || !shown.includes('fact 7')) return answering('{"relations":[]}')
+          if (!shown.includes('fact 6') || !shown.includes('fact 7'))
+            return answering('{"relations":[]}')
           const s = shown.indexOf('fact 6') + 1
           const o = shown.indexOf('fact 7') + 1
-          return answering(`{"relations":[{"subject":${String(s)},"predicate":"is evidence of","object":${String(o)}}]}`)
+          return answering(
+            `{"relations":[{"subject":${String(s)},"predicate":"is evidence of","object":${String(o)}}]}`,
+          )
         },
       },
       'CV.pdf',

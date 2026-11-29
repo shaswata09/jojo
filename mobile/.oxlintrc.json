@@ -4,6 +4,7 @@
   "ignorePatterns": ["node_modules", "dist"],
   "rules": {
     "react/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }],
     "no-unused-vars": "error",
     "typescript/no-unused-vars": "error",

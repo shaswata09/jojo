@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { ArrowDown, Download, Loader } from 'lucide-react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Panel, PanelTitle } from '@/components/common/Panel'
-import { restoreSummary } from '@/components/settings/restore-report'
+import { restoreSummary } from '@/lib/restore-report'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {

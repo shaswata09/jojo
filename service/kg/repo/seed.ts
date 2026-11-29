@@ -53,7 +53,7 @@ import {
   savedPostings as seedPostings,
 } from '../../data/scout'
 import { applications as seedApplications } from '../../data/demo-applications'
-import { addDays, seedOffset, timeline as seedTimeline } from '../../data/timeline'
+import { seedOffset, timeline as seedTimeline } from '../../data/timeline'
 import {
   people as seedPeople,
   snippets as seedSnippets,
@@ -80,6 +80,7 @@ import type {
   StoredNode,
   TimelineItemProps,
 } from '../core/model'
+import { addDays } from '../core/dates'
 import { dayOf } from '../core/project'
 import { edgeId, newNodeId, slugify, uniqueSlug } from '../core/ref'
 

@@ -95,10 +95,18 @@ describe('what the reader opens on its own', () => {
     ).toBe(false)
     expect(autoReadable('https://www.linkedin.com/jobs/view/4012345/', cra, everything)).toBe(false)
     expect(
-      autoReadable('https://www.linkedin.com/messaging/?currentJobId=4012345', linkedin, everything),
+      autoReadable(
+        'https://www.linkedin.com/messaging/?currentJobId=4012345',
+        linkedin,
+        everything,
+      ),
     ).toBe(false)
     expect(
-      autoReadable('https://www.indeed.com/viewjob?jk=abc123', { id: 'pl_1', source: 'indeed.com' }, everything),
+      autoReadable(
+        'https://www.indeed.com/viewjob?jk=abc123',
+        { id: 'pl_1', source: 'indeed.com' },
+        everything,
+      ),
     ).toBe(false)
   })
 

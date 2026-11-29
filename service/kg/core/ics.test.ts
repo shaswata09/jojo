@@ -289,7 +289,11 @@ describe('buildCalendar', () => {
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(1)
     expect(calendarSize(input)).toBe(1)
     // A deadline on another day, or for another job, does not count.
-    for (const other of [{ date: '2026-09-25' }, { applicationIds: ['app:2'] }, { kind: 'prep' as const }]) {
+    for (const other of [
+      { date: '2026-09-25' },
+      { applicationIds: ['app:2'] },
+      { kind: 'prep' as const },
+    ]) {
       const near = { items: [{ ...minted, ...other }], applications: [offer] }
       expect(buildCalendar({ ...near, at: AT }).match(/BEGIN:VEVENT/g)).toHaveLength(2)
       expect(calendarSize(near)).toBe(2)
@@ -301,7 +305,9 @@ describe('buildCalendar', () => {
     // reply-by date is no longer a deadline anybody has.
     const input = {
       items: [],
-      applications: [application({ stage: 'closed', offer: { respondBy: '2026-09-26', note: '' } })],
+      applications: [
+        application({ stage: 'closed', offer: { respondBy: '2026-09-26', note: '' } }),
+      ],
     }
     expect(buildCalendar({ ...input, at: AT })).not.toContain('BEGIN:VEVENT')
     expect(calendarSize(input)).toBe(0)
@@ -309,7 +315,11 @@ describe('buildCalendar', () => {
 
   it('strips control characters a strict importer rejects', () => {
     const lines = unfold(
-      buildCalendar({ items: [item({ title: 'a\u0007b\u000bc\u001fd\u007fe\tf' })], applications: [], at: AT }),
+      buildCalendar({
+        items: [item({ title: 'a\u0007b\u000bc\u001fd\u007fe\tf' })],
+        applications: [],
+        at: AT,
+      }),
     )
     const summary = lines.find((l) => l.startsWith('SUMMARY:')) ?? ''
     expect(summary).toBe('SUMMARY:Deadline · abcde\tf')

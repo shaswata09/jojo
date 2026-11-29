@@ -307,7 +307,9 @@ describe('undoableWith', () => {
     const { restore } = undoableWith(repo, () => {
       repo.commit(putting(application('rice', 'saved'), application('rice', 'as it was')))
     })
-    repo.commit(putting(application('rice', 'theirs'), application('rice', 'saved')), { stack: false })
+    repo.commit(putting(application('rice', 'theirs'), application('rice', 'saved')), {
+      stack: false,
+    })
 
     const outcome = restore?.()
 

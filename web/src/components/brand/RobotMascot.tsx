@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { POSE_MS, type MascotPose } from '@/lib/mascot-context'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 
 /**
@@ -58,7 +58,7 @@ export function RobotMascot({
 
   // Reduced motion turns off both the wandering gaze and the blink. Someone who
   // asked the OS to stop things moving did not ask for a robot that watches them.
-  const still = useMediaQuery('(prefers-reduced-motion: reduce)') || paused
+  const still = useReducedMotion() || paused
 
   // Gaze tracking. Writes transforms straight to the DOM rather than through
   // state — a re-render per pointermove would be absurd for a decorative eye.

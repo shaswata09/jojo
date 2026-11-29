@@ -69,7 +69,12 @@ describe('what it costs', () => {
   it('reports the number of calls without building them', () => {
     for (const total of [2, 7, 12, 30, 31]) {
       for (const size of [3, LINK_CHUNK]) {
-        expect(batchCount(total, size)).toBe(pairBatches(Array.from({ length: total }, (_, i) => i), size).length)
+        expect(batchCount(total, size)).toBe(
+          pairBatches(
+            Array.from({ length: total }, (_, i) => i),
+            size,
+          ).length,
+        )
       }
     }
   })
@@ -102,7 +107,10 @@ describe('the batches themselves', () => {
   it('never puts the same record in a batch twice', () => {
     // A self-pair that concatenated a chunk with itself would ask the model
     // whether a record relates to itself, which `checkClaim` refuses anyway.
-    for (const batch of pairBatches(Array.from({ length: 13 }, (_, i) => i), 4)) {
+    for (const batch of pairBatches(
+      Array.from({ length: 13 }, (_, i) => i),
+      4,
+    )) {
       expect(new Set(batch).size).toBe(batch.length)
     }
   })

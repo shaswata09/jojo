@@ -243,10 +243,7 @@ export function useKeywords() {
     [run],
   )
 
-  const countFor = useCallback(
-    (labelId: string) => tags.count.get(labelId as NodeId) ?? 0,
-    [tags],
-  )
+  const countFor = useCallback((labelId: string) => tags.count.get(labelId as NodeId) ?? 0, [tags])
 
   /**
    * How many of these records carry each keyword — every keyword, one pass.

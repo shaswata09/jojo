@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Application } from '@/data/seed'
+import type { Application } from '@jojo/service/core/model'
 import { deadlineWrite, editInitial, formFrom, hasUnsaved, refusalOf } from './form-state'
 
 describe('deadlineWrite', () => {

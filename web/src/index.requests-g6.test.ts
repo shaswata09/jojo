@@ -51,7 +51,10 @@ describe('the shadcn/ui neutral theme (Q017)', () => {
   })
 
   it('uses the neutral palette: greys with no hue, and a monochrome primary', () => {
-    for (const [name, body] of [['light', light], ['dark', dark]] as const) {
+    for (const [name, body] of [
+      ['light', light],
+      ['dark', dark],
+    ] as const) {
       for (const t of ['page', 'panel', 'well', 'raised', 'hairline', 'text-1', 'accent']) {
         expect(isGrey(token(body, t)), `${name} --${t} = ${token(body, t)}`).toBe(true)
       }
@@ -100,7 +103,10 @@ describe('chart and progress colours follow the theme (Q018)', () => {
     const fixed = Object.entries(drawn)
       .filter(([, src]) =>
         /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgb\(\d/i.test(
-          src.replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1'),
+          src
+            .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+            .replace(/\/\*[\s\S]*?\*\//g, ' ')
+            .replace(/(^|[^:])\/\/[^\n]*/g, '$1'),
         ),
       )
       .map(([file]) => file)
@@ -150,7 +156,9 @@ describe('glass scrollbars on every scroller (Q036)', () => {
   it('paints a translucent, tinted thumb with a sheen and a rim over a clear track', () => {
     expect(block('::-webkit-scrollbar-track,')).toMatch(/background: transparent;/)
     expect(thumb).toMatch(/background-color: var\(--scrollbar-thumb\);/)
-    expect(thumb).toMatch(/background-image: linear-gradient\(to bottom, var\(--scrollbar-sheen\), transparent 60%\);/)
+    expect(thumb).toMatch(
+      /background-image: linear-gradient\(to bottom, var\(--scrollbar-sheen\), transparent 60%\);/,
+    )
     expect(thumb).toMatch(/box-shadow: inset 0 0 0 1px var\(--scrollbar-edge\);/)
     expect(thumb).toMatch(/border-radius: 999px;/)
   })

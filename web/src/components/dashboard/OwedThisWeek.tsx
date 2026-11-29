@@ -13,6 +13,8 @@ import {
   Plus,
 } from 'lucide-react'
 import { displayName } from '@jojo/service/core/model'
+import { owedWeek, weekDays } from '@jojo/service/core/timeline-view'
+import type { OwedGroupId } from '@jojo/service/core/timeline-view'
 import { useApplications } from '@jojo/service/react/use-applications'
 import { Chip } from '@/components/common/Chip'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -21,8 +23,8 @@ import { SnoozeSteps } from '@/components/common/SnoozeSteps'
 import { snoozeAnchor } from '@/components/common/snooze'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { addDays, partsOf, timeLabel } from '@/data/timeline'
-import type { TimelineItem } from '@/data/timeline'
+import { addDays, partsOf, timeLabel } from '@jojo/service/core/dates'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useDialogs } from '@/lib/dialogs-context'
 import { appPath, calendarPath } from '@/lib/links'
@@ -49,6 +51,20 @@ const LATER_SHOWN = 4
  * the rest are one press away.
  */
 const OVERDUE_SHOWN = 20
+
+/**
+ * The catalog key for each group's heading.
+ *
+ * Core's `owedWeek` returns ids and no words. A full `Record` over those ids,
+ * so a fifth group is a compile error here rather than a heading that prints
+ * its own key.
+ */
+const GROUP_LABEL = {
+  overdue: 'owed.groups.overdue',
+  today: 'owed.groups.today',
+  tomorrow: 'owed.groups.tomorrow',
+  rest: 'owed.groups.rest',
+} as const satisfies Record<OwedGroupId, string>
 
 /** Splits an ISO date into the params the calendar route reads. */
 const dayParams = (iso: string) => {
@@ -233,11 +249,12 @@ export function OwedThisWeek() {
   const today = TODAY
 
   // Built from the pin rather than a written-out week, so the strip cannot
-  // disagree with the dates beside it.
+  // disagree with the dates beside it. The seven dates are core's `weekDays`,
+  // which the phone's strip reads too; the weekday's name is this app's own
+  // (`Intl`, where the phone reads its catalog), so it is put on here.
   const days = useMemo(
     () =>
-      Array.from({ length: 7 }, (_, i) => {
-        const iso = addDays(today, i)
+      weekDays(today).map((iso) => {
         const { y, m, d } = partsOf(iso)
         const label = new Intl.DateTimeFormat(intlLocale(i18n.language), {
           weekday: 'short',
@@ -247,28 +264,21 @@ export function OwedThisWeek() {
     [today, i18n.language],
   )
 
+  /*
+   * Which item goes in which group is `owedWeek` in core's `timeline-view`,
+   * and the phone's panel reads the same function.
+   *
+   * The split was written out here, inside this memo, where no test in the
+   * repo could reach it — the position the phone's copy had been moved out of
+   * after two defects shipped in it. Only the headings are decided here: core
+   * returns group ids and this maps each to this app's catalog key. The day is
+   * still the pin above, handed in, for the reason above.
+   */
   const { groups, later, doneToday, overdueCount, dueCount } = useMemo(() => {
-    // Derived here rather than at module scope, for the reason above.
-    const tomorrowISO = addDays(today, 1)
-    const weekEnd = addDays(today, 6)
-
-    const openItems = all.filter((i) => !i.completedOn)
-    const overdue = openItems.filter((i) => i.date < today)
-    const dueToday = openItems.filter((i) => i.date === today)
-    const tomorrow = openItems.filter((i) => i.date === tomorrowISO)
-    const rest = openItems.filter((i) => i.date > tomorrowISO && i.date <= weekEnd)
-
+    const owed = owedWeek(all, today)
     return {
-      groups: [
-        { id: 'overdue', label: t('owed.groups.overdue'), items: overdue },
-        { id: 'today', label: t('owed.groups.today'), items: dueToday },
-        { id: 'tomorrow', label: t('owed.groups.tomorrow'), items: tomorrow },
-        { id: 'rest', label: t('owed.groups.rest'), items: rest },
-      ],
-      later: openItems.filter((i) => i.date > weekEnd),
-      doneToday: all.filter((i) => i.completedOn === today).length,
-      overdueCount: overdue.length,
-      dueCount: dueToday.length + tomorrow.length + rest.length,
+      ...owed,
+      groups: owed.groups.map((group) => ({ ...group, label: t(GROUP_LABEL[group.id]) })),
     }
   }, [all, today, t])
 

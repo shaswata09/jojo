@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { useCaptureInbox } from '@/lib/capture-bridge'
 import { useFileCapture } from '@/lib/file-capture'
-import { displayName } from '@/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import { useToast } from '@/lib/toast-context'
 import { domain } from '@/i18n/domain'
 

@@ -306,12 +306,8 @@ describe('the wire format itself', () => {
     const sealed: string[] = []
     for (let seq = 0; seq < plan.chunks; seq += 1) sealed.push(hex(await plan.seal(seq)))
 
-    expect(sealed[0]).toBe(
-      '52caa99438413838ccd332b7623797ac5b089af01a1d27ffaf3e8908199f2604',
-    )
-    expect(sealed[1]).toBe(
-      '74d13a2154c9fb9ce6ec85a27fe6438450325d3bd2aa4f0dbe5f6652dbca14cb',
-    )
+    expect(sealed[0]).toBe('52caa99438413838ccd332b7623797ac5b089af01a1d27ffaf3e8908199f2604')
+    expect(sealed[1]).toBe('74d13a2154c9fb9ce6ec85a27fe6438450325d3bd2aa4f0dbe5f6652dbca14cb')
     // The last chunk: 8 bytes of payload, and the final flag set in its AAD.
     expect(sealed[2]).toBe('9f00480b2330df0d1b92842fa321aa50bd995a12118f2ef8')
   })

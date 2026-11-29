@@ -43,7 +43,8 @@ describe('the build-time script policy', () => {
   })
 
   it('allows gtag’s one file, not the host that serves every tag container', () => {
-    const script = /script-src ([^;]*)/.exec(policyOf(withScriptPolicy(PAGE, { analytics: true })))?.[1] ?? ''
+    const script =
+      /script-src ([^;]*)/.exec(policyOf(withScriptPolicy(PAGE, { analytics: true })))?.[1] ?? ''
     const google = script.split(/\s+/).filter((source) => source.includes('googletagmanager'))
     expect(google).toEqual(['https://www.googletagmanager.com/gtag/js'])
   })

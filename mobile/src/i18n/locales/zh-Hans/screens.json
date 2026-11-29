@@ -868,6 +868,7 @@
       "apiKeyHint": "仅保存在此设备上。它绝不会放入备份，也只会发送给服务提供商。",
       "modelPlaceholder": "测试连接时自动获取",
       "modelHint": "服务器报告的模型。如果你提供多个模型，可以修改。",
+      "modelHintUntested": "测试连接让服务器自动填写，或自己输入 ID。",
       "savedAs": "保存为",
       "savedAsHint": "此服务器在列表中的名称。默认为模型名。",
       "context": "上下文窗口",

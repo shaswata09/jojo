@@ -125,7 +125,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
     if (outcome.kind === 'ended') return outcome.run
     if (outcome.kind === 'again') continue
 
-  // No calls: the model is done talking and this is the answer.
+    // No calls: the model is done talking and this is the answer.
     const run =
       outcome.turn.toolCalls.length === 0
         ? settleAnswer(state, outcome.turn, round)

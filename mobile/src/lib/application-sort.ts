@@ -10,46 +10,35 @@
  * this app's suite (D20) — so the rule moved here, which is the only place it
  * can be checked at all.
  *
- * The web app states the same rule in `components/applications/list-query.ts`
- * and states it correctly. The two are deliberately not shared yet: that module
- * carries the search, the counts and the empty-reason wording as well, and web's
- * search joins fields while this screen's `matchesQuery` folds accents and does
- * not. Sharing the sort alone is what is honest to share today; the note at the
- * head of web's file already names the service layer as where both should end
- * up.
+ * The web app stated the same rule in `components/applications/list-query.ts`
+ * and stated it correctly. The COMPARATOR is shared now: it is
+ * `compareApplications` in `@jojo/service/core/application-sort`, which both
+ * apps re-export, and the HERMES note about `localeCompare` went there with it.
+ * The rest of web's module is deliberately not shared yet: it carries the
+ * search, the counts and the empty-reason wording as well, and web's search
+ * joins fields while this screen's `matchesQuery` folds accents and does not.
+ * Sharing the sort alone is what is honest to share today.
  *
- * HERMES NOTE, carried from that file: `localeCompare` without full ICU does not
- * throw, it silently sorts differently. A name order that disagrees between the
- * phone and the browser on the same records is the failure nobody reports.
+ * What stays here is the shape this screen calls it in — a key and a direction
+ * held as two pieces of state — and the copy that keeps the pool intact.
  */
 
-import { STAGES, displayName } from '@jojo/service/data/seed'
-import type { Application, Stage } from '@jojo/service/data/seed'
+import { compareApplications } from '@jojo/service/core/application-sort'
+import type { ApplicationSort } from '@jojo/service/core/application-sort'
+import type { Application } from '@jojo/service/core/model'
 
-export type SortKey = 'role' | 'stage' | 'daysAgo'
-export type SortDir = 'asc' | 'desc'
-
-const stageRank = (stage: Stage) => STAGES.findIndex((s) => s.id === stage)
+export type SortKey = ApplicationSort['key']
+export type SortDir = ApplicationSort['dir']
 
 /**
- * The comparator for one key in one direction.
+ * Core's comparator, under the name this module always exported.
  *
- * Direction is a factor on the result rather than a branch per key, because a
- * branch per key is three chances to forget one — and forgetting one is the
- * shape the original bug had, at the scale of all three.
+ * ONE signature now — `compareApplications({ key, dir })`, the web's — where
+ * this file used to take `(key, dir)`. Nothing outside this file called the
+ * old one; `sortApplications` below is what the screen imports, and it still
+ * takes the two apart.
  */
-export function compareApplications(key: SortKey, dir: SortDir) {
-  const sign = dir === 'asc' ? 1 : -1
-
-  return (a: Application, b: Application) => {
-    if (key === 'daysAgo') return (a.daysAgo - b.daysAgo) * sign
-    if (key === 'stage') return (stageRank(a.stage) - stageRank(b.stage)) * sign
-    // 'role' orders by the row's DISPLAY name — employer then role — because
-    // that is the text on the row, and a column sorted by something other than
-    // what it prints is the sort nobody trusts twice.
-    return displayName(a).localeCompare(displayName(b)) * sign
-  }
-}
+export { compareApplications }
 
 /** The rows, sorted. A copy: `sort` mutates, and the pool is shared with the board. */
 export function sortApplications(
@@ -57,5 +46,5 @@ export function sortApplications(
   key: SortKey,
   dir: SortDir,
 ): Application[] {
-  return [...pool].sort(compareApplications(key, dir))
+  return [...pool].sort(compareApplications({ key, dir }))
 }

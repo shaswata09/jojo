@@ -9,14 +9,14 @@ import {
   postingTextFromHtml,
 } from '@jojo/service/agent/read-posting'
 import type { PostingDraft } from '@jojo/service/agent/read-posting'
-import { canonicalPostingUrl, postingIdentity } from '@jojo/service/core/capture'
+import { canonicalPostingUrl, postingIdentity } from '@jojo/service/core/posting-url'
 import { applicationForPostingUrl, postingSourceForUrl } from '@jojo/service/core/posting-source'
+import { bareHost, withScheme } from '@jojo/service/core/url'
 import type { CaptureEnvelope } from '@jojo/service/core/capture'
-import type { NodeId } from '@jojo/service/core/model'
+import type { NodeId, VaultFile } from '@jojo/service/core/model'
 import { sizeLabel } from '@jojo/service/core/files'
 import { useKg } from '@jojo/service/react/kg-context'
 import { useVault } from '@jojo/service/react/use-vault'
-import type { VaultFile } from '@jojo/service/data/vault'
 import { i18next } from '@/i18n/i18n'
 import { TODAY } from '@/lib/today'
 import { capturePage } from '@/lib/capture-bridge'
@@ -235,11 +235,10 @@ async function openPage(
  */
 function nameFor(stem: string, url: string): string {
   if (stem.trim()) return `${stem.trim()}.html`
-  try {
-    return `${new URL(url).hostname.replace(/^www\./, '')}.html`
-  } catch {
-    return 'Job posting.html'
-  }
+  // `bareHost` is null for a string that does not parse, which is the only case
+  // the generic name is for.
+  const host = bareHost(url)
+  return host === null ? 'Job posting.html' : `${host}.html`
 }
 
 /** Said when the record was written and its bytes were not. */
@@ -555,10 +554,7 @@ export function useKeepPostingPage(): (options: KeepPageOptions) => Promise<Kept
     (options: KeepPageOptions): Promise<KeptPage> => {
       // Postings are stored the way they were typed, and the seeded ones carry
       // no scheme — a tab cannot open 'jobs.rice.edu/postings/29411'.
-      const raw = options.url.trim()
-      const target = canonicalPostingUrl(
-        /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`,
-      )
+      const target = canonicalPostingUrl(withScheme(options.url))
       const key = postingIdentity(target) ?? target
       const running = inFlight.get(key)
       if (running) return running

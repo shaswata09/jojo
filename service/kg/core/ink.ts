@@ -89,7 +89,10 @@ function srgbOf(L: number, a: number, bb: number): [number, number, number] {
   ]
 }
 
-const pair = (n: number) => Math.round(n * 255).toString(16).padStart(2, '0')
+const pair = (n: number) =>
+  Math.round(n * 255)
+    .toString(16)
+    .padStart(2, '0')
 
 /** '#rrggbb' from sRGB 0-1. */
 const hexOf = (rgb: readonly [number, number, number]): Hex =>
@@ -137,9 +140,10 @@ export function hexFromCss(value: string): Hex | null {
   const direct = normaliseHex(text)
   if (direct !== null) return direct
 
-  const fn = /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*(?:[,/]\s*([\d.%]+)\s*)?\)$/.exec(
-    text,
-  )
+  const fn =
+    /^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*(?:[,/]\s*([\d.%]+)\s*)?\)$/.exec(
+      text,
+    )
   if (!fn) return null
   const alpha = fn[4]
   if (alpha !== undefined && alpha !== '1' && alpha !== '100%' && alpha !== '1.0') return null

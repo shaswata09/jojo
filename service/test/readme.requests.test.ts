@@ -10,7 +10,16 @@
  * gitignored files lying around.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,7 +41,8 @@ describe('Q002 — the root README: code structure and how to run it', () => {
 
   it('lays out the three workspaces, and names the extension and the bridge', () => {
     const layout = section(readme, 'Repository layout')
-    for (const dir of ['service/', 'web/', 'mobile/']) expect(layout, dir).toMatch(new RegExp(`^[├└]── ${dir}`, 'm'))
+    for (const dir of ['service/', 'web/', 'mobile/'])
+      expect(layout, dir).toMatch(new RegExp(`^[├└]── ${dir}`, 'm'))
     expect(readme).toContain('`web/extension/')
     expect(readme).toContain('jojo-bridge.mjs')
   })
@@ -48,9 +58,15 @@ describe('Q002 — the root README: code structure and how to run it', () => {
  * read from inside that workspace; the root README covers the root scripts and
  * has a section per app.
  */
-const WORKSPACE_DIR: Record<string, string> = { web: 'web', 'jojo-mobile': 'mobile', '@jojo/service': 'service' }
+const WORKSPACE_DIR: Record<string, string> = {
+  web: 'web',
+  'jojo-mobile': 'mobile',
+  '@jojo/service': 'service',
+}
 const scripts = (dir: string): Set<string> =>
-  new Set(Object.keys((JSON.parse(read(`${dir}/package.json`)) as { scripts?: object }).scripts ?? {}))
+  new Set(
+    Object.keys((JSON.parse(read(`${dir}/package.json`)) as { scripts?: object }).scripts ?? {}),
+  )
 
 const READMES: { file: string; bare: string[] }[] = [
   { file: 'README.md', bare: ['.', 'web', 'mobile'] },
@@ -64,7 +80,10 @@ const READMES: { file: string; bare: string[] }[] = [
 /** Every `npm run x`, with the workspace it names (either side of `run`) or null. */
 function npmRuns(text: string): { script: string; workspace: string | null }[] {
   const re = /npm(?:\s+-w\s+(\S+))?\s+run\s+([a-z][\w:-]*)(?:\s+-w\s+(\S+))?/g
-  return [...text.matchAll(re)].map((m) => ({ script: m[2] ?? '', workspace: m[1] ?? m[3] ?? null }))
+  return [...text.matchAll(re)].map((m) => ({
+    script: m[2] ?? '',
+    workspace: m[1] ?? m[3] ?? null,
+  }))
 }
 
 describe('Q144 — each README’s commands are the current ones', () => {
@@ -74,8 +93,12 @@ describe('Q144 — each README’s commands are the current ones', () => {
     for (const { file, bare } of READMES) {
       for (const { script, workspace } of npmRuns(read(file))) {
         seen++
-        const dirs = workspace ? [WORKSPACE_DIR[workspace] ?? `unknown workspace ${workspace}`] : bare
-        const ok = dirs.some((dir) => existsSync(path.join(ROOT, dir, 'package.json')) && scripts(dir).has(script))
+        const dirs = workspace
+          ? [WORKSPACE_DIR[workspace] ?? `unknown workspace ${workspace}`]
+          : bare
+        const ok = dirs.some(
+          (dir) => existsSync(path.join(ROOT, dir, 'package.json')) && scripts(dir).has(script),
+        )
         if (!ok) missing.push(`${file}: npm run ${script}${workspace ? ` -w ${workspace}` : ''}`)
       }
     }
@@ -95,10 +118,14 @@ describe('Q144 — each README’s commands are the current ones', () => {
 describe('Q158 — jojo is described as agentic, not only a tracker', () => {
   it('says so in the README’s opening line, the root manifest and the guide', () => {
     expect(read('README.md')).toMatch(/^\*\*J\*\*arvis .* — an agentic assistant that tracks/m)
-    expect((JSON.parse(read('package.json')) as { description: string }).description).toMatch(/^Agentic /)
+    expect((JSON.parse(read('package.json')) as { description: string }).description).toMatch(
+      /^Agentic /,
+    )
     // The ladder's words live in the guide catalog since the i18n extraction;
     // the English one is what the page shows by default.
-    expect(read('web/src/i18n/locales/en/guide.json')).toMatch(/The agentic half: a threaded assistant/)
+    expect(read('web/src/i18n/locales/en/guide.json')).toMatch(
+      /The agentic half: a threaded assistant/,
+    )
   })
 })
 
@@ -117,17 +144,23 @@ describe('Q158 — jojo is described as agentic, not only a tracker', () => {
  */
 describe('Q210 — the docs check passes on a clean checkout', () => {
   it('names no path that only exists because a file is gitignored', () => {
-    const listed = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    })
+    const listed = execFileSync(
+      'git',
+      ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      },
+    )
       .split('\0')
       .filter((f) => f && existsSync(path.join(ROOT, f)) && statSync(path.join(ROOT, f)).isFile())
     expect(listed).toContain('service/scripts/check-docs.mjs')
 
     const keepText = (f: string) =>
-      f.endsWith('.md') || f.startsWith('web/src/components/guide/') || f === 'service/scripts/check-docs.mjs'
+      f.endsWith('.md') ||
+      f.startsWith('web/src/components/guide/') ||
+      f === 'service/scripts/check-docs.mjs'
     const tmp = mkdtempSync(path.join(os.tmpdir(), 'jojo-docs-'))
     try {
       for (const f of listed) {
@@ -139,7 +172,9 @@ describe('Q210 — the docs check passes on a clean checkout', () => {
         const modules = path.join(ROOT, ws, 'node_modules')
         if (existsSync(modules)) symlinkSync(modules, path.join(tmp, ws, 'node_modules'), 'dir')
       }
-      const run = spawnSync(process.execPath, [path.join(tmp, 'service/scripts/check-docs.mjs')], { encoding: 'utf8' })
+      const run = spawnSync(process.execPath, [path.join(tmp, 'service/scripts/check-docs.mjs')], {
+        encoding: 'utf8',
+      })
       expect(run.status, `${run.stdout}${run.stderr}`).toBe(0)
       expect(run.stdout).toContain('resolves')
     } finally {

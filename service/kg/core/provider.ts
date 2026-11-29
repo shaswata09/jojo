@@ -38,6 +38,7 @@
 
 import { isLocalTarget } from './local-target'
 import type { Thinking } from './model-server'
+import { withScheme } from './url'
 
 /** The providers this app knows how to talk to. */
 export const PROVIDER_IDS = [
@@ -546,6 +547,5 @@ export function isLoopbackEndpoint(raw: string): boolean {
 export function isRemoteEndpoint(raw: string): boolean {
   const typed = raw.trim()
   if (typed === '') return false
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `http://${typed}`
-  return !isLocalTarget(withScheme)
+  return !isLocalTarget(withScheme(typed, 'http'))
 }

@@ -114,14 +114,29 @@ function* spans(text: string): Generator<{ complete: string | null; salvaged: st
   }
 }
 
-const parseOrNull = (text: string | null): unknown => {
-  if (text === null) return null
+/**
+ * Text as JSON, or null when it is not JSON. Never throws.
+ *
+ * The one spelling of this. `model-server-protocol.ts` exported it twice under
+ * two names (`parse` for a response body, `safeParse` for a tool call's
+ * `arguments` string) with identical bodies, and `anthropic.ts` and this file
+ * each had a private third and fourth. Four copies of five lines cannot drift
+ * far, but two NAMES for one function read as two contracts, and a reader has
+ * to diff them to learn there is no difference.
+ *
+ * Null is also what the text `null` parses to, so a caller that must tell
+ * "not JSON" from "the JSON value null" cannot use this. `anthropic.ts` keeps
+ * its own `safeParse` for that reason; nothing that calls this one needs to.
+ */
+export const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text) as unknown
   } catch {
     return null
   }
 }
+
+const parseOrNull = (text: string | null): unknown => (text === null ? null : parseJson(text))
 
 /**
  * One pass over the reply, producing both candidate strings.

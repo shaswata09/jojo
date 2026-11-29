@@ -1,5 +1,4 @@
-import { SECTIONS as OVERVIEW_SECTIONS } from '@/components/guide/overview/sections'
-import { SECTIONS as SCREENS_SECTIONS } from '@/components/guide/screens/sections'
+import { OVERVIEW_SECTIONS, SCREENS_SECTIONS } from '@/lib/guide-sections'
 import {
   VAULT_TOOLS,
   guidePath,
@@ -152,9 +151,14 @@ export const SETTINGS_PLACES: readonly Place[] = [
     'test connection check connected ping verify model',
   ),
 
-  setting('reader', 'settings:reader.title', 'markitdown document reader pdf docx convert parse cv', {
-    detail: 'settings:shared.optional',
-  }),
+  setting(
+    'reader',
+    'settings:reader.title',
+    'markitdown document reader pdf docx convert parse cv',
+    {
+      detail: 'settings:shared.optional',
+    },
+  ),
   reader(
     'reader-address',
     'settings:reader.address.label',
@@ -184,9 +188,14 @@ export const SETTINGS_PLACES: readonly Place[] = [
     'settings:mcp.newTokenNote',
   ),
 
-  setting('capture', 'settings:capture.title', 'browser extension chrome edge firefox capture clip', {
-    detail: 'settings:capture.intro',
-  }),
+  setting(
+    'capture',
+    'settings:capture.title',
+    'browser extension chrome edge firefox capture clip',
+    {
+      detail: 'settings:capture.intro',
+    },
+  ),
   capture(
     'capture-install',
     'settings:capture.download',
@@ -262,9 +271,14 @@ export const SETTINGS_PLACES: readonly Place[] = [
     'download all documents zip export files',
   ),
 
-  setting('keywords', 'settings:keywords.title', 'labels tags keywords rename colour delete manage', {
-    detail: 'settings:keywords.intro',
-  }),
+  setting(
+    'keywords',
+    'settings:keywords.title',
+    'labels tags keywords rename colour delete manage',
+    {
+      detail: 'settings:keywords.intro',
+    },
+  ),
   keywords('keywords-add', 'settings:keywords.add', 'new keyword add label tag create'),
 
   setting('crash', 'settings:crash.title', 'crash reports errors bugs telemetry privacy', {
@@ -297,8 +311,16 @@ export const SETTINGS_PLACES: readonly Place[] = [
     'settings:diagnostics.persisted.label',
     'persistent storage evict browser keep',
   ),
-  diagnostics('diagnostics-space', 'settings:diagnostics.space.label', 'quota disk space usage size'),
-  diagnostics('diagnostics-queue', 'settings:diagnostics.queue.label', 'write queue saving pending'),
+  diagnostics(
+    'diagnostics-space',
+    'settings:diagnostics.space.label',
+    'quota disk space usage size',
+  ),
+  diagnostics(
+    'diagnostics-queue',
+    'settings:diagnostics.queue.label',
+    'write queue saving pending',
+  ),
   diagnostics(
     'diagnostics-skipped',
     'settings:diagnostics.skipped.label',
@@ -356,10 +378,22 @@ export const PROFILE_PLACES: readonly Place[] = [
     'profile:roleTags.description',
   ),
   interests('profile-target-roles', 'profile:interests.targetRoles.label', 'target roles jobs'),
-  interests('profile-regions', 'profile:interests.regions.label', 'regions countries where location'),
-  interests('profile-academia', 'profile:interests.academia', 'academia academic university postings'),
+  interests(
+    'profile-regions',
+    'profile:interests.regions.label',
+    'regions countries where location',
+  ),
+  interests(
+    'profile-academia',
+    'profile:interests.academia',
+    'academia academic university postings',
+  ),
   interests('profile-industry', 'profile:interests.industry', 'industry company postings'),
-  profile('profile-background', 'profile:background.title', 'background cv resume experience education facts'),
+  profile(
+    'profile-background',
+    'profile:background.title',
+    'background cv resume experience education facts',
+  ),
   profile(
     'profile-background-add',
     'profile:background.addEntry',
@@ -386,15 +420,13 @@ const VAULT_TAB_KEYWORDS: Record<VaultTool, string> = {
 }
 
 export const VAULT_PLACES: readonly Place[] = [
-  ...VAULT_TOOLS.map(
-    (tool): Place => ({
-      id: `vault-${tool}`,
-      group: 'vault',
-      label: `pages:vault.tools.${tool}`,
-      keywords: `vault ${VAULT_TAB_KEYWORDS[tool]}`,
-      to: vaultPath({ tool }),
-    }),
-  ),
+  ...VAULT_TOOLS.map((tool): Place => ({
+    id: `vault-${tool}`,
+    group: 'vault',
+    label: `pages:vault.tools.${tool}`,
+    keywords: `vault ${VAULT_TAB_KEYWORDS[tool]}`,
+    to: vaultPath({ tool }),
+  })),
   {
     id: 'vault-calculator',
     group: 'vault',
@@ -438,7 +470,11 @@ export const SCOUT_PLACES: readonly Place[] = SCOUT_SECTIONS.map((section) => ({
 export const STATISTICS_PLACES: readonly Place[] = (
   [
     ['stats-next-steps', 'statistics:nextSteps.title', 'what to do next advice recommendations'],
-    ['stats-headline', 'pages:statistics.headlineRates', 'headline rates response interview offer rate'],
+    [
+      'stats-headline',
+      'pages:statistics.headlineRates',
+      'headline rates response interview offer rate',
+    ],
     ['stats-what-is-working', 'statistics:whatIsWorking.title', 'what is working comparison'],
     ['stats-frequency', 'dashboard:frequency.title', 'when applied frequency per week chart'],
     ['stats-sources', 'dashboard:sources.title', 'sources where they came from channels'],
@@ -461,24 +497,20 @@ export const STATISTICS_PLACES: readonly Place[] = (
  * searchable without touching this file.
  */
 export const GUIDE_PLACES: readonly Place[] = [
-  ...OVERVIEW_SECTIONS.map(
-    ({ id }): Place => ({
-      id: `guide-overview-${id}`,
-      group: 'guide',
-      label: `guide:overview.sections.${id}`,
-      keywords: 'guide help how to',
-      to: guidePath('overview', id),
-    }),
-  ),
-  ...SCREENS_SECTIONS.map(
-    ({ id }): Place => ({
-      id: `guide-screens-${id}`,
-      group: 'guide',
-      label: `guide:screens.sections.${id}`,
-      keywords: 'guide help screens reference what does this page do',
-      to: guidePath('screens', id),
-    }),
-  ),
+  ...OVERVIEW_SECTIONS.map(({ id }): Place => ({
+    id: `guide-overview-${id}`,
+    group: 'guide',
+    label: `guide:overview.sections.${id}`,
+    keywords: 'guide help how to',
+    to: guidePath('overview', id),
+  })),
+  ...SCREENS_SECTIONS.map(({ id }): Place => ({
+    id: `guide-screens-${id}`,
+    group: 'guide',
+    label: `guide:screens.sections.${id}`,
+    keywords: 'guide help screens reference what does this page do',
+    to: guidePath('screens', id),
+  })),
 ]
 
 export const SEARCH_PLACES: readonly Place[] = [

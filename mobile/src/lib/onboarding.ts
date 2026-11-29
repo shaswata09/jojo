@@ -83,10 +83,9 @@ export async function readOffered(): Promise<Record<OnboardingStage, boolean>> {
       names.map((name) => [name, (map.get(KEYS[name]) ?? null) !== null]),
     ) as Record<OnboardingStage, boolean>
   } catch {
-    return Object.fromEntries((Object.keys(KEYS) as OnboardingStage[]).map((n) => [n, false])) as Record<
-      OnboardingStage,
-      boolean
-    >
+    return Object.fromEntries(
+      (Object.keys(KEYS) as OnboardingStage[]).map((n) => [n, false]),
+    ) as Record<OnboardingStage, boolean>
   }
 }
 

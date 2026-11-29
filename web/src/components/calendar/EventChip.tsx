@@ -1,7 +1,7 @@
 import { useDraggable, type DraggableAttributes } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { MARK_CHIP, startLabel } from '@/components/calendar/marks'
-import type { TimelineItem } from '@/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { markOf } from '@/lib/timeline-visuals'
 import { cn } from '@/lib/utils'
 

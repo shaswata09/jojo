@@ -82,7 +82,9 @@ describe('Q134 — the gate, the Pages deploy behind it, and the APK', () => {
   it('deploys the site to GitHub Pages only behind the gate, and only from main', () => {
     const deploy = job('deploy')
     expect(deploy).toMatch(/^ {4}needs: gate$/m)
-    expect(deploy).toMatch(/^ {4}if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'$/m)
+    expect(deploy).toMatch(
+      /^ {4}if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'$/m,
+    )
     expect(deploy).toContain('uses: actions/upload-pages-artifact@')
     expect(deploy).toMatch(/path: web\/dist$/m)
     expect(deploy).toContain('uses: actions/deploy-pages@')
@@ -134,7 +136,14 @@ describe('Q182 — the deployed web build gets its reporting config from reposit
     const text = build()
     expect(text).toMatch(/VITE_CRASH_REPORTING: \$\{\{ vars\.CRASH_REPORTING \}\}/)
     expect(text).toMatch(/VITE_ANALYTICS: \$\{\{ vars\.ANALYTICS \}\}/)
-    for (const key of ['API_KEY', 'AUTH_DOMAIN', 'PROJECT_ID', 'STORAGE_BUCKET', 'MESSAGING_SENDER_ID', 'APP_ID']) {
+    for (const key of [
+      'API_KEY',
+      'AUTH_DOMAIN',
+      'PROJECT_ID',
+      'STORAGE_BUCKET',
+      'MESSAGING_SENDER_ID',
+      'APP_ID',
+    ]) {
       expect(text, key).toContain(`VITE_FIREBASE_${key}: \${{ vars.FIREBASE_${key} }}`)
     }
   })
@@ -144,7 +153,8 @@ describe('Q182 — the deployed web build gets its reporting config from reposit
     const source = read('web/src/lib/analytics.ts') + read('web/src/lib/crash-log.ts')
     const names = new Set([...source.matchAll(/['"](VITE_[A-Z_]+)['"]/g)].map((m) => m[1]))
     expect(names.size).toBeGreaterThan(5)
-    for (const name of names) expect(text, name).toMatch(new RegExp(`^\\s+${name ?? ''}: \\$\\{\\{ vars\\.`, 'm'))
+    for (const name of names)
+      expect(text, name).toMatch(new RegExp(`^\\s+${name ?? ''}: \\$\\{\\{ vars\\.`, 'm'))
   })
 })
 
@@ -189,7 +199,9 @@ describe('Q183 — iOS builds report analytics', () => {
     // analytics was enabled says false, so the build sets it rather than
     // depending on the secret's copy. Placed after the decode it must follow.
     const decode = CI.indexOf('> mobile/ios/jojo/GoogleService-Info.plist')
-    const flip = CI.indexOf('plutil -replace IS_ANALYTICS_ENABLED -bool YES mobile/ios/jojo/GoogleService-Info.plist')
+    const flip = CI.indexOf(
+      'plutil -replace IS_ANALYTICS_ENABLED -bool YES mobile/ios/jojo/GoogleService-Info.plist',
+    )
     expect(decode).toBeGreaterThan(-1)
     expect(flip).toBeGreaterThan(decode)
   })

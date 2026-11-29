@@ -1432,7 +1432,12 @@ describe('the long-conversation harness', () => {
         ask: async (_messages, s) => {
           given = s
           signal.aborted = true
-          return { ok: true, text: '{"tools":["application.create"]}', toolCalls: [], finishReason: 'stop' }
+          return {
+            ok: true,
+            text: '{"tools":["application.create"]}',
+            toolCalls: [],
+            finishReason: 'stop',
+          }
         },
       },
     })
@@ -1813,7 +1818,9 @@ describe('the long-conversation harness', () => {
       delete: 'timeline_item_delete',
       admin: 'memory_clear',
     } as const
-    const EXPECTED: { readonly [M in ApprovalMode]: { readonly [E in keyof typeof ONE_OF_EACH]: number } } = {
+    const EXPECTED: {
+      readonly [M in ApprovalMode]: { readonly [E in keyof typeof ONE_OF_EACH]: number }
+    } = {
       manual: { create: 1, update: 1, move: 1, delete: 1, admin: 1 },
       semi: { create: 0, update: 0, move: 0, delete: 1, admin: 1 },
       // `admin` is the floor: emptying or replacing the store asks even here.
@@ -1838,7 +1845,11 @@ describe('the long-conversation harness', () => {
     it('asks before both whole-store tools under every mode, and nothing else is exempt from auto', async () => {
       // The floor is two tools, by the same facts the Guide counts: destructive
       // and not undoable. A third with both properties is asked about too.
-      expect(CATALOG.filter((e) => e.alwaysAsks).map((e) => e.name).sort()).toEqual(['memory.clear', 'memory.reset'])
+      expect(
+        CATALOG.filter((e) => e.alwaysAsks)
+          .map((e) => e.name)
+          .sort(),
+      ).toEqual(['memory.clear', 'memory.reset'])
       for (const mode of APPROVAL_MODES) {
         expect(await runWith(GATE_FOR[mode], 'memory_reset')).toBe(1)
       }
@@ -1869,9 +1880,9 @@ describe('the long-conversation harness', () => {
       let n = 0
       return async (): Promise<Turn> =>
         n++ === 0
-          // No arguments: `memory.clear` declares none, and an undeclared key
-          // on a write is refused before it runs (R11b).
-          ? calls('memory_clear', {})
+          ? // No arguments: `memory.clear` declares none, and an undeclared key
+            // on a write is refused before it runs (R11b).
+            calls('memory_clear', {})
           : { ok: true, text: 'done', toolCalls: [], finishReason: 'stop' }
     }
 
@@ -2259,7 +2270,9 @@ describe('malformed arguments are repaired, and then face every existing check',
     expect(run.steps[0]?.repairs).toBeUndefined()
     expect(run.steps[0]?.detail).toContain('FEWER items')
     // And with rounds to spend, nothing from that reply runs at all.
-    const asked = await cutOff('{"query":"rice"} </tool_call><tool_call>{"name":"memory_search","argum')
+    const asked = await cutOff(
+      '{"query":"rice"} </tool_call><tool_call>{"name":"memory_search","argum',
+    )
     expect(asked.steps).toHaveLength(0)
   })
 
@@ -3629,7 +3642,13 @@ describe('carrying a reply on until it is complete', () => {
   it('continues an answer cut off at the output limit, and joins the halves', async () => {
     const { events, onEvent } = collect()
     const llm = scripted([cut('Follow up after a '), cut('week, then again '), says('after two.')])
-    const run = await runAgent({ host: host(), llm, history: [], prompt: 'When should I follow up?', onEvent })
+    const run = await runAgent({
+      host: host(),
+      llm,
+      history: [],
+      prompt: 'When should I follow up?',
+      onEvent,
+    })
 
     expect(run.stopped).toBe('answered')
     expect(run.answer).toBe('Follow up after a week, then again after two.')
@@ -3667,7 +3686,13 @@ describe('carrying a reply on until it is complete', () => {
   })
 
   it('still reports an empty reply that never recovers', async () => {
-    const run = await runAgent({ host: host(), llm: scripted([empty]), history: [], prompt: 'hi', onEvent: () => {} })
+    const run = await runAgent({
+      host: host(),
+      llm: scripted([empty]),
+      history: [],
+      prompt: 'hi',
+      onEvent: () => {},
+    })
     expect(run.stopped).toBe('error')
   })
 
@@ -3678,7 +3703,13 @@ describe('carrying a reply on until it is complete', () => {
       says('Both are done.'),
     ])
     const { events, onEvent } = collect()
-    const run = await runAgent({ host: host(), llm, history: [], prompt: 'Add UT Austin and update Baylor', onEvent })
+    const run = await runAgent({
+      host: host(),
+      llm,
+      history: [],
+      prompt: 'Add UT Austin and update Baylor',
+      onEvent,
+    })
     expect(run.answer).toBe('Both are done.')
     expect(events.some((e) => e.type === 'note' && /stopped partway/.test(e.text))).toBe(true)
   })
@@ -3686,7 +3717,10 @@ describe('carrying a reply on until it is complete', () => {
   it('does not mistake a closing courtesy for an unfinished step', async () => {
     const run = await runAgent({
       host: host(),
-      llm: scripted([calls('application_create', NEW_APP), says('Added UT Austin. Let me know if you want anything else.')]),
+      llm: scripted([
+        calls('application_create', NEW_APP),
+        says('Added UT Austin. Let me know if you want anything else.'),
+      ]),
       history: [],
       prompt: 'Add UT Austin',
       onEvent: () => {},
@@ -3699,14 +3733,29 @@ describe('what the model thought', () => {
   it('is reported before the answer, and never sent back to the model', async () => {
     const { events, onEvent } = collect()
     const llm = scripted([
-      { ok: true, text: 'Interviews: Baylor.', toolCalls: [], finishReason: 'stop', reasoning: 'The user wants interviews.' },
+      {
+        ok: true,
+        text: 'Interviews: Baylor.',
+        toolCalls: [],
+        finishReason: 'stop',
+        reasoning: 'The user wants interviews.',
+      },
       says('ok'),
     ])
-    const run = await runAgent({ host: host(), llm, history: [], prompt: 'Which are at interview?', onEvent })
+    const run = await runAgent({
+      host: host(),
+      llm,
+      history: [],
+      prompt: 'Which are at interview?',
+      onEvent,
+    })
     const kinds = events.map((e) => e.type)
     expect(kinds.indexOf('thought')).toBeGreaterThanOrEqual(0)
     expect(kinds.indexOf('thought')).toBeLessThan(kinds.indexOf('answer'))
-    expect(events.find((e) => e.type === 'thought')).toEqual({ type: 'thought', text: 'The user wants interviews.' })
+    expect(events.find((e) => e.type === 'thought')).toEqual({
+      type: 'thought',
+      text: 'The user wants interviews.',
+    })
     expect(JSON.stringify(run.messages)).not.toContain('The user wants interviews.')
   })
 
@@ -3715,12 +3764,17 @@ describe('what the model thought', () => {
     const llm: LlmTurnFn = async (_m, _t, _onDelta, onReasoning) => {
       onReasoning?.('Thinking ')
       onReasoning?.('hard.')
-      return { ok: true, text: 'Done.', toolCalls: [], finishReason: 'stop', reasoning: 'Thinking hard.' }
+      return {
+        ok: true,
+        text: 'Done.',
+        toolCalls: [],
+        finishReason: 'stop',
+        reasoning: 'Thinking hard.',
+      }
     }
     await runAgent({ host: host(), llm, history: [], prompt: 'hi', onEvent })
-    expect(events.filter((e) => e.type === 'thinking').map((e) => (e as { text: string }).text)).toEqual([
-      'Thinking ',
-      'hard.',
-    ])
+    expect(
+      events.filter((e) => e.type === 'thinking').map((e) => (e as { text: string }).text),
+    ).toEqual(['Thinking ', 'hard.'])
   })
 })

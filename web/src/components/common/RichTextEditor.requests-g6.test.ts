@@ -27,7 +27,9 @@ describe('an application’s note (Q268)', () => {
   })
 
   it('saves the formatting with the text', () => {
-    expect(code).toMatch(/const \{ text, format, dropped \} = noteFromRuns\(rawRunsFromHtml\(html\)\)/)
+    expect(code).toMatch(
+      /const \{ text, format, dropped \} = noteFromRuns\(rawRunsFromHtml\(html\)\)/,
+    )
     expect(code).toMatch(/const encoded = encodeFormat\(format\)/)
     expect(code).toMatch(/setNote\(a\.id, text, encoded \?\? ''\)/)
   })
@@ -43,6 +45,8 @@ describe('a snippet (Q268)', () => {
     expect(code).toMatch(/noteFromRuns\(rawRunsFromHtml\(editing\.html\)\)/)
     expect(code).toMatch(/const format = encodeFormat\(saving\.format\)/)
     expect(code).toMatch(/updateSnippet\([\s\S]*?format \?\? '',\s*\)/)
-    expect(code).toMatch(/addSnippet\(\{[\s\S]*?\.\.\.\(format === undefined \? \{\} : \{ format \}\)/)
+    expect(code).toMatch(
+      /addSnippet\(\{[\s\S]*?\.\.\.\(format === undefined \? \{\} : \{ format \}\)/,
+    )
   })
 })

@@ -1,18 +1,21 @@
-import { useCallback } from 'react'
-import { assess } from '../core/assess'
+import { useMemo } from 'react'
 import { documentKindOf } from '../core/document-kind'
-import { answered, readingOn } from '../core/fit-reading'
+import { readingOn } from '../core/fit-reading'
+import { NO_REPLY, STOPPED } from '../core/job-reasons'
 import type { NodeId } from '../core/model'
 import type { ChatMessage, Turn } from '../core/model-server'
 import { postingSourceFor } from '../core/posting-source'
 import type { ModelSettings } from '../core/provider'
-import { guidanceFrom } from '../core/tailor'
+import { guidanceFor } from '../core/tailor'
 import { TAG_FOR_KIND, titleFor } from '../core/tailoring'
 import { CUT_OFF, readTailored, tailorMessages } from '../agent/tailor-material'
 import type { TailorBrief } from '../agent/tailor-material'
 import type { Cancellation } from '../agent/loop'
+import type { ToolRuntime } from '../tools/runtime'
 import { useKg } from './kg-context'
+import type { Projections } from './projections'
 import { undoableWith } from './undo'
+import type { UndoJournal } from './undo'
 import type { ReadDocumentFn } from './use-read-cv'
 
 /**
@@ -102,158 +105,184 @@ export type TailorOptions<S extends Cancellation = Cancellation> = {
 /** Below this the document is a picture, not text. Same bar `use-read-cv` sets. */
 const TOO_SHORT = 120
 
+/**
+ * What the run reads and writes besides the two platform functions: the store
+ * (`UndoJournal` is the part of a repository `undoableWith` needs, snapshot
+ * included), the tool runtime, and the two projections it looks things up
+ * through. `useTailor` hands over the provider's; a test hands over its own.
+ */
+export type TailorStore = {
+  repo: UndoJournal
+  runtime: Pick<ToolRuntime, 'run'>
+  projections: Pick<Projections, 'application' | 'background'>
+}
+
+/**
+ * The run itself, over an injected model turn, document reader and store — a
+ * plain function, for the reason `readCvWith` gives: what it asks the model,
+ * and that a cancel leaves nothing saved, can be tested without rendering
+ * anything (D20). It was the body of a `useCallback` inside `useTailor`, which
+ * nothing in this package could call. `useTailor` below only keeps its
+ * identity stable for as long as its dependencies are.
+ */
+export function tailorWith<S extends Cancellation>({
+  turn,
+  readDocument,
+  repo,
+  runtime,
+  projections,
+}: TailorDeps<S> & TailorStore): (options: TailorOptions<S>) => Promise<TailorOutcome> {
+  return async ({
+    applicationId,
+    fileId,
+    name,
+    settings,
+    onStep,
+    onDelta,
+    signal,
+  }: TailorOptions<S>): Promise<TailorOutcome> => {
+    /*
+     * `repo.getSnapshot()` rather than a rendered graph: this runs from a
+     * button press, and everything it reads was committed before that press.
+     */
+    const memory = repo.getSnapshot()
+    const application = projections.application(memory, applicationId)
+    if (!application) {
+      return { ok: false, step: 'posting', reason: 'That application is no longer in the store.' }
+    }
+    const source = postingSourceFor(memory, applicationId)
+    if (source === null) {
+      return {
+        ok: false,
+        step: 'posting',
+        reason: 'There is no saved posting behind this application to tailor for.',
+      }
+    }
+
+    /* ---------------------------- 1. posting --------------------------- */
+    onStep?.('posting')
+    const posting = await readDocument(source.fileId)
+    if (!posting.ok) return { ok: false, step: 'posting', reason: posting.reason }
+
+    // What the fit panel already read off it, and how the person measures
+    // against it. Both are free — the reading is stored, the score is
+    // arithmetic — and both make the model's job a great deal easier.
+    const { requirements, guidance } = guidanceFor(
+      readingOn(memory.node(source.fileId as NodeId, 'file')),
+      projections.background(memory),
+    )
+
+    /* --------------------------- 2. document --------------------------- */
+    onStep?.('document')
+    const base = await readDocument(fileId)
+    if (!base.ok) return { ok: false, step: 'document', reason: base.reason }
+    if (base.markdown.trim().length < TOO_SHORT) {
+      return {
+        ok: false,
+        step: 'document',
+        reason: `${name} came back with almost no text. A document that was scanned rather than typed is a picture as far as the reader is concerned — there is nothing in it to tailor.`,
+      }
+    }
+
+    // With the text in hand the classifier can do better than the filename.
+    const kind = documentKindOf(name, base.markdown)
+    const brief: TailorBrief = {
+      kind,
+      org: application.org,
+      role: application.role,
+      postingName: source.name,
+      posting: posting.markdown,
+      requirements,
+      guidance,
+      baseName: name,
+      base: base.markdown,
+    }
+
+    /*
+     * The two document reads above do not take the signal — `readDocument`
+     * is a local blob read or a reader round trip — so a cancel that lands
+     * during them is only noticed here. Noticed it must be: without this the
+     * model turn started anyway, and its reply was saved under a record the
+     * person had already left.
+     */
+    if (signal?.aborted) return { ok: false, step: 'document', reason: STOPPED }
+
+    /* ---------------------------- 3. write ----------------------------- */
+    onStep?.('writing')
+    let soFar = ''
+    const reply = await turn(
+      settings,
+      tailorMessages(brief),
+      signal,
+      onDelta === undefined
+        ? undefined
+        : (delta) => {
+            soFar += delta
+            onDelta(soFar)
+          },
+    )
+    if (!reply.ok) return { ok: false, step: 'writing', reason: reply.reason }
+    if (reply.text === null || reply.text.trim() === '') {
+      return { ok: false, step: 'writing', reason: NO_REPLY }
+    }
+    /*
+     * A cut reply is an OK turn on every transport — the server just stops.
+     * Nothing in the app checked this before, because nothing asked for more
+     * than a screenful. A tailored document that ends mid-sentence must not
+     * be saved as if it were the document.
+     */
+    if (reply.finishReason === 'length') return { ok: false, step: 'writing', reason: CUT_OFF }
+
+    const read = readTailored(reply.text, brief)
+    if (!read.ok) return { ok: false, step: 'writing', reason: read.reason }
+
+    /*
+     * And once more before the write. A transport that does not honour the
+     * signal — the extension relay answers whole — hands back a finished
+     * reply after the person pressed Cancel, and the one thing they pressed
+     * it for was that nothing be saved.
+     */
+    if (signal?.aborted) return { ok: false, step: 'writing', reason: STOPPED }
+
+    /* ----------------------------- 4. keep ----------------------------- */
+    onStep?.('saving')
+    const title = titleFor(kind, application.org)
+    const { value } = undoableWith(repo, () =>
+      runtime.run('tailor.snippet.create', {
+        applicationId: applicationId as NodeId,
+        source: fileId,
+        kind,
+        model: settings.model,
+        title,
+        tag: TAG_FOR_KIND[kind],
+        body: read.body,
+      }),
+    )
+    if (!value.ok) {
+      return {
+        ok: false,
+        step: 'saving',
+        reason: value.errors[0]?.message ?? 'The tailored text could not be saved.',
+      }
+    }
+
+    return {
+      ok: true,
+      snippetId: value.output,
+      title,
+      marked: read.marked,
+      notes: read.notes,
+    }
+  }
+}
+
 export function useTailor<S extends Cancellation>({
   turn,
   readDocument,
 }: TailorDeps<S>): (options: TailorOptions<S>) => Promise<TailorOutcome> {
   const { repo, runtime, projections } = useKg()
-
-  return useCallback(
-    async ({
-      applicationId,
-      fileId,
-      name,
-      settings,
-      onStep,
-      onDelta,
-      signal,
-    }: TailorOptions<S>): Promise<TailorOutcome> => {
-      /*
-       * `repo.getSnapshot()` rather than a rendered graph: this runs from a
-       * button press, and everything it reads was committed before that press.
-       */
-      const memory = repo.getSnapshot()
-      const application = projections.application(memory, applicationId)
-      if (!application) {
-        return { ok: false, step: 'posting', reason: 'That application is no longer in the store.' }
-      }
-      const source = postingSourceFor(memory, applicationId)
-      if (source === null) {
-        return {
-          ok: false,
-          step: 'posting',
-          reason: 'There is no saved posting behind this application to tailor for.',
-        }
-      }
-
-      /* ---------------------------- 1. posting --------------------------- */
-      onStep?.('posting')
-      const posting = await readDocument(source.fileId)
-      if (!posting.ok) return { ok: false, step: 'posting', reason: posting.reason }
-
-      // What the fit panel already read off it, and how the person measures
-      // against it. Both are free — the reading is stored, the score is
-      // arithmetic — and both make the model's job a great deal easier.
-      const reading = readingOn(memory.node(source.fileId as NodeId, 'file'))
-      const requirements = answered(reading) && reading !== undefined ? reading.requirements : []
-      const background = projections.background(memory)
-      const guidance =
-        requirements.length > 0 && background.length > 0
-          ? guidanceFrom(assess(requirements, background))
-          : null
-
-      /* --------------------------- 2. document --------------------------- */
-      onStep?.('document')
-      const base = await readDocument(fileId)
-      if (!base.ok) return { ok: false, step: 'document', reason: base.reason }
-      if (base.markdown.trim().length < TOO_SHORT) {
-        return {
-          ok: false,
-          step: 'document',
-          reason: `${name} came back with almost no text. A document that was scanned rather than typed is a picture as far as the reader is concerned — there is nothing in it to tailor.`,
-        }
-      }
-
-      // With the text in hand the classifier can do better than the filename.
-      const kind = documentKindOf(name, base.markdown)
-      const brief: TailorBrief = {
-        kind,
-        org: application.org,
-        role: application.role,
-        postingName: source.name,
-        posting: posting.markdown,
-        requirements,
-        guidance,
-        baseName: name,
-        base: base.markdown,
-      }
-
-      /*
-       * The two document reads above do not take the signal — `readDocument`
-       * is a local blob read or a reader round trip — so a cancel that lands
-       * during them is only noticed here. Noticed it must be: without this the
-       * model turn started anyway, and its reply was saved under a record the
-       * person had already left.
-       */
-      if (signal?.aborted) return { ok: false, step: 'document', reason: 'Stopped.' }
-
-      /* ---------------------------- 3. write ----------------------------- */
-      onStep?.('writing')
-      let soFar = ''
-      const reply = await turn(
-        settings,
-        tailorMessages(brief),
-        signal,
-        onDelta === undefined
-          ? undefined
-          : (delta) => {
-              soFar += delta
-              onDelta(soFar)
-            },
-      )
-      if (!reply.ok) return { ok: false, step: 'writing', reason: reply.reason }
-      if (reply.text === null || reply.text.trim() === '') {
-        return { ok: false, step: 'writing', reason: 'The model answered with nothing at all.' }
-      }
-      /*
-       * A cut reply is an OK turn on every transport — the server just stops.
-       * Nothing in the app checked this before, because nothing asked for more
-       * than a screenful. A tailored document that ends mid-sentence must not
-       * be saved as if it were the document.
-       */
-      if (reply.finishReason === 'length') return { ok: false, step: 'writing', reason: CUT_OFF }
-
-      const read = readTailored(reply.text, brief)
-      if (!read.ok) return { ok: false, step: 'writing', reason: read.reason }
-
-      /*
-       * And once more before the write. A transport that does not honour the
-       * signal — the extension relay answers whole — hands back a finished
-       * reply after the person pressed Cancel, and the one thing they pressed
-       * it for was that nothing be saved.
-       */
-      if (signal?.aborted) return { ok: false, step: 'writing', reason: 'Stopped.' }
-
-      /* ----------------------------- 4. keep ----------------------------- */
-      onStep?.('saving')
-      const title = titleFor(kind, application.org)
-      const { value } = undoableWith(repo, () =>
-        runtime.run('tailor.snippet.create', {
-          applicationId: applicationId as NodeId,
-          source: fileId,
-          kind,
-          model: settings.model,
-          title,
-          tag: TAG_FOR_KIND[kind],
-          body: read.body,
-        }),
-      )
-      if (!value.ok) {
-        return {
-          ok: false,
-          step: 'saving',
-          reason: value.errors[0]?.message ?? 'The tailored text could not be saved.',
-        }
-      }
-
-      return {
-        ok: true,
-        snippetId: value.output,
-        title,
-        marked: read.marked,
-        notes: read.notes,
-      }
-    },
+  return useMemo(
+    () => tailorWith({ turn, readDocument, repo, runtime, projections }),
     [turn, readDocument, repo, runtime, projections],
   )
 }

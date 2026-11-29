@@ -12,7 +12,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { decodeFormat, encodeFormat, hasFormat, normaliseFormat, retextFormat, runsOf } from './note-format'
+import {
+  decodeFormat,
+  encodeFormat,
+  hasFormat,
+  normaliseFormat,
+  retextFormat,
+  runsOf,
+} from './note-format'
 import { MAX_NOTE_SPANS } from './model'
 import type { NoteSpan } from './model'
 
@@ -30,7 +37,9 @@ describe('what a well-formed list of spans is', () => {
   })
 
   it('clamps a span that reaches past the text, and drops one left with nothing', () => {
-    expect(normaliseFormat(TEXT, [bold(30, 9999)])).toEqual([{ start: 30, end: TEXT.length, bold: true }])
+    expect(normaliseFormat(TEXT, [bold(30, 9999)])).toEqual([
+      { start: 30, end: TEXT.length, bold: true },
+    ])
     expect(normaliseFormat(TEXT, [bold(-4, 0)])).toBeUndefined()
     expect(normaliseFormat(TEXT, [bold(9990, 9999)])).toBeUndefined()
   })
@@ -56,10 +65,10 @@ describe('what a well-formed list of spans is', () => {
   })
 
   it('merges adjacent spans with identical styling, and keeps ones that differ', () => {
-    expect(normaliseFormat(TEXT, [bold(0, 6), bold(6, 10)])).toEqual([{ start: 0, end: 10, bold: true }])
-    expect(
-      normaliseFormat(TEXT, [bold(0, 6), { start: 6, end: 10, italic: true }]),
-    ).toHaveLength(2)
+    expect(normaliseFormat(TEXT, [bold(0, 6), bold(6, 10)])).toEqual([
+      { start: 0, end: 10, bold: true },
+    ])
+    expect(normaliseFormat(TEXT, [bold(0, 6), { start: 6, end: 10, italic: true }])).toHaveLength(2)
   })
 
   it('is idempotent, which is what D12 needs', () => {
@@ -109,7 +118,12 @@ describe('the runs a renderer walks', () => {
       [{ start: 11, end: 20, italic: true }, bold(0, 14)],
     ]
     for (const spans of cases) {
-      expect(runsOf(TEXT, spans).map((r) => r.text).join(''), JSON.stringify(spans)).toBe(TEXT)
+      expect(
+        runsOf(TEXT, spans)
+          .map((r) => r.text)
+          .join(''),
+        JSON.stringify(spans),
+      ).toBe(TEXT)
     }
   })
 
@@ -164,7 +178,9 @@ describe('moving the formatting when the text changes', () => {
     const after = 'alpha BETA gamma'
     const out = retextFormat(before, after, [{ start: 3, end: 13, bold: true }])
     // 'ha ' survived in the head, 'ga' in the tail; 'beta' changed and is gone.
-    expect(out?.every((s) => after.slice(s.start, s.end) === before.slice(s.start, s.end))).toBe(true)
+    expect(out?.every((s) => after.slice(s.start, s.end) === before.slice(s.start, s.end))).toBe(
+      true,
+    )
     expect(out?.some((s) => after.slice(s.start, s.end).includes('BETA'))).toBe(false)
   })
 
@@ -190,7 +206,10 @@ describe('moving the formatting when the text changes', () => {
         // The property that matters: formatting only ever sits on characters
         // that were already there. It may be lost; it may never appear on
         // something the person has just typed.
-        expect(covered.length, `${JSON.stringify(before)} -> ${JSON.stringify(after)}`).toBeGreaterThan(0)
+        expect(
+          covered.length,
+          `${JSON.stringify(before)} -> ${JSON.stringify(after)}`,
+        ).toBeGreaterThan(0)
         expect(
           before.includes(covered),
           `${JSON.stringify(covered)} is not in ${JSON.stringify(before)}`,
@@ -312,7 +331,9 @@ describe('a custom colour on the wire', () => {
     expect(decodeFormat('0-5::teal:')).toEqual([{ start: 0, end: 5, colour: 'teal' }])
     // Both on one span is the fallback pair; the hex is what is drawn, so the
     // hex is what travels.
-    expect(encodeFormat([{ start: 0, end: 5, colour: 'teal', ink: '#e11d48' }])).toBe('0-5::#e11d48:')
+    expect(encodeFormat([{ start: 0, end: 5, colour: 'teal', ink: '#e11d48' }])).toBe(
+      '0-5::#e11d48:',
+    )
   })
 
   it('drops a colour slot that is neither', () => {

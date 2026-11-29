@@ -9,23 +9,28 @@
  *
  * Takes `unknown`-ish input on purpose: a hook that still returns nothing reads
  * as "not refused", so a card can adopt this before its hook does.
+ *
+ * The rule itself is the service's (`@jojo/service/react/write-result`), shared
+ * with the phone, which had grown a line-for-line twin of this file. What stays
+ * here is the web's two sentences — the title and the fallback, from the
+ * `common` catalog — bound to it, so every card keeps this import path.
  */
 
+import { announceRefusalWith, refusalToastWith } from '@jojo/service/react/write-result'
+import type { RefusalToast, RefusalWords, WriteResult } from '@jojo/service/react/write-result'
 import { i18next } from '@/i18n/i18n'
 
-export type WriteResult =
-  { ok: true } | { ok: false; errors: readonly { message: string }[] } | null | undefined | void
+export type { RefusalToast, WriteResult }
 
-export type RefusalToast = { title: string; description: string; tone: 'danger' }
+/** Read at call time, so the sentences follow the language on screen. */
+const WORDS: RefusalWords = {
+  title: () => i18next.t('common:writeResult.title'),
+  fallback: () => i18next.t('common:writeResult.refused'),
+}
 
 /** The toast for a refused write, or `null` when it went through. */
 export function refusalToast(result: WriteResult): RefusalToast | null {
-  if (!result || result.ok) return null
-  return {
-    title: i18next.t('common:writeResult.title'),
-    description: result.errors[0]?.message ?? i18next.t('common:writeResult.refused'),
-    tone: 'danger',
-  }
+  return refusalToastWith(result, WORDS)
 }
 
 /**
@@ -37,7 +42,5 @@ export function announceRefusal(
   result: WriteResult,
   toast: (options: RefusalToast) => void,
 ): boolean {
-  const refused = refusalToast(result)
-  if (refused) toast(refused)
-  return refused !== null
+  return announceRefusalWith(result, toast, WORDS)
 }

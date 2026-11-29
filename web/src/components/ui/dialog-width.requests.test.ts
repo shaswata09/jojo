@@ -9,7 +9,10 @@ import css from '@/index.css?raw'
 const sheet = css.replace(/\/\*[\s\S]*?\*\//g, ' ')
 
 const dialogs = import.meta.glob(
-  ['/src/components/applications/ApplicationDialog.tsx', '/src/components/timeline/TimelineItemDialog.tsx'],
+  [
+    '/src/components/applications/ApplicationDialog.tsx',
+    '/src/components/timeline/TimelineItemDialog.tsx',
+  ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>
 

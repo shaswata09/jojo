@@ -8,7 +8,18 @@
  * the live check against `markitdown-mcp` is for.
  */
 import { describe, expect, it } from 'vitest'
-import { MARKITDOWN, MAX_BYTES, convertRequest, dataUri, initializeRequest, initializedNotification, readConvertResponse, readHandshake, readerPathNotForwarded, trimForModel } from './markitdown'
+import {
+  MARKITDOWN,
+  MAX_BYTES,
+  convertRequest,
+  dataUri,
+  initializeRequest,
+  initializedNotification,
+  readConvertResponse,
+  readHandshake,
+  readerPathNotForwarded,
+  trimForModel,
+} from './markitdown'
 import { CONTEXT_BUDGET } from './paging'
 
 const json = (body: unknown) => ({ ok: true, status: 200, text: JSON.stringify(body) })
@@ -54,14 +65,18 @@ describe('the requests', () => {
   })
 
   it('sends the initialized notification with no id, as JSON-RPC requires', () => {
-    const body = JSON.parse(initializedNotification('http://x/mcp').body ?? '{}') as
-      Record<string, unknown>
+    const body = JSON.parse(initializedNotification('http://x/mcp').body ?? '{}') as Record<
+      string,
+      unknown
+    >
     expect(body).toEqual({ jsonrpc: '2.0', method: 'notifications/initialized' })
     expect('id' in body).toBe(false)
   })
 
   it('calls the one tool markitdown-mcp exposes, by its exact name', () => {
-    const body = JSON.parse(convertRequest('http://x/mcp', 'data:text/plain;base64,aGk=').body ?? '{}') as {
+    const body = JSON.parse(
+      convertRequest('http://x/mcp', 'data:text/plain;base64,aGk=').body ?? '{}',
+    ) as {
       method: string
       params: { name: string; arguments: { uri: string } }
     }
@@ -127,7 +142,12 @@ describe('reading the reply', () => {
   it('never turns an empty or unreadable body into an empty document', () => {
     // An empty string presented as the document is worse than a refusal: the
     // model would answer questions about a file it never saw.
-    for (const body of [result([]), result(text('   ')), json({}), { ok: true, status: 200, text: 'nonsense' }]) {
+    for (const body of [
+      result([]),
+      result(text('   ')),
+      json({}),
+      { ok: true, status: 200, text: 'nonsense' },
+    ]) {
       expect(readConvertResponse(body).ok).toBe(false)
     }
   })
@@ -135,12 +155,17 @@ describe('reading the reply', () => {
 
 describe('the handshake check', () => {
   it('passes when a server names itself', () => {
-    const out = readHandshake(json({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'markitdown' } } }))
+    const out = readHandshake(
+      json({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'markitdown' } } }),
+    )
     expect(out).toEqual({ ok: true, markdown: 'markitdown' })
   })
 
   it('says what to check when something else answers on that port', () => {
-    const out = readHandshake({ ok: true, status: 200, text: '<html>hello</html>' }, 'http://x:3001')
+    const out = readHandshake(
+      { ok: true, status: 200, text: '<html>hello</html>' },
+      'http://x:3001',
+    )
     if (out.ok) throw new Error('x')
     expect(out.reason).toContain('/mcp')
   })

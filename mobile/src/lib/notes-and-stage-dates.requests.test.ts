@@ -52,7 +52,9 @@ describe('stage dates on an application (Q331)', () => {
 
   it('writes a picked or cleared date through the rule that overwrites, with an Undo', () => {
     expect(panel).toMatch(/undoable\(\(\) => update\(a\.id, setStageDate\(a, stage, on\)\)\)/)
-    expect(panel).toMatch(/action: \{ label: t\('shared\.undo'\), onPress: \(\) => void restore\(\) \}/)
+    expect(panel).toMatch(
+      /action: \{ label: t\('shared\.undo'\), onPress: \(\) => void restore\(\) \}/,
+    )
     expect(panel).toMatch(/clearable/)
   })
 })

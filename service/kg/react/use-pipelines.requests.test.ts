@@ -19,8 +19,9 @@ import type { ToolHost } from '../agent/execute'
 import type { AgentStep } from '../agent/types'
 import type { ToolRuntime } from '../tools/runtime'
 import type { Pipeline } from '../core/model'
-import { runPipelineRound, shutdownCandidate } from './use-pipelines'
-import type { PipelineLogEntry, RoundDeps } from './use-pipelines'
+import { runPipelineRound } from './pipeline-round'
+import type { PipelineLogEntry, RoundDeps } from './pipeline-round'
+import { shutdownCandidate } from './use-pipelines'
 
 const twin: Pipeline = {
   id: 'pipeline:t',
@@ -129,7 +130,11 @@ describe('Q128 when the modal offers to switch a pipeline off', () => {
     ).toBeNull()
     // Another pipeline's queue is not this one's.
     expect(
-      shutdownCandidate([idle], [{ pipelineId: 'pipeline:other' as never, status: 'pending' }], null),
+      shutdownCandidate(
+        [idle],
+        [{ pipelineId: 'pipeline:other' as never, status: 'pending' }],
+        null,
+      ),
     ).toBe(idle)
   })
 

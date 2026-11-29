@@ -9,33 +9,24 @@
  *
  * The date algebra that used to open this file — `isoOf`, `partsOf`, `addDays`,
  * `daysBetween`, `shortDate`, `agoLabel`, `whenLabel`, `timeLabel`,
- * `compareItems`, `bucketOf`, `followUpsOf` — now lives in `kg/core/dates.ts`
- * and is re-exported below, so no call site moved. It left because six modules
- * under `service/kg` imported it and only `repo/seed.ts` and `tools/memory.ts`
- * wanted the fixture: the service layer was reaching through the `@/data` alias
- * for `shortDate` and taking a 276-line demo dataset with it. See the header of
- * `kg/core/dates.ts` for the failure that makes the alias itself the problem.
+ * `compareItems`, `bucketOf`, `followUpsOf` — lives in `kg/core/dates.ts`. It
+ * left because six modules under `service/kg` imported it and only
+ * `repo/seed.ts` and `tools/memory.ts` wanted the fixture: the service layer
+ * was reaching through the `@/data` alias for `shortDate` and taking a 276-line
+ * demo dataset with it. See the header of `kg/core/dates.ts` for the failure
+ * that makes the alias itself the problem.
+ *
+ * It was re-exported from here for a while, "so no call site moved" — and that
+ * left both apps importing their date maths from the demo timeline, eleven
+ * functions through a fixtures module. The re-export went on 2026-11-29: every
+ * caller imports `core/dates` and `core/model` by name, and
+ * `scripts/fixture-imports.mjs` fails a module in this folder that re-exports
+ * anything.
  *
  * What stays here is what is genuinely a fact about the fixture: `SEED_TODAY`,
  * the day these rows were authored against, and `seedOffset`, the rebase that
  * carries the whole story forward to the real one.
  */
-
-export type { TimelineItem, TimelineKind } from '../kg/core/model'
-export type { TimelineBucket } from '../kg/core/dates'
-export {
-  addDays,
-  agoLabel,
-  bucketOf,
-  compareItems,
-  daysBetween,
-  followUpsOf,
-  isoOf,
-  partsOf,
-  shortDate,
-  timeLabel,
-  whenLabel,
-} from '../kg/core/dates'
 
 import type { TimelineItem } from '../kg/core/model'
 import { daysBetween } from '../kg/core/dates'

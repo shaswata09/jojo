@@ -12,7 +12,8 @@ import {
   parseSources,
 } from '../../core/board'
 import type { BoardScan } from '../../core/board'
-import { knownPostingUrls, postingKey } from '../../core/proposal'
+import { postingKey } from '../../core/posting-url'
+import { knownPostingUrls } from '../../core/proposal'
 import { s } from '../../core/schema'
 import { defineRead } from './define'
 import type { ReadContext } from './define'
@@ -104,7 +105,9 @@ export const boardSearch = defineRead({
       // crawler as a board that stopped answering, so what was already read
       // still comes back and nothing further is opened.
       scan: (url) =>
-        signal?.aborted ? Promise.resolve({ ok: false as const, reason: STOPPED }) : scan(url, signal),
+        signal?.aborted
+          ? Promise.resolve({ ok: false as const, reason: STOPPED })
+          : scan(url, signal),
       allowed: (url) => onOneOf(url, allowed),
       known: (url) => known.has(postingKey(url)),
     })

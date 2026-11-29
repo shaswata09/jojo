@@ -138,9 +138,13 @@ export async function restoreBackup(
     metaForRestore(repo.meta, at),
   )
   if (!swapped.ok) {
+    // `userMessage`, not `message`: a `KgError`'s `.message` is the same
+    // sentence prefixed with its code ("storage/unavailable: …"), which is for a
+    // log. And no full stop after it — every user message already ends with one,
+    // so adding another put ".." in the toast.
     return {
       ok: false,
-      message: `The records could not be written: ${swapped.error.message}. Nothing has been changed.`,
+      message: `The records could not be written. ${swapped.error.userMessage} Nothing has been changed.`,
     }
   }
 

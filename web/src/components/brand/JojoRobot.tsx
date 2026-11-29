@@ -3,7 +3,7 @@ import { RobotMascot } from '@/components/brand/RobotMascot'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { useMascot } from '@/lib/mascot-context'
 import { greetingFor } from '@/lib/mascot-cues'
-import { useMediaQuery } from '@/lib/use-media-query'
+import { useReducedMotion } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 
 /**
@@ -109,7 +109,7 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>): boolean {
  */
 export function JojoRobot({ className }: { className?: string }) {
   const { pose, seq, play } = useMascot()
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduced = useReducedMotion()
   const box = useRef<HTMLDivElement>(null)
   const onScreen = useOnScreen(box)
 

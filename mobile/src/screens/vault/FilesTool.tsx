@@ -18,9 +18,8 @@ import { MenuSheet } from '@/components/ui/Menu'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Divider, Panel } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { displayName } from '@jojo/service/data/seed'
-import { FILE_BUCKETS } from '@jojo/service/data/vault'
-import type { FileBucket, VaultFile } from '@jojo/service/data/vault'
+import { FILE_BUCKETS, displayName } from '@jojo/service/core/model'
+import type { FileBucket, VaultFile } from '@jojo/service/core/model'
 import { useLabels } from '@/lib/labels-context'
 import { vaultEmptyState } from '@/lib/vault-empty'
 import { FileViewer } from '@/screens/vault/FileViewer'
@@ -39,6 +38,7 @@ import { FocusTarget } from '@/components/ui/FocusTarget'
 import { useArrivingFocus } from '@/components/ui/focus-scope'
 import { ShowMoreRows } from '@/components/ui/ShowMoreRows'
 import { indexOfId, useRowCap } from '@/lib/use-row-cap'
+import { announceRefusal } from '@/lib/write-result'
 
 /**
  * Documents, as records.
@@ -164,7 +164,7 @@ export function FilesTool() {
    */
   const onFileUnder = (f: VaultFile, applicationIds: string[]) => {
     const before = f.applicationIds
-    updateFile(f.id, { applicationIds })
+    if (announceRefusal(updateFile(f.id, { applicationIds }), toast)) return
     const chosen = applicationIds.map((id) => byId.get(id)).filter((a) => a !== undefined)
     toast({
       title: capitalize(domain.filedUnder(chosen.map(displayName))),
@@ -178,7 +178,7 @@ export function FilesTool() {
 
   const onMove = (f: VaultFile, next: FileBucket) => {
     const before = f.bucket
-    updateFile(f.id, { bucket: next })
+    if (announceRefusal(updateFile(f.id, { bucket: next }), toast)) return
     toast({
       title: t('common.movedTo', { name: domain.fileBucket(next) }),
       description: f.name,
@@ -377,7 +377,9 @@ export function FilesTool() {
           onClose={() => setEditing(null)}
           onSave={(draft) => {
             if (editing !== 'new') {
-              updateFile(editing.id, draft)
+              // Refused: the editor stays open with what was typed, rather
+              // than closing over "updated".
+              if (announceRefusal(updateFile(editing.id, draft), toast)) return
               toast({ title: t('files.toast.updated'), description: draft.name })
             } else {
               addFile(draft)

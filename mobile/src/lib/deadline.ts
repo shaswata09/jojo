@@ -1,4 +1,4 @@
-import type { TimelineItem } from '@jojo/service/data/timeline'
+import type { TimelineItem } from '@jojo/service/core/model'
 import { DEADLINE_DETAIL } from '@jojo/service/tools/support'
 
 /**

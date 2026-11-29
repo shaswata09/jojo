@@ -25,11 +25,8 @@ import { useRun } from '@jojo/service/react/use-tool'
 import type { ToolName } from '@jojo/service/tools/index'
 import { useToast } from '@/lib/toast-context'
 import { contentModal } from '@/components/ui/dialog-width'
+import { SELECT_CLASS_FULL } from '@/components/ui/select-class'
 import { cn } from '@/lib/utils'
-
-/** Matches `SELECT_CLASS` in `graph/query/QueryFields.tsx` — the app's one select skin. */
-const SELECT_CLASS =
-  'h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-text-1 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 type Problem = { field: string; message: string }
 
@@ -129,7 +126,7 @@ function GeneratedField({
           {(id) => (
             <select
               id={id}
-              className={SELECT_CLASS}
+              className={SELECT_CLASS_FULL}
               value={text}
               onChange={(event) => onChange(event.target.value)}
             >
@@ -149,7 +146,7 @@ function GeneratedField({
           {(id) => (
             <select
               id={id}
-              className={SELECT_CLASS}
+              className={SELECT_CLASS_FULL}
               value={text}
               onChange={(event) => onChange(event.target.value)}
             >

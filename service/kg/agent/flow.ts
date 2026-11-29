@@ -299,7 +299,10 @@ async function attemptNode<S>(
 export function describeTrace(trace: readonly FlowStep[]): string[] {
   return trace.map((step) => {
     if (step.skipped === true) return `${step.node}: skipped — ${step.reason ?? 'gave up'}`
-    if (step.ok) return step.attempt > 1 ? `${step.node}: ok on attempt ${String(step.attempt)}` : `${step.node}: ok`
+    if (step.ok)
+      return step.attempt > 1
+        ? `${step.node}: ok on attempt ${String(step.attempt)}`
+        : `${step.node}: ok`
     return `${step.node}: attempt ${String(step.attempt)} failed — ${step.reason ?? 'no reason given'}`
   })
 }

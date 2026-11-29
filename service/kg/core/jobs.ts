@@ -229,7 +229,9 @@ export function workState(jobs: readonly Job[], kind: string): WorkState {
   return {
     running,
     error:
-      running === null && newest?.state === 'failed' ? (newest.error ?? 'That did not finish.') : null,
+      running === null && newest?.state === 'failed'
+        ? (newest.error ?? 'That did not finish.')
+        : null,
     notes: running === null && newest?.state === 'done' ? (newest.notes ?? []) : [],
   }
 }

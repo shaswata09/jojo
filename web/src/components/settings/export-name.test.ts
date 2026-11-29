@@ -86,7 +86,9 @@ describe('what the app tells the user to look for', () => {
     // where it looked configurable. What must not happen is a control or a
     // guide entry naming it as the EXPORT, which is where the two collided.
     const offenders = appSources()
-      .filter(([, source]) => /Export\s+jojo-data\.json|Export\s*\{'\s*'\}\s*jojo-data/.test(source))
+      .filter(([, source]) =>
+        /Export\s+jojo-data\.json|Export\s*\{'\s*'\}\s*jojo-data/.test(source),
+      )
       .map(([path]) => path)
 
     expect(offenders).toEqual([])
@@ -115,8 +117,6 @@ describe('what the app tells the user to look for', () => {
     // Guards the guard: an `every`/`filter` over an empty glob passes silently,
     // and the first two assertions above are both filters.
     expect(appSources().length).toBeGreaterThan(250)
-    expect(
-      appSources().some(([, source]) => source.includes(`'${EXPORT_PREFIX}'`)),
-    ).toBe(true)
+    expect(appSources().some(([, source]) => source.includes(`'${EXPORT_PREFIX}'`))).toBe(true)
   })
 })

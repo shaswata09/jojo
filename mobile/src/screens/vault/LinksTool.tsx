@@ -20,9 +20,8 @@ import { Segment } from '@/components/ui/Segment'
 import { Sheet } from '@/components/ui/Sheet'
 import { Divider, Panel } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { displayName } from '@jojo/service/data/seed'
-import { LINK_CATEGORIES } from '@jojo/service/data/vault'
-import type { LinkCategory, VaultLink } from '@jojo/service/data/vault'
+import { LINK_CATEGORIES, displayName } from '@jojo/service/core/model'
+import type { LinkCategory, VaultLink } from '@jojo/service/core/model'
 import { useLabels } from '@/lib/labels-context'
 import { vaultEmptyState } from '@/lib/vault-empty'
 import { matchesQuery } from '@/lib/search'
@@ -40,6 +39,7 @@ import { useArrivingFocus } from '@/components/ui/focus-scope'
 import { ShowMoreRows } from '@/components/ui/ShowMoreRows'
 import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { indexOfId, useRowCap } from '@/lib/use-row-cap'
+import { announceRefusal } from '@/lib/write-result'
 
 /** Postings, department pages, people and guides — anything to come back to. */
 export function LinksTool() {
@@ -118,7 +118,7 @@ export function LinksTool() {
   /** Sets the whole list — `FILED_UNDER` is many, so unticking the last unfiles it. */
   const onFileUnder = (record: VaultLink, applicationIds: string[]) => {
     const before = record.applicationIds
-    updateLink(record.id, { applicationIds })
+    if (announceRefusal(updateLink(record.id, { applicationIds }), toast)) return
     const chosen = applicationIds.map((id) => byId.get(id)).filter((a) => a !== undefined)
     toast({
       title: capitalize(domain.filedUnder(chosen.map(displayName))),
@@ -132,7 +132,7 @@ export function LinksTool() {
 
   const onMove = (l: VaultLink, next: LinkCategory) => {
     const before = l.category
-    updateLink(l.id, { category: next })
+    if (announceRefusal(updateLink(l.id, { category: next }), toast)) return
     toast({
       title: t('common.movedTo', { name: domain.linkCategory(next) }),
       description: l.title,
@@ -327,7 +327,9 @@ export function LinksTool() {
           onClose={() => setEditing(null)}
           onSave={(draft) => {
             if (editing !== 'new') {
-              updateLink(editing.id, draft)
+              // Refused (a blank title, a malformed address): the editor stays
+              // open with what was typed, rather than closing over "updated".
+              if (announceRefusal(updateLink(editing.id, draft), toast)) return
               toast({ title: t('links.toast.updated'), description: draft.title })
             } else {
               addLink(draft)

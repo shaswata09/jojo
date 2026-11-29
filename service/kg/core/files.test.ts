@@ -88,7 +88,7 @@ describe('mimeOfFile', () => {
     expect(mimeOfFile('a.b.c.pdf')).toBe('application/pdf')
   })
 
-  it("lets the caller choose the fallback, because the platforms disagree", () => {
+  it('lets the caller choose the fallback, because the platforms disagree', () => {
     // Android offers no application at all for octet-stream, so the phone asks
     // for the wildcard; a browser building a Blob needs a real type.
     expect(mimeOfFile('mystery.zzz')).toBe('application/octet-stream')

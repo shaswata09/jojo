@@ -43,7 +43,11 @@ describe('showFirstSteps', () => {
 describe('allDone', () => {
   it('needs all three, not a majority', () => {
     expect(allDone(steps(true, true, true))).toBe(true)
-    for (const s of [steps(false, true, true), steps(true, false, true), steps(true, true, false)]) {
+    for (const s of [
+      steps(false, true, true),
+      steps(true, false, true),
+      steps(true, true, false),
+    ]) {
       expect(allDone(s)).toBe(false)
     }
   })

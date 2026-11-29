@@ -9,7 +9,7 @@
  * asserts what came back, not merely that something did.
  */
 import { describe, expect, it } from 'vitest'
-import { firstJsonObject, salvageJsonObject } from './json-reply'
+import { firstJsonObject, parseJson, salvageJsonObject } from './json-reply'
 
 describe('firstJsonObject', () => {
   it('reads a bare object', () => {
@@ -113,5 +113,24 @@ describe('salvageJsonObject', () => {
     // The string is unterminated, so everything after the opening quote is
     // string content — a `}` in it must not be read as closing anything.
     expect(salvageJsonObject('{"a":1,"b":"oops } ] more').value).toEqual({ a: 1 })
+  })
+})
+
+describe('parseJson', () => {
+  it('reads any JSON value, not only an object', () => {
+    expect(parseJson('{"a":1}')).toEqual({ a: 1 })
+    expect(parseJson('[1,2]')).toEqual([1, 2])
+    expect(parseJson('"x"')).toBe('x')
+    expect(parseJson(' 7 ')).toBe(7)
+  })
+
+  it('answers null for text that is not JSON, and never throws', () => {
+    // The contract every reader of a response body or a tool call's `arguments`
+    // leans on. Null and not `{}`: a call whose arguments did not parse has to
+    // reach the model as "your JSON was bad", not as a call with no arguments.
+    for (const text of ['', '   ', '{not json', '{"a":', 'undefined', "{'a':1}"]) {
+      expect(() => parseJson(text), text).not.toThrow()
+      expect(parseJson(text), text).toBeNull()
+    }
   })
 })

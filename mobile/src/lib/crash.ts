@@ -1,9 +1,4 @@
-import {
-  CRASH_KEPT,
-  keepCrash,
-  toCrashReport,
-  type CrashReport,
-} from '@jojo/service/core/crash'
+import { CRASH_KEPT, keepCrash, toCrashReport, type CrashReport } from '@jojo/service/core/crash'
 import { CRASH_DEFAULTS, crashCapability, crashReportingOn } from '@jojo/service/core/crash-config'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { readOffered } from '@/lib/onboarding'

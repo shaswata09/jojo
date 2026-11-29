@@ -152,6 +152,13 @@ describe('findDuplicate', () => {
     expect(findDuplicate(rows, { org: 'Rice', role: 'Assistant professor, ECE' })).toBeUndefined()
   })
 
+  it('keeps the employer and the role apart, so letters cannot move between them', () => {
+    // 'Rice' + 'Statistics' and 'RiceStat' + 'istics' run together to the same
+    // letters. The key puts a NUL between the halves so they stay two jobs.
+    expect(findDuplicate(rows, { org: 'RiceStat', role: 'istics' })).toBeUndefined()
+    expect(findDuplicate(rows, { org: 'Ric', role: 'eStatistics' })).toBeUndefined()
+  })
+
   it('does not fire on an employer alone', () => {
     expect(findDuplicate(rows, { org: 'Rice' })).toBeUndefined()
     expect(findDuplicate(rows, { org: 'Rice', role: '' })).toBeUndefined()
@@ -225,8 +232,16 @@ describe('the posting’s own ID', () => {
   it('does not join two employers on a number alone', () => {
     // Short requisition numbers repeat across employers: 'Req 1234' at
     // Houston is not 'Job ID 1234' at Rice.
-    const stored = [{ id: 'r1', org: 'Rice University', role: 'Statistics', postingId: 'Job ID 1234' }]
-    expect(findDuplicate(stored, { org: 'University of Houston', role: 'Chemistry', postingId: 'Req 1234' })).toBeUndefined()
+    const stored = [
+      { id: 'r1', org: 'Rice University', role: 'Statistics', postingId: 'Job ID 1234' },
+    ]
+    expect(
+      findDuplicate(stored, {
+        org: 'University of Houston',
+        role: 'Chemistry',
+        postingId: 'Req 1234',
+      }),
+    ).toBeUndefined()
     // The same site is enough to believe it.
     const onSite = [{ ...stored[0]!, url: 'https://jobs.example.edu/1234' }]
     expect(

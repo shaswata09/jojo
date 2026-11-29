@@ -11,7 +11,7 @@ import annotateSource from './pdf/PdfAnnotatePanel.tsx?raw'
 import pagesSource from './pdf/PdfPagesPanel.tsx?raw'
 import rowCapSource from '@/components/common/use-row-cap.ts?raw'
 import { fileBucketLabel } from './files/bucket-label'
-import { FILE_BUCKETS } from '@/data/vault'
+import { FILE_BUCKETS } from '@jojo/service/core/model'
 
 /**
  * Review round 2 (web-ui-1, -2, -5, -8, -9, performance-3, -4, security-2,

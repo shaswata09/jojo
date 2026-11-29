@@ -15,7 +15,7 @@ import { capitalize } from '@/lib/text'
 import { matchesQuery } from '@/lib/search'
 import { useApplications, useVault } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
-import { displayName } from '@jojo/service/data/seed'
+import { displayName } from '@jojo/service/core/model'
 import type { Person } from '@jojo/service/core/model'
 import { s } from '@/theme/styles'
 import { space } from '@/theme/tokens'
@@ -26,6 +26,7 @@ import { useArrivingFocus } from '@/components/ui/focus-scope'
 import { ShowMoreRows } from '@/components/ui/ShowMoreRows'
 import { useDiscardGuard } from '@/components/ui/discard-guard'
 import { indexOfId, useRowCap } from '@/lib/use-row-cap'
+import { announceRefusal } from '@/lib/write-result'
 
 /**
  * The people a job search is actually made of, on a phone.
@@ -196,8 +197,11 @@ export function PeopleTool() {
           person={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
           onSave={(draft) => {
-            if (editing !== 'new') updatePerson(editing.id, draft)
-            else {
+            if (editing !== 'new') {
+              // Refused: the sheet stays open with what was typed, rather than
+              // closing over "saved".
+              if (announceRefusal(updatePerson(editing.id, draft), toast)) return
+            } else {
               addPerson(draft)
               void report('vault_item_added', { kind: 'person' })
             }

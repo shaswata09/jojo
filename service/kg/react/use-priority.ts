@@ -195,9 +195,7 @@ export function nextInterviewOn(
 
   return {
     application: firstAtStage,
-    event: items.find(
-      (i) => i.kind === 'interview' && i.applicationIds.includes(firstAtStage.id),
-    ),
+    event: items.find((i) => i.kind === 'interview' && i.applicationIds.includes(firstAtStage.id)),
   }
 }
 
@@ -258,7 +256,8 @@ export function overdueApplicationsOn(
  */
 function overdueHeadline(text: DomainText, application: Application, item: TimelineItem): string {
   const { headline } = text.priority
-  if (item.kind === 'deadline' && application.stage === 'draft') return headline('submitOrLetGo', application.org)
+  if (item.kind === 'deadline' && application.stage === 'draft')
+    return headline('submitOrLetGo', application.org)
   if (item.kind === 'interview') return headline('recordInterview', application.org)
   if (item.kind === 'visit') return headline('recordVisit', application.org)
   if (item.kind === 'call') return headline('recordCall', application.org)
@@ -362,24 +361,22 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
 
       // Late, so ahead of everything still to come; after the offers, which end
       // every other application and so stay the most irreversible thing here.
-      ...overdue.map(
-        ({ application: a, item }): PriorityAction => ({
-          id: `overdue-${a.id}`,
-          kindLabel: say.kind('overdue'),
-          headline: overdueHeadline(text, a, item),
-          context: sentence(item.title, a.role, text.stage(a.stage)),
-          timing: say.timing('wasDue', today, item.date),
-          urgency: dateMarkOn(today, item.date),
-          date: item.date,
-          // Done and Snooze both answer it: done means it happened, snooze means
-          // it moved. The item is what makes either possible.
-          itemId: item.id,
-          actions: [
-            { label: say.button('openApplication'), primary: true, to: appHref(a) },
-            { label: say.button('draftMessage'), draft: { applicationId: a.id, itemId: item.id } },
-          ],
-        }),
-      ),
+      ...overdue.map(({ application: a, item }): PriorityAction => ({
+        id: `overdue-${a.id}`,
+        kindLabel: say.kind('overdue'),
+        headline: overdueHeadline(text, a, item),
+        context: sentence(item.title, a.role, text.stage(a.stage)),
+        timing: say.timing('wasDue', today, item.date),
+        urgency: dateMarkOn(today, item.date),
+        date: item.date,
+        // Done and Snooze both answer it: done means it happened, snooze means
+        // it moved. The item is what makes either possible.
+        itemId: item.id,
+        actions: [
+          { label: say.button('openApplication'), primary: true, to: appHref(a) },
+          { label: say.button('draftMessage'), draft: { applicationId: a.id, itemId: item.id } },
+        ],
+      })),
 
       ...(nextDeadline
         ? [
@@ -393,14 +390,16 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
               date: nextDeadline.date,
               itemId: nextDeadline.id,
               actions: [
-                { label: say.button('draftMessage'), primary: true, draft: { itemId: nextDeadline.id } },
+                {
+                  label: say.button('draftMessage'),
+                  primary: true,
+                  draft: { itemId: nextDeadline.id },
+                },
                 {
                   label: say.button('openApplication'),
                   // The deadline knows which application it belongs to; before
                   // this the button went to the list and left you to find it.
-                  ...(deadlineApp
-                    ? { to: appHref(deadlineApp) }
-                    : { blocker: say.unfiled() }),
+                  ...(deadlineApp ? { to: appHref(deadlineApp) } : { blocker: say.unfiled() }),
                 },
               ],
             } satisfies PriorityAction,
@@ -412,7 +411,10 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
             {
               id: `interview-${nextInterview.id}`,
               kindLabel: say.kind('interview'),
-              headline: say.headline(interviewEvent ? 'prepare' : 'dateInterview', nextInterview.org),
+              headline: say.headline(
+                interviewEvent ? 'prepare' : 'dateInterview',
+                nextInterview.org,
+              ),
               context: interviewEvent
                 ? sentence(nextInterview.role, interviewEvent.detail, interviewEvent.location)
                 : say.undatedInterview(),
@@ -424,7 +426,9 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
               // distinction is load-bearing below the seam — a structured clone
               // preserves the key, so a Done button would come back on the
               // second launch for a card with nothing to write to.
-              ...(interviewEvent === undefined ? {} : { itemId: interviewEvent.id, date: interviewEvent.date }),
+              ...(interviewEvent === undefined
+                ? {}
+                : { itemId: interviewEvent.id, date: interviewEvent.date }),
               actions: interviewEvent
                 ? [
                     {
@@ -436,7 +440,13 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
                   ]
                 : // Nothing to draft against an interview with no date — the
                   // record is where the date gets added, so it leads instead.
-                  [{ label: say.button('openApplication'), primary: true, to: appHref(nextInterview) }],
+                  [
+                    {
+                      label: say.button('openApplication'),
+                      primary: true,
+                      to: appHref(nextInterview),
+                    },
+                  ],
             } satisfies PriorityAction,
           ]
         : []),

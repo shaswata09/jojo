@@ -124,7 +124,8 @@ export async function inline(page, nonce, deadline = Date.now() + 120000) {
    */
   // Only a real http(s) address counts: `isLocalTarget` says yes to anything it
   // cannot parse, and a page with no usable `url` must not unlock this.
-  const localPage = typeof page.url === 'string' && /^https?:\/\//i.test(page.url) && isLocalTarget(page.url)
+  const localPage =
+    typeof page.url === 'string' && /^https?:\/\//i.test(page.url) && isLocalTarget(page.url)
 
   const sheets = {
     prefix,
@@ -134,7 +135,13 @@ export async function inline(page, nonce, deadline = Date.now() + 120000) {
     },
   }
   const fetchOne = (href, kind) => fetchAsset(href, kind, { deadline, localPage, sheets })
-  const claimed = await resolveAll(assets, { fetchOne, deadline, resolved, cssKeys, drop: sheets.drop })
+  const claimed = await resolveAll(assets, {
+    fetchOne,
+    deadline,
+    resolved,
+    cssKeys,
+    drop: sheets.drop,
+  })
 
   // Counted, not silently truncated: `dropped` is what the panel shows and what
   // tells somebody their capture is missing pieces. Past the asset cap or past
@@ -221,7 +228,7 @@ async function resolveAll(assets, { fetchOne, deadline, resolved, cssKeys, drop 
    * fetching a sheet stops early, so the pool is re-run until a pass claims
    * nothing new — which is at most once per nesting level.
    */
-  for (let before = -1; before !== claimed; ) {
+  for (let before = -1; before !== claimed;) {
     before = claimed
     await Promise.all(Array.from({ length: INLINE_CONCURRENCY }, work))
   }
@@ -247,7 +254,12 @@ async function fetchAsset(href, kind, { deadline, localPage, sheets }) {
     fetch(href, { credentials: 'omit', redirect: 'follow', signal: AbortSignal.timeout(left) }),
     left,
   )
-  if (!localPage && typeof response.url === 'string' && response.url !== '' && isLocalTarget(response.url)) {
+  if (
+    !localPage &&
+    typeof response.url === 'string' &&
+    response.url !== '' &&
+    isLocalTarget(response.url)
+  ) {
     throw new Error('redirected to a local address')
   }
   if (!response.ok) throw new Error(`HTTP ${String(response.status)}`)

@@ -151,8 +151,22 @@ const TRAIL = [0, 1, 2, 3, 4, 5].map((k) => ({ back: k * 0.011, weight: (1 - k /
 
 /** The two screens, as soft ellipses: centre, long-axis direction, radii. */
 const SCREENS = [
-  { centre: [0.257, 0.418] as Point, axis: -6.6, radii: [0.2, 0.135] as Point, rest: 0.006, swing: 0.018, phase: 0 },
-  { centre: [0.8, 0.616] as Point, axis: 79, radii: [0.155, 0.08] as Point, rest: 0.004, swing: 0.013, phase: Math.PI },
+  {
+    centre: [0.257, 0.418] as Point,
+    axis: -6.6,
+    radii: [0.2, 0.135] as Point,
+    rest: 0.006,
+    swing: 0.018,
+    phase: 0,
+  },
+  {
+    centre: [0.8, 0.616] as Point,
+    axis: 79,
+    radii: [0.155, 0.08] as Point,
+    rest: 0.004,
+    swing: 0.013,
+    phase: Math.PI,
+  },
 ]
 
 // Linear-light colours, all in jojo's orange family. The pairing QR card must
@@ -274,7 +288,9 @@ function buildPicture(colorMap: Texture, depthMap: Texture): PictureParts {
       dot(rel, vec2(-uy, ux)).div(screen.radii[1]),
     )
     const inside = float(1).sub(smoothstep(0.35, 1, q.length()))
-    const swing = sin(clockU.mul((2 * Math.PI) / WARMTH_S).add(screen.phase)).mul(0.5).add(0.5)
+    const swing = sin(clockU.mul((2 * Math.PI) / WARMTH_S).add(screen.phase))
+      .mul(0.5)
+      .add(0.5)
     // Mostly on the device itself; a little spills onto the ground round it.
     const onDevice = picture.a.mul(0.75).add(0.25)
     warmth = warmth.add(inside.mul(onDevice).mul(swing.mul(screen.swing).add(screen.rest)))
@@ -581,39 +597,36 @@ export function DataTransferScene({ className }: DataTransferSceneProps) {
 
   const markDrawn = useCallback(() => setDrawn(true), [])
 
-  const makeRenderer = useCallback(
-    (defaults: { canvas: unknown }) => {
-      const canvas = defaults.canvas as HTMLCanvasElement
-      const known = renderers.get(canvas)
-      if (known) return known
-      const made = (async () => {
-        const renderer = new WebGPURenderer({
-          canvas,
-          antialias: false,
-          alpha: true,
-          powerPreference: 'low-power',
-        })
-        // A lost device (driver reset, a GPU switch) would leave a frozen
-        // picture; hand it to the error boundary, which shows the still.
-        renderer.onDeviceLost = (info) => {
-          setFailure(new Error(`The transfer scene lost its GPU device: ${info.message}`))
-        }
-        try {
-          await renderer.init()
-        } catch (error) {
-          renderer.dispose()
-          setFailure(error instanceof Error ? error : new Error(String(error)))
-          // R3F does not catch a failed renderer; the boundary takes over from
-          // here and unmounts the canvas, so this simply never settles.
-          return new Promise<never>(() => {})
-        }
-        return renderer
-      })()
-      renderers.set(canvas, made)
-      return made
-    },
-    [],
-  )
+  const makeRenderer = useCallback((defaults: { canvas: unknown }) => {
+    const canvas = defaults.canvas as HTMLCanvasElement
+    const known = renderers.get(canvas)
+    if (known) return known
+    const made = (async () => {
+      const renderer = new WebGPURenderer({
+        canvas,
+        antialias: false,
+        alpha: true,
+        powerPreference: 'low-power',
+      })
+      // A lost device (driver reset, a GPU switch) would leave a frozen
+      // picture; hand it to the error boundary, which shows the still.
+      renderer.onDeviceLost = (info) => {
+        setFailure(new Error(`The transfer scene lost its GPU device: ${info.message}`))
+      }
+      try {
+        await renderer.init()
+      } catch (error) {
+        renderer.dispose()
+        setFailure(error instanceof Error ? error : new Error(String(error)))
+        // R3F does not catch a failed renderer; the boundary takes over from
+        // here and unmounts the canvas, so this simply never settles.
+        return new Promise<never>(() => {})
+      }
+      return renderer
+    })()
+    renderers.set(canvas, made)
+    return made
+  }, [])
 
   if (failure) throw failure
 

@@ -143,11 +143,7 @@ export function setItem(
   if (text === '' || text.length > MAX_CHECKLIST_TEXT) return existing
 
   const doneOn =
-    change.done === undefined
-      ? item.doneOn
-      : change.done
-        ? (item.doneOn ?? dayOf(now))
-        : undefined
+    change.done === undefined ? item.doneOn : change.done ? (item.doneOn ?? dayOf(now)) : undefined
 
   if (text === item.text && doneOn === item.doneOn) return existing
 

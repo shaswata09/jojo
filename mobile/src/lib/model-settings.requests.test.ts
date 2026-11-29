@@ -17,7 +17,9 @@ const source = readFileSync(
 describe('a retired provider left in storage (Q345)', () => {
   it('clears a stored NVIDIA setting and its saved rows on load, on the phone too', () => {
     expect(source).toMatch(/const kept = withoutRetired\(parsed, DEFAULTS\)/)
-    expect(source).toMatch(/if \(kept !== parsed\) void AsyncStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(DEFAULTS\)\)/)
+    expect(source).toMatch(
+      /if \(kept !== parsed\) void AsyncStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(DEFAULTS\)\)/,
+    )
     expect(source).toMatch(/!isRetiredServer\(v as ModelServer\)/)
   })
 })

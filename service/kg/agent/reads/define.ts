@@ -36,11 +36,7 @@ export type ReadTool<I = unknown> = {
    * no transaction, so none of that applies — and one read genuinely has to go
    * out to the network, because reading a PDF means asking MarkItDown.
    */
-  readonly read: (
-    memory: GraphSnapshot,
-    input: I,
-    ctx: ReadContext,
-  ) => unknown | Promise<unknown>
+  readonly read: (memory: GraphSnapshot, input: I, ctx: ReadContext) => unknown | Promise<unknown>
 }
 
 /**

@@ -20,9 +20,11 @@
  * are read relatively, and `check-layers.mjs`'s DATA_READERS is down to one
  * entry: `repo/seed.ts`.
  *
- * `service/data/timeline.ts` re-exports every name below, so the app call sites
- * did not move and do not need to. It keeps the two things that really are
- * facts about the fixture — `SEED_TODAY` and `seedOffset`.
+ * `service/data/timeline.ts` re-exported every name below for a time, so that
+ * the app call sites did not have to move — which left both apps importing
+ * their date maths from the demo timeline. They import this file by name now,
+ * and that module keeps the two things that really are facts about the fixture:
+ * `SEED_TODAY` and `seedOffset`.
  *
  * No clock. Every function takes `today` as an argument, because this layer is
  * not allowed to find out what day it is (D26).
