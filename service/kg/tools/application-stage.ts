@@ -13,7 +13,7 @@ import { ACTION_PHRASES } from '../core/domain-text'
 import { enteredStage } from '../core/stage-dates'
 import { OUTCOME_VALUES, STAGE_VALUES, TIMELINE_KIND_VALUES, URGENCY_VALUES } from '../core/model'
 import { s } from '../core/schema'
-import { appId, cleared, offerShape, offerWrite } from './application-fields'
+import { appId, cleared, offerShape, offerWrite, settleDeadline } from './application-fields'
 import { STAGE_LABEL, dayOf, displayOf, touch } from './support'
 import { defineTool } from './tool'
 
@@ -35,6 +35,7 @@ export const applicationStageSet = defineTool({
       // `core/stage-dates.ts`.
       ...enteredStage(current.props, input.stage, dayOf(ctx.now)),
     })
+    settleDeadline(ctx, input.id, current.props.stage, input.stage)
     touch(ctx, input.id, `Moved to ${STAGE_LABEL[input.stage]}`)
   },
 
@@ -123,6 +124,7 @@ export const applicationStageAdvance = defineTool({
       ),
     })
 
+    settleDeadline(ctx, input.id, current.props.stage, input.stage)
     touch(ctx, input.id, input.lastAction ?? `Moved to ${STAGE_LABEL[input.stage]}`)
 
     if (input.mint) {
@@ -217,6 +219,7 @@ export const applicationOfferDecide = defineTool({
       // most likely to look up afterwards would be the one with no date.
       ...enteredStage(app.props, 'closed', dayOf(ctx.now)),
     })
+    settleDeadline(ctx, input.id, app.props.stage, 'closed')
     touch(ctx, input.id, OUTCOME_ACTION[input.outcome])
   },
 

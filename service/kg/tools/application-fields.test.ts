@@ -109,3 +109,79 @@ describe('the deadline follows a rename', () => {
     expect(titleOf(h, app)).toBe('Acme — Eng')
   })
 })
+
+describe('the deadline is ticked off when the application goes in (Q349)', () => {
+  const doneOn = (h: ReturnType<typeof harness>, app: NodeId) =>
+    applicationDeadlineOf(h.repo.getSnapshot(), app)?.props.completedOn ?? null
+
+  it('ticks it off on every way a stage is written, dated the day of the move', () => {
+    const moves: [string, (app: NodeId) => Record<string, unknown>][] = [
+      ['application.stage.set', (id) => ({ id, stage: 'submitted' })],
+      ['application.update', (id) => ({ id, stage: 'submitted' })],
+      ['application.stage.advance', (id) => ({ id, stage: 'submitted', submittedOn: '2026-10-10' })],
+      // Straight past Submitted: an interview booked off the back of it meets the deadline too.
+      ['application.stage.set', (id) => ({ id, stage: 'interview' })],
+      // Withdrawn before it went in: nothing is owed by that date any more.
+      ['application.update', (id) => ({ id, stage: 'closed', outcome: 'withdrawn' })],
+    ]
+    for (const [tool, input] of moves) {
+      const h = harness()
+      const app = created(h)
+      expect(doneOn(h, app), tool).toBeNull()
+      okOr(h.runtime.run(tool as 'application.stage.set', input(app) as never))
+      expect(doneOn(h, app), tool).toBe('2026-10-12')
+    }
+  })
+
+  it('starts it ticked off on an application added after it went in', () => {
+    const h = harness()
+    const app = okOr(
+      h.runtime.run('application.create', {
+        org: 'Acme',
+        role: 'Eng',
+        roleTag: 'Industry',
+        stage: 'submitted',
+        deadline: '2026-11-01',
+      }),
+    ) as NodeId
+    expect(doneOn(h, app)).toBe('2026-10-12')
+  })
+
+  it('is one journal entry with the move, so one Undo reopens it', () => {
+    const h = harness()
+    const app = created(h)
+    okOr(h.runtime.run('application.stage.set', { id: app, stage: 'submitted' }))
+    okOr(h.runtime.undo())
+    expect(h.repo.getSnapshot().node(app, 'application')?.props.stage).toBe('draft')
+    expect(doneOn(h, app)).toBeNull()
+  })
+
+  it('reopens it when the application is moved back to Draft by hand', () => {
+    const h = harness()
+    const app = created(h)
+    okOr(h.runtime.run('application.stage.set', { id: app, stage: 'submitted' }))
+    okOr(h.runtime.run('application.stage.set', { id: app, stage: 'draft' }))
+    expect(doneOn(h, app)).toBeNull()
+  })
+
+  it('leaves a deadline alone on moves between later stages, and every other deadline always', () => {
+    const h = harness()
+    const app = created(h)
+    okOr(h.runtime.run('application.stage.set', { id: app, stage: 'submitted' }))
+    const own = applicationDeadlineOf(h.repo.getSnapshot(), app)!
+    // Reopened by the person: a later move is not a reason to tick it off again.
+    okOr(h.runtime.run('timeline.item.reopen', { id: own.id }))
+    // A deadline that is not the application's own, such as a reference letter due.
+    const letter = okOr(
+      h.runtime.run('timeline.item.create', {
+        title: 'Reference letter due',
+        date: '2026-10-20',
+        kind: 'deadline',
+        applicationIds: [app],
+      }),
+    ) as NodeId
+    okOr(h.runtime.run('application.stage.advance', { id: app, stage: 'interview' }))
+    expect(doneOn(h, app)).toBeNull()
+    expect(h.repo.getSnapshot().node(letter, 'timelineItem')?.props.completedOn).toBeUndefined()
+  })
+})

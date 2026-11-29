@@ -36,6 +36,7 @@ import {
   offerNoteFormat,
   offerShape,
   offerWrite,
+  settleDeadline,
   syncDeadline,
   syncKeywords,
 } from './application-fields'
@@ -158,6 +159,8 @@ export const applicationCreate = defineTool({
     ctx.tx.link(id, 'AT', org)
     syncKeywords(ctx, id, input.keywords)
     syncDeadline(ctx, id, input.deadline)
+    // Added past Draft — logged after it went in — its deadline is already met.
+    settleDeadline(ctx, id, 'draft', input.stage)
     return id
   },
 
@@ -317,6 +320,7 @@ export const applicationUpdate = defineTool({
 
     syncKeywords(ctx, input.id, input.keywords)
     syncDeadline(ctx, input.id, input.deadline, before)
+    if (moved && input.stage !== undefined) settleDeadline(ctx, input.id, current.props.stage, input.stage)
 
     // Activity only when something moved — see `formStateOf`. An explicit
     // `lastAction` is a field the caller asked for and is written either way.

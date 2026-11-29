@@ -2978,3 +2978,14 @@ Guarded by:
 - `mobile/src/screens/guide/third-party-notices.test.ts` › "leave out add-ons built for one desktop platform, which a Linux install does not have (Q348)"
 - `mobile/src/screens/guide/third-party-notices.test.ts` › "are exactly what the generator writes from node_modules today"
 Note: The notices were generated on a Mac, where npm installs fsevents 2.3.3 (macOS only), reached through react-native → babel-jest → @jest/transform → jest-haste-map as an optional dependency, and through tsx. The Ubuntu runner never installs it, so its regenerated file lacked that one entry and the comparison failed. It was the only package in the tree with an `os` or `cpu` field. Checked 2026-11-22 by regenerating with node_modules/fsevents moved aside: identical output. The rule lives in the walk shared with the web notices (web/scripts/licence-notices.mjs `productionTree`); the web build writes its notices at build time and commits none.
+
+### Q349 — An application with a deadline also has it as a reminder; moving the application to Submitted should mark that reminder done, instead of it having to be ticked off separately.
+`change` · 2026-11-29 · service · active
+Must stay true: When an application leaves Draft (to Submitted, or any later stage, including closed), its own deadline is ticked off, dated the day of the move. An application added at a later stage starts with its deadline ticked off. Moving it back to Draft reopens the deadline, and the toast's Undo of the move reopens it too. Moves between later stages leave it as it is, and other deadlines filed under the application (a respond-by, a reference letter) are never touched.
+Guarded by:
+- `service/kg/tools/application-fields.test.ts` › "ticks it off on every way a stage is written, dated the day of the move"
+- `service/kg/tools/application-fields.test.ts` › "starts it ticked off on an application added after it went in"
+- `service/kg/tools/application-fields.test.ts` › "is one journal entry with the move, so one Undo reopens it"
+- `service/kg/tools/application-fields.test.ts` › "reopens it when the application is moved back to Draft by hand"
+- `service/kg/tools/application-fields.test.ts` › "leaves a deadline alone on moves between later stages, and every other deadline always"
+Note: The "reminder" is the deadline item `syncDeadline` keeps for the application (kind deadline, found by `applicationDeadlineOf`); it is what Today, This week and the calendar show. The rule is `settleDeadline` in `kg/tools/application-fields.ts`, called inside every tool that writes a stage (`application.stage.set`, `application.stage.advance`, `application.update`, `application.offer.decide`) and by `application.create`, so the board drag, the stage dialog, the detail page, the phone and the assistant all get it, as one journal entry with the move.

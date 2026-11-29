@@ -202,6 +202,8 @@ export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
       'timeline.item.create',
       'timeline.item.update',
       'timeline.item.delete',
+      'timeline.item.complete',
+      'timeline.item.reopen',
     ],
   ],
   [
@@ -212,9 +214,17 @@ export const COMPOSES: ReadonlyMap<string, readonly string[]> = new Map([
       'timeline.item.create',
       'timeline.item.update',
       'timeline.item.delete',
+      'timeline.item.complete',
+      'timeline.item.reopen',
     ],
   ],
-  ['application.stage.advance', ['timeline.item.create']],
+  /*
+   * Every stage writer reaches `settleDeadline` (Q349): leaving Draft ticks the
+   * application's own deadline off, coming back reopens it.
+   */
+  ['application.stage.advance', ['timeline.item.create', 'timeline.item.complete', 'timeline.item.reopen']],
+  ['application.stage.set', ['timeline.item.complete', 'timeline.item.reopen']],
+  ['application.offer.decide', ['timeline.item.complete', 'timeline.item.reopen']],
   ['scout.posting.promote', ['application.create']],
   ['scout.match.promote', ['application.create']],
   ['profile.document.add', ['vault.file.add']],

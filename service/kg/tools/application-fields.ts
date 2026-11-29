@@ -15,7 +15,7 @@
  */
 
 import { SOURCES, STAGE_VALUES } from '../core/model'
-import type { ApplicationProps, ISODate, NodeId, Offer } from '../core/model'
+import type { ApplicationProps, ISODate, NodeId, Offer, Stage } from '../core/model'
 import { formatWire, formatWrite } from '../core/note-format'
 import { s } from '../core/schema'
 import {
@@ -177,6 +177,35 @@ export function syncDeadline(
       ? {}
       : { urgency: deadlineUrgency(dayOf(ctx.now), deadline) }),
   })
+}
+
+/**
+ * Ticks the application's own deadline off when it leaves Draft, and reopens
+ * it when it comes back.
+ *
+ * Asked for by the owner on 2026-11-29 (Q349): an application moved to
+ * Submitted still had its deadline open, so Today, This week and the calendar
+ * kept asking for a submission that had happened, and every one had to be
+ * ticked off by hand. The deadline `syncDeadline` keeps is the date to get the
+ * application IN, so any move past Draft meets it — Submitted, or straight to
+ * an interview, or closed because it was withdrawn before it went in. Other
+ * deadlines filed under the application (a respond-by, a reference letter)
+ * are not this one and are left alone.
+ *
+ * Back to Draft reopens it, so a card dragged out by mistake and dragged back
+ * by hand — not through the toast's Undo, which reverts this along with the
+ * move — is waiting on its deadline again rather than showing it done.
+ *
+ * Called by every tool that writes a stage, inside its own call, so the tick
+ * and the move are one journal entry and one Undo takes back both.
+ */
+export function settleDeadline(ctx: ToolContext, id: NodeId, from: Stage, to: Stage) {
+  if (from === to) return
+  const deadline = applicationDeadlineOf(ctx.memory, id)
+  if (deadline === undefined) return
+  const done = deadline.props.completedOn !== undefined && deadline.props.completedOn !== null
+  if (from === 'draft' && !done) ctx.call('timeline.item.complete', { id: deadline.id })
+  else if (to === 'draft' && done) ctx.call('timeline.item.reopen', { id: deadline.id })
 }
 
 /** Replaces the keyword set on a record, or leaves it alone when absent. */
