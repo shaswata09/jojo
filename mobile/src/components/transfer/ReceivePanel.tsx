@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
 import { PairingScanner } from '@/components/transfer/PairingScanner'
 import { cameraRefused, ensureCamera, type CameraAccess } from '@/lib/camera-permission'
+import { viewfinderStyle } from '@/lib/scanner-frame'
 import { encodeAddress, groupCode } from '@jojo/service/core/dial'
 import { sizeLabel } from '@jojo/service/core/files'
 import { canPair } from '@jojo/service/crypto/noble-secrets'
@@ -262,7 +263,7 @@ export function ReceivePanel() {
       <PanelTitle hint={t('receive.hint')}>{t('receive.title')}</PanelTitle>
 
       {scanning ? (
-        <View style={styles.viewfinder}>
+        <View style={viewfinderStyle(Platform.OS)}>
           <PairingScanner onOffer={onOffer} />
         </View>
       ) : (
@@ -372,7 +373,6 @@ export function ReceivePanel() {
 }
 
 const styles = StyleSheet.create({
-  viewfinder: { height: 320, borderRadius: 12, overflow: 'hidden' },
   resting: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 20 },
   action: {
     marginTop: 16,

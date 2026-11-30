@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { useTranslation } from 'react-i18next'
 import { readPairingQr } from '@/lib/pairing-qr'
+import { scannerFrameStyle } from '@/lib/scanner-frame'
 import { Txt } from '@/components/ui/Text'
 import {
   SCANNER_HTML,
@@ -96,7 +97,7 @@ export function PairingScanner({
   )
 
   return (
-    <View style={styles.frame}>
+    <View style={scannerFrameStyle(Platform.OS)}>
       <WebView
         style={StyleSheet.absoluteFill}
         // The prop the whole approach rests on. Without a base URL the document
@@ -128,6 +129,5 @@ export function PairingScanner({
 }
 
 const styles = StyleSheet.create({
-  frame: { flex: 1, overflow: 'hidden', borderRadius: 12 },
   status: { position: 'absolute', left: 12, right: 12, bottom: 12, borderRadius: 10, padding: 12 },
 })
