@@ -50,6 +50,16 @@ nodeRequire.cache[SDK_PATH] = {
   exports: { default: () => sdk },
 } as unknown as NodeJS.Module
 
+// And the app package, which `firebase-app.ts` asks for a default app before
+// the SDK is loaded at all: a build with a Firebase config has one.
+const APP_PATH = nodeRequire.resolve('@react-native-firebase/app')
+nodeRequire.cache[APP_PATH] = {
+  id: APP_PATH,
+  filename: APP_PATH,
+  loaded: true,
+  exports: { getApps: () => [{ name: '[DEFAULT]' }] },
+} as unknown as NodeJS.Module
+
 const { report, setAnalyticsEnabled, setUp } = await import('./analytics')
 
 /** The key `setAnalyticsEnabled` writes the answer under. */

@@ -273,15 +273,13 @@ class JojoUiTest {
     launch()
     dismissFirstRun()
 
-    val more = device.findObject(By.text("More")) ?: device.findObject(By.desc("More"))
-    assertNotNull("The 'More' tab is not on screen.", more)
-    more.click()
-    device.waitForIdle(2_000)
-
-    val settings = device.findObject(By.textContains("Settings"))
-    assertNotNull("'Settings' is not listed under More.", settings)
-    settings.click()
-    device.waitForIdle(3_000)
+    openTab("More")
+    // Waited for, not looked up once: on a cold emulator or a CI runner the
+    // More screen had not drawn two seconds after the tap, and the lookup
+    // found nothing on a screen that was about to show it.
+    val settings = By.textContains("Settings")
+    check("'Settings' is not listed under More.", appears(settings))
+    press(device.findObject(settings))
 
     check(
       "Settings opened but does not mention a model — the connections panel did not render.",

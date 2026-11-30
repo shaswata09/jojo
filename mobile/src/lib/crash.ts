@@ -2,6 +2,7 @@ import { CRASH_KEPT, keepCrash, toCrashReport, type CrashReport } from '@jojo/se
 import { CRASH_DEFAULTS, crashCapability, crashReportingOn } from '@jojo/service/core/crash-config'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { readOffered } from '@/lib/onboarding'
+import { hasDefaultFirebaseApp } from '@/lib/firebase-app'
 import { REPORTING } from '@/lib/reporting-config'
 
 /**
@@ -110,6 +111,9 @@ let crashlytics: {
 function nativeCrashlytics() {
   if (resolved) return crashlytics
   resolved = true
+  // Before the `require`, not inside its `try`: loading the module with no
+  // default app is a fatal error the `catch` never sees (see `firebase-app.ts`).
+  if (!hasDefaultFirebaseApp()) return (crashlytics = null)
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     const mod = require('@react-native-firebase/crashlytics') as { default: () => unknown }

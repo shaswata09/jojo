@@ -242,7 +242,10 @@ jobs:
       # Without the secret this writes nothing, `app/build.gradle` skips both
       # Google plugins, and the APK builds with no Firebase in it — which is
       # exactly what a fork should get. `lib/crash.ts` and `lib/analytics.ts`
-      # both treat a missing native module as a normal state, so that APK runs.
+      # treat that as a normal state, so that APK runs — but only because they
+      # ask `lib/firebase-app.ts` first: the Firebase packages are still in the
+      # build, and loading one with no default app was a fatal crash at launch
+      # until the emulator job (which never has the secret) caught it (Q362).
       # Not on a pull request: its code is not yet reviewed, and nothing a PR
       # build needs depends on Firebase being compiled in.
       - name: Put the Firebase config in place

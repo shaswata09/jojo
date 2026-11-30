@@ -2,6 +2,7 @@ import { isReportable, type AnalyticsEvent, type EventParams } from '@jojo/servi
 import { CRASH_DEFAULTS, crashCapability, crashReportingOn } from '@jojo/service/core/crash-config'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { readOffered } from '@/lib/onboarding'
+import { hasDefaultFirebaseApp } from '@/lib/firebase-app'
 import { REPORTING } from '@/lib/reporting-config'
 
 /**
@@ -108,6 +109,9 @@ let analytics: {
 function nativeAnalytics() {
   if (resolved) return analytics
   resolved = true
+  // Before the `require`: with no default app, loading the module is a fatal
+  // error that no `catch` here would see (see `firebase-app.ts`).
+  if (!hasDefaultFirebaseApp()) return (analytics = null)
   try {
     // `require`, not `import`: the point is that this may be absent, and a
     // static import is a build error where a runtime absence is wanted.
