@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -104,7 +105,15 @@ class JojoUiTest {
   private fun onScreen(): String =
     device
       .findObjects(By.pkg(PACKAGE))
-      .flatMap { listOfNotNull(it.contentDescription, it.text) }
+      .flatMap {
+        // A node replaced while this reads it is skipped, not allowed to hide
+        // the failure being reported.
+        try {
+          listOfNotNull(it.contentDescription, it.text)
+        } catch (_: StaleObjectException) {
+          emptyList()
+        }
+      }
       .map { it.trim() }
       .filter { it.isNotEmpty() && it.length > 1 }
       .distinct()
@@ -138,39 +147,70 @@ class JojoUiTest {
    */
   private fun dismissFirstRun() {
     val ways = listOf("Start empty", "Skip for now", "Not now", "Save choices")
+    val anyWay = By.clazz(BUTTON).desc(Pattern.compile(ways.joinToString("|")))
     repeat(10) {
       // Give a sheet that is still sliding in the chance to arrive.
-      device.wait(Until.hasObject(By.clazz(BUTTON).desc(Pattern.compile(ways.joinToString("|")))), 1_500)
-      val button = ways.firstNotNullOfOrNull { device.findObject(By.clazz(BUTTON).desc(it)) }
-      if (button == null) return
-      button.click()
-      device.waitForIdle(2_000)
+      if (!device.wait(Until.hasObject(anyWay), 1_500)) return
+      // The first of them on screen, looked up fresh at the moment of the press.
+      val way = ways.firstOrNull { device.hasObject(By.clazz(BUTTON).desc(it)) } ?: return
+      press(By.clazz(BUTTON).desc(way), "the first-run '$way' button")
     }
   }
 
+  /**
+   * Acts on what `selector` finds NOW, looking it up again if the screen redraws
+   * it in between.
+   *
+   * A `UiObject2` is a handle on one accessibility node, and React Native
+   * replaces nodes freely: a sheet finishing its slide, a list re-rendering, a
+   * toast arriving. On CI's emulator the first-run sheet redrew between finding
+   * "Start empty" and clicking it, and the click threw `StaleObjectException`
+   * (the v0.1.0 release run). So nothing here holds a handle across a wait: every
+   * action finds its target and uses it in one step, and a stale handle means
+   * "find it again", up to five times.
+   */
+  private fun <T> fresh(what: String, selector: BySelector, act: (UiObject2) -> T): T {
+    repeat(5) {
+      val target = device.wait(Until.findObject(selector), settleTimeout)
+      check("There is no $what on screen.", target != null)
+      try {
+        return act(target!!)
+      } catch (_: StaleObjectException) {
+        device.waitForIdle(500)
+      }
+    }
+    throw AssertionError("$what was redrawn under every attempt to use it.\nOn screen: ${onScreen()}")
+  }
+
+  /** Presses what `selector` finds, as a person would, and lets the screen settle. */
+  private fun press(selector: BySelector, what: String = "the control asked for") {
+    fresh(what, selector) { it.click() }
+    device.waitForIdle(2_000)
+  }
+
+  /** Types into a field by setting its text, which raises no keyboard to cover the screen. */
+  private fun fill(selector: BySelector, value: String, what: String) {
+    fresh(what, selector) { it.text = value }
+  }
+
   /** A thing a person can press, by the name TalkBack reads; fails naming it. */
-  private fun button(name: String, timeout: Long = settleTimeout): UiObject2 {
+  private fun button(name: String, timeout: Long = settleTimeout): BySelector {
     val selector = By.clazz(BUTTON).desc(name)
     check("There is no '$name' button on screen.", appears(selector, timeout))
-    return device.findObject(selector)
+    return selector
   }
 
   /** The same, for a name that carries an icon or a sentence around the words. */
-  private fun buttonMatching(pattern: String, timeout: Long = settleTimeout): UiObject2 {
+  private fun buttonMatching(pattern: String, timeout: Long = settleTimeout): BySelector {
     val selector = By.clazz(BUTTON).desc(Pattern.compile(pattern, Pattern.DOTALL))
     check("There is no button named like /$pattern/ on screen.", appears(selector, timeout))
-    return device.findObject(selector)
-  }
-
-  private fun press(target: UiObject2) {
-    target.click()
-    device.waitForIdle(2_000)
+    return selector
   }
 
   private fun openTab(tab: String) {
     val selector = By.desc(Pattern.compile("(.*, )?" + Pattern.quote(tab)))
     check("The '$tab' tab is not on screen.", appears(selector))
-    press(device.findObject(selector))
+    press(selector, "the '$tab' tab")
   }
 
   /** The row for the application the journeys share, in the stage given. */
@@ -279,7 +319,7 @@ class JojoUiTest {
     // found nothing on a screen that was about to show it.
     val settings = By.textContains("Settings")
     check("'Settings' is not listed under More.", appears(settings))
-    press(device.findObject(settings))
+    press(settings, "'Settings' under More")
 
     check(
       "Settings opened but does not mention a model — the connections panel did not render.",
@@ -332,8 +372,8 @@ class JojoUiTest {
 
     val organisation = By.clazz(EDIT_TEXT).desc("Organisation")
     check("The new-application sheet did not open.", appears(organisation))
-    device.findObject(organisation).text = EMPLOYER
-    device.findObject(By.clazz(EDIT_TEXT).desc("Role title")).text = ROLE
+    fill(organisation, EMPLOYER, "the Organisation field")
+    fill(By.clazz(EDIT_TEXT).desc("Role title"), ROLE, "the Role title field")
     press(buttonMatching(".*Pick a role tag"))
     press(button("Postdoc"))
     press(button("Add application"))
@@ -355,7 +395,7 @@ class JojoUiTest {
     openTab("Applications")
     check("'$NAME' is not in the list — t6 did not leave it there.", appears(rowIn("Draft")))
 
-    press(device.findObject(rowIn("Draft")))
+    press(rowIn("Draft"), "the row in Draft")
     press(button("Submitted"))
     check("The application did not move to Submitted.", appears(rowIn("Submitted")))
     check(
@@ -366,7 +406,7 @@ class JojoUiTest {
     press(button("Undo"))
     check("Undo did not put the application back in Draft.", appears(rowIn("Draft")))
 
-    press(device.findObject(rowIn("Draft")))
+    press(rowIn("Draft"), "the row in Draft")
     press(button("Submitted"))
     check("The application did not move to Submitted the second time.", appears(rowIn("Submitted")))
   }
