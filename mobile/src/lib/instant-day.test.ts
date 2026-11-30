@@ -56,7 +56,9 @@ describe('mixing a UTC day with a local TODAY', () => {
     ).toISOString()
     const TODAY = dayOf(updatedAt)
     expect(agoLabel(dayOf(updatedAt), TODAY)).toBe('today')
-    if (offsetMins !== 0) expect(agoLabel(updatedAt.slice(0, 10), TODAY)).not.toBe('today')
+    // America/Chicago in every run (Q361): the offset is never zero here.
+    expect(offsetMins).not.toBe(0)
+    expect(agoLabel(updatedAt.slice(0, 10), TODAY)).not.toBe('today')
   })
 })
 

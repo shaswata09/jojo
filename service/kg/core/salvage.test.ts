@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { validateRows } from './validate'
+import { withoutSalvageable } from './validate-salvage'
 
 const fileRow = (props: Record<string, unknown>) => ({
   id: 'file:0199aaaa-0000-7000-8000-000000000001',
@@ -256,5 +257,124 @@ describe('a snippet’s body formatting', () => {
   /* The hydrate path still refuses it: out of IndexedDB this means corruption. */
   it('still fails the record outside a restore', () => {
     expect(validateRows([snippetRow({ bodyFormat: malformed })], []).nodes).toEqual([])
+  })
+})
+
+/*
+ * The question the retry asks first: is there anything this row is allowed to
+ * lose? `null` is "no", and it has to be the answer for every row that is not
+ * shaped like a record at all — this runs on rows that have ALREADY failed to
+ * read, so a throw here turns one bad row into a restore that does not finish.
+ */
+describe('what a row may lose', () => {
+  it('is nothing for a row with no props or no type to go by', () => {
+    for (const row of [null, 'file', 7, [], {}, { type: 'file' }, { type: 'file', props: 'x' }]) {
+      expect(withoutSalvageable(row)).toBeNull()
+    }
+    expect(withoutSalvageable({ type: 7, props: { bytes: 'banana' } })).toBeNull()
+    expect(withoutSalvageable({ props: { bytes: 'banana' } })).toBeNull()
+  })
+
+  it('is nothing for a type with no droppable prop, or a row holding none of them', () => {
+    const organisation = { type: 'organisation', props: { slug: 'rice', name: 7, bytes: 1 } }
+    expect(withoutSalvageable(organisation)).toBeNull()
+    expect(withoutSalvageable({ ...organisation, type: 'widget' })).toBeNull()
+    expect(withoutSalvageable(fileRow({}))).toBeNull()
+  })
+
+  it('is the row without those props, and with everything else as it was', () => {
+    const row = fileRow({ path: 'Documents/CV.pdf', bytes: 'banana', futureField: 7 })
+    const stripped = withoutSalvageable(row)
+    expect(stripped?.type).toBe('file')
+    expect(stripped?.row).toEqual(fileRow({ futureField: 7 }))
+    // The row handed in is the person's file as read; it is not edited in place.
+    expect(row.props).toHaveProperty('bytes', 'banana')
+  })
+
+  it('leaves a row that cannot be read at all as one counted loss, without throwing', () => {
+    const rows = [
+      { ...fileRow({}), props: 'x' },
+      { ...fileRow({}), props: null },
+      { ...fileRow({}), type: 7 },
+    ]
+    const out = validateRows(rows, [], { salvage: true })
+    expect(out.nodes).toEqual([])
+    expect(out.skipped.map((d) => d.store)).toEqual(['nodes', 'nodes', 'nodes'])
+  })
+})
+
+/*
+ * Re-addressing gives the later of two records sharing a slug the next free
+ * one. The profile has no slug — it is the one type without an address — so it
+ * has nothing to share and must come through the same pass untouched, however
+ * many of them a merged file holds.
+ */
+describe('re-addressing on restore', () => {
+  const at = { createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }
+  const profileRow = (n: number) => ({
+    id: `profile:0199aaaa-0000-7000-8000-00000000001${String(n)}`,
+    type: 'profile',
+    ...at,
+    props: {
+      text: {
+        fullName: 'Ada Lovelace',
+        position: '',
+        location: '',
+        email: '',
+        website: '',
+        scholar: '',
+        github: '',
+        linkedin: '',
+        targetRoles: '',
+        regions: '',
+      },
+      matchTerms: [],
+      roles: [],
+      includeAcademia: true,
+      includeIndustry: false,
+    },
+  })
+  const keywordRow = (n: number, slug: string) => ({
+    id: `kw:0199aaaa-0000-7000-8000-00000000002${String(n)}`,
+    type: 'keyword',
+    ...at,
+    props: { slug, name: 'Remote', tone: 'teal' },
+  })
+
+  it('leaves a profile record exactly as it was, beside records that are moved', () => {
+    const rows = [profileRow(1), keywordRow(1, 'remote'), profileRow(2), keywordRow(2, 'remote')]
+    const out = validateRows(rows, [], { salvage: true })
+
+    expect(out.nodes).toEqual([
+      rows[0],
+      rows[1],
+      rows[2],
+      { ...keywordRow(2, 'remote'), props: { ...keywordRow(2, 'remote').props, slug: 'remote-2' } },
+    ])
+    expect(out.skipped).toEqual([
+      {
+        store: 'nodes',
+        id: keywordRow(2, 'remote').id,
+        message: "Shared the address 'remote' with another keyword; it is now 'remote-2'.",
+      },
+    ])
+  })
+
+  // Free against every slug of the type in the file, not only those seen so far.
+  it('skips an address a later record of the type already holds', () => {
+    const rows = [keywordRow(1, 'remote'), keywordRow(2, 'remote'), keywordRow(3, 'remote-2')]
+    const out = validateRows(rows, [], { salvage: true })
+    expect(out.nodes.map((n) => (n.type === 'keyword' ? n.props.slug : null))).toEqual([
+      'remote',
+      'remote-3',
+      'remote-2',
+    ])
+  })
+
+  it('moves nothing outside a restore', () => {
+    const rows = [keywordRow(1, 'remote'), keywordRow(2, 'remote')]
+    const out = validateRows(rows, [])
+    expect(out.nodes).toEqual(rows)
+    expect(out.skipped).toEqual([])
   })
 })

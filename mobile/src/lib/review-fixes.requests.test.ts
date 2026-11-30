@@ -44,8 +44,13 @@ describe('edits that undo and save what they say (Q328)', () => {
   })
 
   it('moves the calendar deadline by comparing with the one stored, not the one it opened with', () => {
+    // The comparison itself is `deadlineAgainst` (`lib/application-form.ts`),
+    // run in `application-form.test.ts`; the sheet hands it the stored date.
     expect(read('sheets/ApplicationSheet.tsx')).toMatch(
-      /const existing = applicationDeadlineOf\(timeline\.forApplication\(applicationId\)\)\s*if \(form\.deadline === \(existing\?\.date \?\? ''\)\) return undefined/,
+      /const existing = applicationDeadlineOf\(timeline\.forApplication\(applicationId\)\)\s*return deadlineAgainst\(form, existing\?\.date\)/,
+    )
+    expect(read('lib/application-form.ts')).toMatch(
+      /if \(form\.deadline === \(existingDate \?\? ''\)\) return undefined/,
     )
   })
 

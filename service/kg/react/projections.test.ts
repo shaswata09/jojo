@@ -17,6 +17,7 @@ import { applications as seedApplications } from '../../data/demo-applications'
 import { timeline as seedTimeline } from '../../data/timeline'
 import { vaultLinks as seedLinks } from '../../data/vault'
 import type { Instant } from '../core/model'
+import { emptyProfile, profileIsBlank } from '../core/profile'
 import { dayOf } from '../core/project'
 import { bootInMemory } from '../repo/boot'
 import type { Repository } from '../repo/repository'
@@ -301,9 +302,11 @@ describe('the compatibility contract', () => {
       p.applications(read(repo)).find((a) => a.id === target.id)?.daysAgo
 
     expect(daysAgoOf(local)).toBe(0)
-    if (dayOf(awkward) !== awkward.slice(0, 10)) {
-      expect(daysAgoOf(sliced)).not.toBe(0)
-    }
+    // The suites run in America/Chicago (Q361), where this instant's local day
+    // and its UTC date differ — the case the slice gets wrong. Stated rather
+    // than branched on, so it can no longer pass by being skipped.
+    expect(dayOf(awkward)).not.toBe(awkward.slice(0, 10))
+    expect(daysAgoOf(sliced)).not.toBe(0)
   })
 
   it('stamps a completion with the injected day, never the wall clock', () => {
@@ -527,5 +530,238 @@ describe('a duplicated record lands where the person is looking', () => {
     })
     s.runtime.runOrThrow('vault.snippet.duplicate', { id: old })
     expect(s.p.snippets(read(s.repo))[0]?.title).toBe('Short bio')
+  })
+})
+
+/*
+ * The lists nothing above reads. Each is a projection a whole screen stands
+ * on — the employers page, the dashboard's notes, the Job Scout queue — and
+ * each was a line no test ran, so a wrong direction on one edge emptied the
+ * screen with every test green.
+ */
+
+describe('employers, each with the applications made to it', () => {
+  const apply = (s: ReturnType<typeof session>, org: string) =>
+    s.runtime.runOrThrow('application.create', {
+      org,
+      role: 'Lecturer',
+      roleTag: 'Assistant Professor',
+      stage: 'draft' as const,
+      note: '',
+    })
+
+  it('lists every seeded application under the employer it was made to, and no other', () => {
+    const { repo, p } = session()
+    const g = read(repo)
+    const organisations = p.organisations(g)
+    const applications = p.applications(g)
+    expect(applications.length).toBeGreaterThan(0)
+    for (const application of applications) {
+      const holders = organisations.filter((o) => o.applicationIds.includes(application.id))
+      expect(
+        holders.map((o) => o.name),
+        application.id,
+      ).toEqual([application.org])
+    }
+  })
+
+  it('gains an application made to it and lists both made to the same employer', () => {
+    const s = session()
+    const first = apply(s, 'Aardvark College')
+    const second = apply(s, 'Aardvark College')
+
+    const employer = s.p.organisations(read(s.repo)).filter((o) => o.name === 'Aardvark College')
+    expect(employer).toHaveLength(1)
+    expect(employer[0]).toEqual({
+      id: expect.stringMatching(/^org:/),
+      name: 'Aardvark College',
+      slug: 'aardvark-college',
+      applicationIds: [first, second],
+    })
+  })
+
+  it('drops an application from its employer when the application is deleted', () => {
+    const s = session()
+    const kept = apply(s, 'Aardvark College')
+    const gone = apply(s, 'Aardvark College')
+    s.runtime.runOrThrow('application.delete', { id: gone })
+
+    const employer = s.p.organisations(read(s.repo)).find((o) => o.name === 'Aardvark College')
+    expect(employer?.applicationIds).toEqual([kept])
+  })
+
+  it('is in name order, wherever an employer was added', () => {
+    // An employer list is looked up by name. Creation order would put the two
+    // below last, and in the order they were typed.
+    const s = session()
+    apply(s, 'Zebra Institute')
+    apply(s, 'Aardvark College')
+
+    const names = s.p.organisations(read(s.repo)).map((o) => o.name)
+    expect(names.length).toBeGreaterThan(2)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    expect(names.indexOf('Aardvark College')).toBeLessThan(names.indexOf('Zebra Institute'))
+    expect(names.at(-1)).toBe('Zebra Institute')
+  })
+})
+
+describe('the order sticky notes come back in', () => {
+  it('is newest first, and each note carries when it was written', () => {
+    const s = session()
+    const older = s.runtime.runOrThrow('sticky.note.create', { text: 'Chase the referee' })
+    const newer = s.runtime.runOrThrow('sticky.note.create', {
+      text: 'Print the teaching statement',
+      tone: 'green' as const,
+    })
+
+    const notes = s.p.stickyNotes(read(s.repo))
+    const mine = notes.filter((n) => n.id === older || n.id === newer)
+    expect(mine.map((n) => n.text)).toEqual(['Print the teaching statement', 'Chase the referee'])
+    expect(notes[0]).toEqual({
+      id: newer,
+      text: 'Print the teaching statement',
+      tone: 'green',
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+  })
+})
+
+describe('what a person is on each application', () => {
+  it('reads the role off the filing, per application, and only where one was given', () => {
+    const s = session()
+    const [first, second] = s.p.applications(read(s.repo))
+    if (!first || !second) throw new Error('the seed has fewer than two applications')
+
+    const id = s.runtime.runOrThrow('vault.person.create', {
+      name: 'Anita Rao',
+      applicationIds: [second.id],
+      roles: [{ applicationId: first.id, role: 'recommender' as const }],
+    })
+
+    const person = s.p.people(read(s.repo)).find((x) => x.id === id)
+    expect([...(person?.applicationIds ?? [])].sort()).toEqual([first.id, second.id].sort())
+    // Filed under both, a recommender on one: the bare filing has no role.
+    expect(person?.roles).toEqual({ [first.id]: 'recommender' })
+
+    s.runtime.runOrThrow('vault.person.file', {
+      id,
+      applicationId: second.id,
+      role: 'contact' as const,
+    })
+    expect(s.p.people(read(s.repo)).find((x) => x.id === id)?.roles).toEqual({
+      [first.id]: 'recommender',
+      [second.id]: 'contact',
+    })
+  })
+
+  it('leaves the roles off a person who has none, rather than carrying an empty map', () => {
+    const s = session()
+    const application = s.p.applications(read(s.repo))[0]
+    if (!application) throw new Error('the seed has no applications')
+    const id = s.runtime.runOrThrow('vault.person.create', {
+      name: 'Ben Okafor',
+      applicationIds: [application.id],
+    })
+
+    const person = s.p.people(read(s.repo)).find((x) => x.id === id)
+    expect(person?.applicationIds).toEqual([application.id])
+    expect(person && 'roles' in person).toBe(false)
+  })
+})
+
+describe('the profile on a store that has none', () => {
+  it('is the blank profile, not nothing, so the page has something to draw', () => {
+    const { repo } = bootInMemory({ now, dataSet: 'empty' })
+    const g = read(repo)
+    expect(g.ofType('profile')).toHaveLength(0)
+
+    const profile = createProjections(TODAY).profile(g)
+    expect(profile).toEqual(emptyProfile())
+    expect(profileIsBlank(profile)).toBe(true)
+  })
+})
+
+describe('what the Job Scout page reads', () => {
+  const watch = (s: ReturnType<typeof session>, name: string) =>
+    s.runtime.runOrThrow('scout.pipeline.create', {
+      name,
+      source: 'cra.org/ads',
+      schedule: 'daily',
+      filter: 'tenure-track',
+    })
+
+  const suggest = (s: ReturnType<typeof session>, pipelineId: string, title: string) =>
+    s.runtime.runOrThrow('pipeline.proposal.raise', {
+      pipelineId: pipelineId as never,
+      kind: 'scout' as const,
+      tool: 'scout.match.save',
+      input: JSON.stringify({ role: title, detail: '', fit: 80 }),
+      title,
+      rationale: 'Matches the filter.',
+    })
+
+  /*
+   * `pendingFor(pipelineId)` is how a pipeline's card finds its suggestions,
+   * how "Approve all" finds what to approve, and how the switch-off offer
+   * counts what is still waiting. All three read this one field.
+   */
+  it('names the pipeline each suggestion came from', () => {
+    const s = session()
+    const berlin = watch(s, 'Rust jobs in Berlin')
+    const texas = watch(s, 'Statistics in Texas')
+    const a = suggest(s, berlin, 'TU Berlin — Research engineer')
+    const b = suggest(s, texas, 'Rice — Assistant professor')
+    const c = suggest(s, berlin, 'Zalando — Staff engineer')
+
+    const mine = s.p
+      .proposals(read(s.repo))
+      .filter((x) => [a, b, c].includes(x.id as never))
+      .map((x) => ({ id: x.id, title: x.title, pipelineId: x.pipelineId, status: x.status }))
+    // In the order they were raised, each under its own pipeline.
+    expect(mine).toEqual([
+      { id: a, title: 'TU Berlin — Research engineer', pipelineId: berlin, status: 'pending' },
+      { id: b, title: 'Rice — Assistant professor', pipelineId: texas, status: 'pending' },
+      { id: c, title: 'Zalando — Staff engineer', pipelineId: berlin, status: 'pending' },
+    ])
+    // The slug is the store's, not the card's.
+    expect(s.p.proposals(read(s.repo)).some((x) => 'slug' in x)).toBe(false)
+  })
+
+  it('projects a pipeline as it was saved, under its id', () => {
+    const s = session()
+    const id = watch(s, 'Rust jobs in Berlin')
+
+    expect(s.p.pipelines(read(s.repo)).find((x) => x.id === id)).toEqual({
+      id,
+      name: 'Rust jobs in Berlin',
+      source: 'cra.org/ads',
+      schedule: 'daily',
+      filter: 'tenure-track',
+      enabled: true,
+      kind: 'scout',
+      auto: false,
+    })
+  })
+
+  it('points a match at the application it became, and at nothing before that', () => {
+    const s = session()
+    const id = s.runtime.runOrThrow('scout.match.save', {
+      role: 'Aardvark College — Lecturer in statistics',
+      detail: 'Teaching-focused, closes in May.',
+      fit: 85,
+    })
+    const matchOf = () => s.p.matches(read(s.repo)).find((x) => x.id === id)
+
+    expect(matchOf()).toEqual({
+      id,
+      role: 'Aardvark College — Lecturer in statistics',
+      detail: 'Teaching-focused, closes in May.',
+      fit: 85,
+    })
+
+    const application = s.runtime.runOrThrow('scout.match.promote', { id })
+    expect(matchOf()?.applicationId).toBe(application)
+    expect(s.p.applications(read(s.repo)).some((x) => x.id === application)).toBe(true)
   })
 })

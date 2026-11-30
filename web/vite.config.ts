@@ -441,6 +441,16 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     /**
+     * One time zone for every machine (Q361): America/Chicago, where the
+     * zone-dependent tests were measured. CI runs in UTC, where a day is never
+     * split by the offset and DST never moves a clock, so four tests that
+     * guarded their decisive assertion with "if this zone can tell" skipped it
+     * there every time. A zone with an offset and a 23- and 25-hour day makes
+     * them real everywhere. Tests that need another zone set it themselves
+     * (`service/test/dayof.test.ts`).
+     */
+    env: { TZ: 'America/Chicago' },
+    /**
      * Thirty seconds, as the service suite has (`service/vitest.config.mts`
      * explains it at length), so only a genuine hang fails.
      *
@@ -470,5 +480,38 @@ export default defineConfig({
      * DOM anywhere — `environment` above is still `node`.
      */
     css: true,
+
+    /**
+     * A test that runs no assertion fails (Q361). The coverage review found
+     * tests whose only `expect` sat under an `if` that a changed result shape
+     * would skip — green, having checked nothing.
+     */
+    expect: { requireAssertions: true },
+
+    /**
+     * Floors for the code this suite can actually run (Q361).
+     *
+     * `npm run test:coverage`, which the gate and CI run. `.ts` only: the
+     * `.tsx` components are not rendered here (D20), so counting them would
+     * score this suite on work it does not do — their behaviour is held by the
+     * plain modules lifted out of them, by the browser smoke test of the built
+     * app (`scripts/smoke.mjs`), and that is the point of both. Measured
+     * 2026-11-29 after the test-coverage work; each floor is a point or two
+     * under, so ordinary churn passes and a new untested module does not.
+     * Raise them when coverage rises; lowering one is a decision to write here.
+     */
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary'],
+      include: ['src/lib/**/*.ts', 'src/kg/**/*.ts', 'src/components/**/*.ts', 'src/i18n/**/*.ts'],
+      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      thresholds: {
+        // Measured: lib 80.4 / 79.2 / 77.0 / 73.7, kg 94.1 / 92.2 / 91.8 / 82.6,
+        // components (the .ts modules) 80.2 / 80.2 / 81.7 / 77.3.
+        'src/lib/**': { lines: 78, statements: 77, functions: 75, branches: 71 },
+        'src/kg/**': { lines: 92, statements: 90, functions: 89, branches: 80 },
+        'src/components/**': { lines: 78, statements: 78, functions: 79, branches: 75 },
+      },
+    },
   },
 })

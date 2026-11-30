@@ -15,10 +15,9 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Txt } from '@/components/ui/Text'
 import { SOURCES, STAGES, STAGE_LABEL, displayName } from '@jojo/service/core/model'
 import { useRoleVocabulary } from '@jojo/service/react/use-roles'
-import type { Application, RoleTag, Source, Stage } from '@jojo/service/core/model'
+import type { Application, RoleTag, Source } from '@jojo/service/core/model'
 import { useUndoable } from '@jojo/service/react/undo'
 import { applicationDeadlineOf } from '@/lib/deadline'
-import { refKey } from '@/lib/ids'
 import { useLabels } from '@/lib/labels-context'
 import { fromOverlay } from '@/navigation/ref'
 import { useSheets } from '@/lib/sheets-context'
@@ -26,7 +25,6 @@ import { useApplications, useTimeline, useVault } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
 import { announceRefusal } from '@/lib/write-result'
 import { useColors } from '@/theme/theme-context'
-import { isOpenableUrl } from '@/lib/urls'
 import { findDuplicate } from '@jojo/service/core/duplicates'
 import { postingSourceForUrl } from '@jojo/service/core/posting-source'
 import { useGraph, useKg } from '@jojo/service/react/kg-context'
@@ -34,41 +32,18 @@ import { useReadFit } from '@/lib/fit-agent'
 import { useModelSettings } from '@/lib/model-settings-context'
 import { space } from '@/theme/tokens'
 import { report } from '@/lib/analytics'
+import {
+  checkThenCreate,
+  deadlineAgainst,
+  formFrom,
+  isDirty,
+  keywordsOf,
+  saveBlocked,
+  validate,
+} from '@/lib/application-form'
+import type { ApplicationInitial, FormState } from '@/lib/application-form'
 
-/**
- * `deadline` is not on `Application` — it is a timeline item, written by the
- * same tool call that saves the record (see `createNow`).
- * `keywords` is not either: it lives in the label store, and travels here for
- * two reasons — so a discarded draft can be handed back intact by the undo in
- * its toast, and so a sheet opened from a posting can arrive with the keywords
- * the model matched already ticked (`matchKeywords`, in agent/read-posting).
- */
-export type ApplicationInitial = Partial<Application> & {
-  deadline?: string
-  keywords?: string[]
-  /** The saved posting "From link" kept, filed under the application on create. See web's `form-state.ts`. */
-  postingFileId?: string
-}
-
-type FormState = {
-  org: string
-  role: string
-  /** Empty until picked. There is no sensible default — see `validate`. */
-  roleTag: RoleTag | ''
-  stage: Stage
-  /** `Source` is optional on the model, and a segment has no empty state. */
-  source: Source | 'none'
-  url: string
-  /** The posting's own reference, when it states one. See `core/duplicates.ts`. */
-  postingId: string
-  location: string
-  comp: string
-  deadline: string
-  note: string
-}
-
-type FieldKey = 'org' | 'role' | 'roleTag' | 'url'
-type Errors = Partial<Record<FieldKey, string>>
+export type { ApplicationInitial } from '@/lib/application-form'
 
 /** Built at render, so every label — 'Not set' and each stored source — follows the language. */
 const sourceOptions = (
@@ -78,33 +53,6 @@ const sourceOptions = (
   { value: 'none', label: notSet },
   ...SOURCES.map((s) => ({ value: s, label: say(s) })),
 ]
-
-function formFrom(initial?: ApplicationInitial): FormState {
-  return {
-    org: initial?.org ?? '',
-    role: initial?.role ?? '',
-    roleTag: initial?.roleTag ?? '',
-    stage: initial?.stage ?? 'draft',
-    source: initial?.source ?? 'none',
-    url: initial?.url ?? '',
-    postingId: initial?.postingId ?? '',
-    location: initial?.location ?? '',
-    comp: initial?.comp ?? '',
-    deadline: initial?.deadline ?? '',
-    note: initial?.note ?? '',
-  }
-}
-
-function validate(form: FormState): Errors {
-  const errors: Errors = {}
-  // Read at call time, so the messages are in whatever language is current.
-  const t = (key: string) => i18next.t(`sheets:application.errors.${key}`)
-  if (!form.org.trim()) errors.org = t('org')
-  if (!form.role.trim()) errors.role = t('role')
-  if (!form.roleTag) errors.roleTag = t('roleTag')
-  if (form.url.trim() && !isOpenableUrl(form.url.trim())) errors.url = t('url')
-  return errors
-}
 
 /**
  * Create and edit an application.
@@ -201,9 +149,7 @@ export function ApplicationSheet({
   const errors = attempted ? validate(form) : {}
 
   /** Anything typed that closing would take with it. */
-  const dirty =
-    JSON.stringify(form) !== JSON.stringify(formFrom(initial)) ||
-    [...keywords].sort().join(' ') !== [...keywordsOf(initial, labelIdsOf)].sort().join(' ')
+  const dirty = isDirty(form, keywords, initial, labelIdsOf)
 
   const asInitial = (): ApplicationInitial => ({
     ...initial,
@@ -311,8 +257,7 @@ export function ApplicationSheet({
    */
   const deadlineWrite = (applicationId: string): string | null | undefined => {
     const existing = applicationDeadlineOf(timeline.forApplication(applicationId))
-    if (form.deadline === (existing?.date ?? '')) return undefined
-    return form.deadline === '' ? null : form.deadline
+    return deadlineAgainst(form, existing?.date)
   }
 
   /**
@@ -430,40 +375,40 @@ export function ApplicationSheet({
    * Nothing is written until the person has seen the original. Web's dialog
    * does the same in `confirmThenCreate`.
    */
-  const confirmThenCreate = async () => {
-    const stop = new AbortController()
-    checkAbort.current = stop
-    setChecking(true)
-    let found: DuplicateFound<Application> | null = null
-    try {
-      found = await checkDuplicate({
-        existing: applications.all,
-        candidate: {
-          org: form.org,
-          role: form.role,
-          url: form.url,
-          postingId: form.postingId,
-          location: form.location,
+  const confirmThenCreate = () =>
+    checkThenCreate(
+      (signal) =>
+        checkDuplicate({
+          existing: applications.all,
+          candidate: {
+            org: form.org,
+            role: form.role,
+            url: form.url,
+            postingId: form.postingId,
+            location: form.location,
+          },
+          settings,
+          signal,
+        }),
+      {
+        started: (stop) => {
+          checkAbort.current = stop
+          setChecking(true)
         },
-        settings,
-        signal: stop.signal,
-      })
-    } catch {
-      found = null
-    }
-    checkAbort.current = null
-    setChecking(false)
-    if (stop.signal.aborted) return
-    if (found) {
-      setConfirm(found)
-      return
-    }
-    createNow()
-  }
+        settled: () => {
+          checkAbort.current = null
+          setChecking(false)
+        },
+        // A duplicate found is held for the person's answer and nothing is
+        // written; see `checkThenCreate`.
+        confirm: setConfirm,
+        create: createNow,
+      },
+    )
 
   const onSave = () => {
     setAttempted(true)
-    if (Object.keys(validate(form)).length > 0 || blocker) return
+    if (saveBlocked(validate(form), blocker)) return
 
     if (mode === 'create') {
       void confirmThenCreate()
@@ -737,31 +682,6 @@ export function ApplicationSheet({
       />
     </Sheet>
   )
-}
-
-/**
- * The keywords already on this record.
- *
- * Read under both spellings — belt and braces now rather than a necessity. The
- * comment here used to say the label store keyed the seeded applications by
- * bare id while `refKey` spelled the same edge 'app:rice', so both were live at
- * once. Since D14 they are not: `recordKey` in `react/use-keywords` unwraps the
- * wrapper, both spellings land on the same node, and the `Set` below therefore
- * dedupes one answer against itself. Left in place because it costs one graph
- * read and is what makes this safe while `refKey` still has call sites; the
- * wrong half of the old note is what mattered, because the same false premise
- * is what put a keyword-clearing `removeRecord` in `onSave` above.
- */
-function keywordsOf(
-  initial: ApplicationInitial | undefined,
-  labelIdsOf: (recordId: string) => string[],
-) {
-  // A restored draft wins over the store: it is what the user had typed, which
-  // by definition has not been committed anywhere yet.
-  if (initial?.keywords) return initial.keywords
-  const id = initial?.id
-  if (!id) return []
-  return [...new Set([...labelIdsOf(refKey('app', id)), ...labelIdsOf(id)])]
 }
 
 /** Re-exported so the detail screen can name the type without the sheet. */

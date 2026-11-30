@@ -40,6 +40,16 @@ export default defineConfig({
   test: {
     environment: 'node',
     /**
+     * One time zone for every machine (Q361): America/Chicago, where the
+     * zone-dependent tests were measured. CI runs in UTC, where a day is never
+     * split by the offset and DST never moves a clock, so four tests that
+     * guarded their decisive assertion with "if this zone can tell" skipped it
+     * there every time. A zone with an offset and a 23- and 25-hour day makes
+     * them real everywhere. Tests that need another zone set it themselves
+     * (`service/test/dayof.test.ts`).
+     */
+    env: { TZ: 'America/Chicago' },
+    /**
      * Every `*.test.ts` under `src`, components and screens included (review
      * 2026-11-18, coverage-14). The list of four folders meant a test placed
      * next to a pure module in `src/components` (`tour-logic.ts`,
@@ -61,5 +71,36 @@ export default defineConfig({
      * fails a genuine hang.
      */
     testTimeout: 30_000,
+
+    /**
+     * A test that runs no assertion fails (Q361): an `expect` under an `if`
+     * that a changed result skips is a test that checked nothing and passed.
+     */
+    expect: { requireAssertions: true },
+
+    /**
+     * Floors for the code this suite can run (Q361). `npm run test:coverage`,
+     * which the gate and CI run. `.ts` only — screens are `.tsx` and are not
+     * rendered here; what they decide lives in `src/lib` now, and the device
+     * suite (`android/app/src/androidTest`) uses the screens themselves.
+     * Measured 2026-11-29; a point or two under, so a new untested module
+     * fails and ordinary churn does not. Raise when coverage rises.
+     */
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary'],
+      include: [
+        'src/lib/**/*.ts',
+        'src/kg/**/*.ts',
+        'src/components/**/*.ts',
+        'src/screens/**/*.ts',
+      ],
+      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      thresholds: {
+        // Measured: lib 86.3 / 84.2 / 85.2 / 78.3, kg 91.7 / 88.0 / 88.2 / 86.8.
+        'src/lib/**': { lines: 84, statements: 82, functions: 83, branches: 76 },
+        'src/kg/**': { lines: 89, statements: 86, functions: 86, branches: 84 },
+      },
+    },
   },
 })

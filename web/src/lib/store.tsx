@@ -5,16 +5,16 @@ import type { ReactNode } from 'react'
 import { FirstRunChoice } from '@/components/common/FirstRunChoice'
 import { StoreGate } from '@/components/common/StoreGate'
 import { boot, bootInMemory, resetBoot } from '@jojo/service/repo/boot'
-import type { BootResult, Session } from '@jojo/service/repo/boot'
+import type { Session } from '@jojo/service/repo/boot'
 import { kgWarn } from '@jojo/service/log'
 import { KgProvider } from '@jojo/service/react/kg'
 import { domain } from '@/i18n/domain'
 import { StoreStatusProvider } from '@jojo/service/react/status'
-import type { StorePhase } from '@jojo/service/react/status-context'
 import { createIdbDriver } from '@/kg/storage/idb-driver'
 import { requestPersistentStorage } from '@/kg/storage/probe'
 import { BootContext, sessionOf } from '@/lib/boot-context'
 import type { BootState, BootValue } from '@/lib/boot-context'
+import { fallbackState, openOrFallBack, phaseOf, startFreshWith, stateOf } from '@/lib/store-boot'
 import { applyDataSet } from '@/lib/data-set'
 import type { DataSetChoice } from '@/lib/data-set'
 import { webHost } from '@/lib/host'
@@ -112,55 +112,11 @@ function disposeLive(): void {
   dataSetChosen = false
 }
 
-/** BootResult -> the state the gate switches on. */
-function stateOf(result: BootResult): BootState {
-  const hydratedAt = Date.now()
-  switch (result.outcome) {
-    case 'ready':
-      return { phase: 'ready', session: result.session, hydratedAt, firstRun: false }
-    case 'first-run':
-      return {
-        phase: 'ready',
-        session: result.session,
-        hydratedAt,
-        // `&& !dataSetChosen`, because this result is cached: a remount after the
-        // choice was made re-reads the same settled `first-run` promise, and
-        // without this it would put the fork back up over a decided store.
-        firstRun: !dataSetChosen,
-      }
-    case 'unavailable':
-      return {
-        phase: 'unavailable',
-        reason: result.reason,
-        detail: result.detail,
-        session: result.session,
-        hydratedAt,
-      }
-    case 'corrupt':
-      return { phase: 'corrupt', detail: result.detail, rescued: result.rescued }
-  }
-}
-
-/**
- * The public reading, for `useStoreStatus()`.
- *
- * `unavailable` keeps its own `StorePhase` even though the app is mounted over a
- * working in-memory session: anything asking "is this store real" has to be able
- * to get "no" for an answer, and reporting `ready` because a repository happens
- * to exist is how a card ends up promising a save that cannot happen.
+/*
+ * What a boot's result puts on screen (`stateOf`), what the store reports
+ * itself as (`phaseOf`), the fallback for a boot that throws and *Start
+ * fresh*'s delete are in `store-boot.ts`, where `store-boot.test.ts` runs them.
  */
-function phaseOf(state: BootState): StorePhase {
-  switch (state.phase) {
-    case 'ready':
-      return { phase: 'ready', dataSet: state.session.meta.dataSet, hydratedAt: state.hydratedAt }
-    case 'unavailable':
-      return { phase: 'unavailable', reason: state.reason }
-    case 'corrupt':
-      return { phase: 'corrupt', detail: state.detail, rescued: state.rescued !== null }
-    case 'loading':
-      return { phase: 'loading' }
-  }
-}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast()
@@ -207,7 +163,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
       },
     })
-    const next = stateOf(result)
+    const next = stateOf(result, dataSetChosen, Date.now())
     if (mounts === 0) {
       // The provider went away while IndexedDB was still answering — an HMR
       // swap, or a teardown mid-boot. The cleanup below already ran and found
@@ -234,24 +190,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
    * is the backstop for the day one of them does, and it degrades to exactly what
    * a genuinely unavailable store degrades to.
    */
-  const openGuarded = useCallback(async () => {
-    try {
-      await open()
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e)
-      kgWarn('boot threw instead of reporting; running in memory', { detail })
-      resetBoot()
-      const session = bootInMemory({ now, dataSet: 'empty' })
-      live = session
-      setState({
-        phase: 'unavailable',
-        reason: 'unsupported',
-        detail,
-        session,
-        hydratedAt: Date.now(),
-      })
-    }
-  }, [open])
+  const openGuarded = useCallback(
+    () =>
+      openOrFallBack(open, (detail) => {
+        kgWarn('boot threw instead of reporting; running in memory', { detail })
+        resetBoot()
+        const session = bootInMemory({ now, dataSet: 'empty' })
+        live = session
+        setState(fallbackState(detail, session, Date.now()))
+      }),
+    [open],
+  )
 
   useEffect(() => {
     mounts += 1
@@ -310,44 +259,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // nothing — it deletes by name — but it does mint a channel, so it is
       // closed rather than left holding a BroadcastChannel for the tab's life.
       const driver = createIdbDriver()
-      /*
-       * Raced, because `deleteDatabase` does not fail when it is blocked — it
-       * waits. A second tab holding the database open makes the delete pending
-       * rather than refused, and `destroy()` then resolves only once that tab
-       * closes, which could be tomorrow. Unraced, the button on the recovery
-       * panel read "Working…" for the rest of the session with nothing on screen
-       * to say why. The delete stays queued and lands when the other tab goes;
-       * this only stops us pretending to be busy while it does.
-       */
-      const destroyed = await Promise.race([
-        driver.destroy(),
-        new Promise<'held'>((resolve) => setTimeout(() => resolve('held'), DESTROY_GRACE_MS)),
-      ])
-      driver.close()
-      if (destroyed === 'held') {
-        toastRef.current({
-          title: i18next.t('messages:store.heldTitle'),
-          description: i18next.t('messages:store.heldDescription'),
-          tone: 'danger',
-        })
-        setBusy(false)
-        return
-      }
-      if (!destroyed.ok) {
-        toastRef.current({
-          title: i18next.t('messages:store.deleteFailedTitle'),
-          description: i18next.t('messages:store.deleteFailedDescription', {
-            error: destroyed.error.message,
-          }),
-          tone: 'danger',
-        })
-        setBusy(false)
-        return
-      }
-      setInterrupted(false)
-      setState({ phase: 'loading' })
-      await openGuarded()
-      setBusy(false)
+      // Raced against the grace period, and booted again only once the delete
+      // has landed: `startFreshWith` says why.
+      await startFreshWith({
+        driver,
+        graceMs: DESTROY_GRACE_MS,
+        say: (toast) => toastRef.current(toast),
+        reset: () => {
+          setInterrupted(false)
+          setState({ phase: 'loading' })
+        },
+        reopen: openGuarded,
+        done: () => setBusy(false),
+      })
     })()
   }, [openGuarded])
 

@@ -38,6 +38,7 @@ import { useUndoable } from '@jojo/service/react/undo'
 import type { TimelineDraft } from '@/lib/store-context'
 import { KIND_ICON } from '@/lib/timeline-visuals'
 import { useToast } from '@/lib/toast-context'
+import { deleteWithUndo } from '@/lib/application-actions'
 import { announceRefusal } from '@/lib/write-result'
 import type { RootStackParamList } from '@/navigation/types'
 import { StageTransitionSheet } from '@/sheets/StageTransitionSheet'
@@ -280,17 +281,20 @@ function Detail({ application: a }: { application: Application }) {
   }
 
   const onDelete = () => {
-    const { restore } = remove(a.id)
     // Both guards, because they catch different mistakes: the sheet catches the
     // mis-tap, the undo catches the change of mind. `restore` also puts back
     // every edge the delete unlinked, which the user could not rebuild by
-    // simply adding the application again.
-    toast({
-      title: t('rowActions.deletedTitle', { name: displayName(a) }),
-      description: kept ? t('detail.deletedKept', { kept }) : undefined,
-      tone: 'danger',
-      action: { label: t('shared.undo'), onPress: restore },
-    })
+    // simply adding the application again. `deleteWithUndo` hands it to the
+    // toast, where a test runs it.
+    deleteWithUndo(
+      a,
+      { remove, toast },
+      {
+        title: t('rowActions.deletedTitle', { name: displayName(a) }),
+        description: kept ? t('detail.deletedKept', { kept }) : undefined,
+        undo: t('shared.undo'),
+      },
+    )
     navigation.goBack()
   }
 

@@ -19,6 +19,9 @@ import { useCallback, useMemo } from 'react'
 import { addDays, bucketOf, followUpsOf, remindersOf } from '../core/dates'
 import { filedUnder } from '../core/filed-under'
 import type { TimelineItem } from '../core/model'
+import type { GraphSnapshot } from '../core/snapshot'
+import type { ToolResult } from '../tools/runtime'
+import type { InputOf, OutputOf, ToolName } from '../tools'
 import { useGraph, useKg } from './kg-context'
 import { useRun } from './use-tool'
 import { removalOf } from './use-vault'
@@ -36,6 +39,50 @@ import { asNull, asText, present } from './patch'
 // may not import this layer.
 export type { TimelineDraft } from '../core/model'
 import type { TimelineDraft } from '../core/model'
+
+/**
+ * Tick an item off, or un-tick it — whichever its CURRENT state is not.
+ *
+ * Read, then asked for a specific state. Calling a `toggle` tool would have
+ * put the same bug in the layer below: an undo firing after the item was
+ * unticked elsewhere would tick it again.
+ *
+ * At module level, over the graph, the tool call and the day, because inside
+ * the hook's `useCallback` nothing ran it (D20): the condition could be
+ * inverted — ticking a reminder reopened an open item, un-ticking stamped
+ * today as its completion — with the whole suite green. `use-timeline.test.ts`
+ * runs it against a real repository.
+ */
+export function toggleDoneWith(
+  graph: Pick<GraphSnapshot, 'node'>,
+  run: <N extends ToolName>(name: N, input: InputOf<N>) => ToolResult<OutputOf<N>>,
+  today: string,
+  id: string,
+) {
+  const item = graph.node(id, 'timelineItem')
+  if (!item) return
+  return item.props.completedOn
+    ? run('timeline.item.reopen', { id })
+    : run('timeline.item.complete', { id, on: today })
+}
+
+/**
+ * The items dated in one month of one year.
+ *
+ * Matched on the 'YYYY-MM' prefix rather than by parsing. The year has to be
+ * part of the test or October 2027 lists October 2026's deadlines, and an ISO
+ * string compares correctly without ever becoming a Date.
+ */
+export function monthOf(all: readonly TimelineItem[], y: number, m: number): TimelineItem[] {
+  const prefix = `${y}-${String(m).padStart(2, '0')}`
+  return all.filter((i) => i.date.startsWith(prefix))
+}
+
+/** What is still open from `today` through the six days after it — seven days, both ends in. */
+export function thisWeekOf(all: readonly TimelineItem[], today: string): TimelineItem[] {
+  const end = addDays(today, 6)
+  return all.filter((i) => !i.completedOn && i.date >= today && i.date <= end)
+}
 
 export function useTimeline() {
   const graph = useGraph()
@@ -55,16 +102,7 @@ export function useTimeline() {
 
   const forDay = useCallback((iso: string) => all.filter((i) => i.date === iso), [all])
 
-  // Matched on the 'YYYY-MM' prefix rather than by parsing. The year has to be
-  // part of the test or October 2027 lists October 2026's deadlines, and an ISO
-  // string compares correctly without ever becoming a Date.
-  const forMonth = useCallback(
-    (y: number, m: number) => {
-      const prefix = `${y}-${String(m).padStart(2, '0')}`
-      return all.filter((i) => i.date.startsWith(prefix))
-    },
-    [all],
-  )
+  const forMonth = useCallback((y: number, m: number) => monthOf(all, y, m), [all])
 
   /*
    * `format` is the note's formatting ENCODED — `encodeFormat`'s string, the
@@ -132,16 +170,9 @@ export function useTimeline() {
   )
 
   const toggleDone = useCallback(
-    (id: string) => {
-      const item = repo.getSnapshot().node(id, 'timelineItem')
-      if (!item) return
-      // Read, then asked for a specific state. Calling a `toggle` tool would
-      // have put the same bug in the layer below: an undo firing after the item
-      // was unticked elsewhere would tick it again.
-      return item.props.completedOn
-        ? run('timeline.item.reopen', { id })
-        : run('timeline.item.complete', { id, on: today })
-    },
+    // The graph as it is NOW, not the one this render was given: the tick may
+    // follow another write in the same handler.
+    (id: string) => toggleDoneWith(repo.getSnapshot(), run, today, id),
     [repo, run, today],
   )
 
@@ -170,10 +201,7 @@ export function useTimeline() {
   const upcoming = useMemo(() => all.filter((i) => bucketOf(i, today) === 'upcoming'), [all, today])
   const followUps = useMemo(() => followUpsOf([...all], today), [all, today])
 
-  const thisWeek = useMemo(() => {
-    const end = addDays(today, 6)
-    return all.filter((i) => !i.completedOn && i.date >= today && i.date <= end)
-  }, [all, today])
+  const thisWeek = useMemo(() => thisWeekOf(all, today), [all, today])
 
   return useMemo(
     () => ({

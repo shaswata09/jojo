@@ -58,7 +58,7 @@ import { KgContext } from './kg-context'
 import type { KgContextValue } from './kg-context'
 import { createProjections } from './projections'
 import { useToast } from './toast'
-import { undoShortcutToast } from './undo'
+import { undoRequestWith } from './undo-request'
 
 export type KgProviderProps = {
   repo: Repository
@@ -135,15 +135,10 @@ export function KgProvider({
 function useHostBindings(host: Host, repo: Repository, runtime: ToolRuntime, text: DomainText) {
   const { toast } = useToast()
 
-  // Said out loud rather than swallowed, refused or not: a shortcut that does
-  // nothing and reports nothing reads as a shortcut that is not wired up, and
-  // the next thing the user does is press it again. In the app's words — see
-  // `undoShortcutToast`.
+  // Which direction runs which half of the runtime, and the toast that says
+  // so, are `undoRequestWith` — out of this file so a test can run it.
   const onUndoRequest = useCallback(
-    (direction: UndoDirection) => {
-      const result = direction === 'redo' ? runtime.redo() : runtime.undo()
-      toast(undoShortcutToast(result, direction, text))
-    },
+    (direction: UndoDirection) => undoRequestWith(runtime, toast, text, direction),
     [runtime, toast, text],
   )
 

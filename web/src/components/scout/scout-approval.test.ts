@@ -6,6 +6,7 @@ import {
   fillDoneToast,
   fillFailedToast,
   identityOf,
+  pendingIdsFor,
   withScheme,
 } from './scout-approval'
 
@@ -65,6 +66,42 @@ describe('identityOf', () => {
   it('is empty when the input does not parse, or is null', () => {
     expect(identityOf('{not json')).toEqual({})
     expect(identityOf('null')).toEqual({})
+  })
+})
+
+describe('pendingIdsFor', () => {
+  // Two boards share one queue, as they do in the store; some suggestions on
+  // each have been answered already, and one belongs to no board at all.
+  const queue = [
+    { id: 'a1', pipelineId: 'cra', status: 'pending' },
+    { id: 'b1', pipelineId: 'ajo', status: 'pending' },
+    { id: 'a2', pipelineId: 'cra', status: 'approved' },
+    { id: 'a3', pipelineId: 'cra', status: 'pending' },
+    { id: 'b2', pipelineId: 'ajo', status: 'discarded' },
+    { id: 'n1', pipelineId: null, status: 'pending' },
+    { id: 'a4', pipelineId: 'cra', status: 'failed' },
+  ] as const
+
+  it('answers the suggestions waiting on the board Approve all was pressed on', () => {
+    expect(pendingIdsFor(queue, 'cra')).toEqual(['a1', 'a3'])
+    expect(pendingIdsFor(queue, 'ajo')).toEqual(['b1'])
+  })
+
+  it("never reaches another board's suggestions", () => {
+    const others = new Set(['b1', 'b2', 'n1'])
+    expect(pendingIdsFor(queue, 'cra').filter((id) => others.has(id))).toEqual([])
+  })
+
+  it('leaves alone what was already approved, discarded or failed', () => {
+    const answered = new Set(['a2', 'a4', 'b2'])
+    for (const board of ['cra', 'ajo']) {
+      expect(pendingIdsFor(queue, board).filter((id) => answered.has(id))).toEqual([])
+    }
+  })
+
+  it('finds nothing on a board with no suggestions', () => {
+    expect(pendingIdsFor(queue, 'higheredjobs')).toEqual([])
+    expect(pendingIdsFor([], 'cra')).toEqual([])
   })
 })
 

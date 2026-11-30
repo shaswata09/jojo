@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createStreamReader, streamingChatRequest } from './model-stream'
+import { createStreamReader, streamingChatRequest, supportsStreaming } from './model-stream'
+import { PROVIDERS } from './provider'
 
 /**
  * The cases a hand-rolled SSE reader gets wrong.
@@ -12,6 +13,43 @@ import { createStreamReader, streamingChatRequest } from './model-stream'
 
 const frame = (delta: unknown, finish: string | null = null) =>
   `data: ${JSON.stringify({ choices: [{ delta, finish_reason: finish }] })}\n\n`
+
+/**
+ * The question asked before any of the reading below: is this a stream the
+ * reader understands at all. Answered wrongly in one direction it feeds an
+ * Anthropic or Ollama reply to an OpenAI frame parser, which finds no frames
+ * and returns an empty answer; in the other it stops streaming for every
+ * server that could.
+ */
+describe('which providers are read as a stream', () => {
+  const streams = (provider: (typeof PROVIDERS)[number]['id']) =>
+    supportsStreaming({ provider, endpoint: 'http://localhost:8000/v1', model: 'm' })
+
+  it('streams from every server that speaks the OpenAI dialect', () => {
+    expect(streams('openai')).toBe(true)
+    expect(streams('openrouter')).toBe(true)
+    expect(streams('groq')).toBe(true)
+    expect(streams('openai-compatible')).toBe(true)
+  })
+
+  it('does not stream from Anthropic or Ollama, whose frames it cannot read', () => {
+    expect(streams('anthropic')).toBe(false)
+    expect(streams('ollama')).toBe(false)
+  })
+
+  it('gives an answer for every provider in the table, by its dialect alone', () => {
+    expect(PROVIDERS.filter((p) => streams(p.id)).map((p) => p.id)).toEqual(
+      PROVIDERS.filter((p) => p.dialect === 'openai').map((p) => p.id),
+    )
+    // The key, the model and the endpoint are not part of the question.
+    expect(supportsStreaming({ provider: 'openai', endpoint: '', model: '', apiKey: '' })).toBe(
+      true,
+    )
+    expect(
+      supportsStreaming({ provider: 'anthropic', endpoint: '', model: 'm', apiKey: 'sk-x' }),
+    ).toBe(false)
+  })
+})
 
 describe('reading a text stream', () => {
   it('emits each delta and accumulates the whole', () => {

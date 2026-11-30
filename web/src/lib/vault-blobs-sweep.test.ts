@@ -185,6 +185,43 @@ describe('the sweep, decided by the records (health-1)', () => {
     expect(purgesTrashed(trashed('f1', 'cv.pdf'), facts({ heldBySession: () => true }))).toBe(false)
   })
 
+  it('keeps a copy this page holds for Undo in every case that would otherwise purge it', async () => {
+    /*
+     * The case above returns false with or without the hold: a record that is
+     * gone and a copy of unknown age is kept anyway. These are the two inputs
+     * where the hold is the ONLY thing between the copy and the purge, each
+     * shown purging without it.
+     */
+    const { purgesTrashed, planSweep, TRASH_RETENTION_MS } = await load()
+    const key = trashed('f1', 'cv.pdf')
+    const held = { heldBySession: (id: string) => id === 'f1' }
+
+    // A delete in flight: the copy is trashed, the record and index not yet edited.
+    const midDelete = { isLive: () => true, hasDocument: () => true }
+    expect(purgesTrashed(key, facts(midDelete))).toBe(true)
+    expect(purgesTrashed(key, facts({ ...midDelete, ...held }))).toBe(false)
+
+    // The record gone and the retention window passed, in a tab left open.
+    const old = { trashedAt: 0, now: TRASH_RETENTION_MS + 1 }
+    expect(purgesTrashed(key, facts(), old)).toBe(true)
+    expect(purgesTrashed(key, facts(held), old)).toBe(false)
+
+    // The hold is on that one document, not on the trash.
+    expect(purgesTrashed(trashed('f2', 'letter.pdf'), facts(held), old)).toBe(true)
+
+    // …and the plan, which applies the same rule, lists only the other one.
+    const plan = planSweep({
+      facts: facts(held),
+      documents: [],
+      trash: [
+        { path: key, mtime: 0, trashedAt: 0 },
+        { path: trashed('f2', 'letter.pdf'), mtime: 0, trashedAt: 0 },
+      ],
+      now: TRASH_RETENTION_MS + 1,
+    })
+    expect(plan.purge).toEqual([trashed('f2', 'letter.pdf')])
+  })
+
   it('purges a leftover copy once its record already has its document', async () => {
     const { purgesTrashed } = await load()
     const live = facts({ isLive: () => true, hasDocument: () => true })

@@ -353,3 +353,23 @@ describe("only the app's own documents (security-2)", () => {
     expect(disk.get(STORE)).toBe('every record')
   })
 })
+
+describe('a document another record still names', () => {
+  /*
+   * Duplicate copies a row's uri verbatim, so two records can name one file.
+   * The row's delete tells `trashDocument` so (`shared`), because only the
+   * caller can see the other record — every case above passes `false`.
+   */
+  it('leaves the bytes where they are when the caller says the file is shared', async () => {
+    const docs = await load()
+    disk.set(PATH, 'cv')
+    const restoreBytes = await docs.trashDocument(URI, true)
+    // Not moved aside, and nothing listed for a later sweep to delete.
+    expect([...disk.entries()]).toEqual([[PATH, 'cv']])
+    expect(listed()).toEqual([])
+    // The toast's Undo has nothing to put back and disturbs nothing.
+    await restoreBytes()
+    expect([...disk.entries()]).toEqual([[PATH, 'cv']])
+    expect(listed()).toEqual([])
+  })
+})

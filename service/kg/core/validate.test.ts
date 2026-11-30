@@ -14,6 +14,7 @@ import { edgeId, newNodeId } from './ref'
 import {
   NODE_PROP_SCHEMAS,
   checkInvariants,
+  lossOf,
   validateEdge,
   validateNode,
   validateRows,
@@ -40,6 +41,26 @@ const application = (slug: string) =>
 const organisation = (slug: string) => node('organisation', { slug, name: slug })
 
 const keyword = (slug: string) => node('keyword', { slug, name: slug, tone: 'teal' })
+
+const match = (fit: number) => node('match', { slug: 'rice', role: 'Statistics', detail: '', fit })
+
+const timelineItem = (startMins: number) =>
+  node('timelineItem', {
+    slug: 'rice-interview',
+    title: 'Interview',
+    date: '2026-10-20',
+    startMins,
+    kind: 'interview',
+    urgency: 'amber',
+    remind: false,
+  })
+
+const background = (year: number) =>
+  node('background', { slug: 'phd', kind: 'education', title: 'PhD, Statistics', year })
+
+/** The one message a refusal carries, or null when the row was accepted. */
+const refusal = (parsed: ReturnType<typeof validateNode> | ReturnType<typeof validateEdge>) =>
+  parsed.ok ? null : parsed.diagnostics.map((d) => d.message).join(' / ')
 
 const edge = (from: StoredNode, rel: StoredEdge['rel'], to: StoredNode): StoredEdge => ({
   id: edgeId(from.id, rel, to.id),
@@ -143,6 +164,68 @@ describe('validateNode', () => {
     }
     expect(validateNode({ ...application('rice'), createdAt: 'x' }).ok).toBe(false)
   })
+
+  /**
+   * Each envelope refusal under its own sentence. `ok === false` alone lets any
+   * one of them be deleted, because the next guard down refuses the same row
+   * for a different and wrong reason — and the sentence is what Diagnostics
+   * shows the person.
+   */
+  it('says which part of the envelope is wrong', () => {
+    const good = application('rice')
+    expect(refusal(validateNode(null))).toBe('Not a record.')
+    expect(refusal(validateNode([good]))).toBe('Not a record.')
+    expect(refusal(validateNode({ ...good, id: undefined }))).toBe('Has no id.')
+    expect(refusal(validateNode({ ...good, id: 7 }))).toBe('Has no id.')
+    expect(refusal(validateNode({ ...good, id: 'rice' }))).toBe('Its id is not a jojo id.')
+    expect(refusal(validateNode({ ...good, createdAt: undefined }))).toBe(
+      'Is missing its timestamps.',
+    )
+    expect(refusal(validateNode({ ...good, updatedAt: 1760260462311 }))).toBe(
+      'Is missing its timestamps.',
+    )
+  })
+
+  // A type this build has never heard of, under an id that is perfectly good:
+  // the id's prefix is trusted for nothing until the field agrees with it.
+  it('rejects a type it does not know, naming the type and the record', () => {
+    const good = application('rice')
+    const parsed = validateNode({ ...good, type: 'widget' })
+    expect(parsed).toEqual({
+      ok: false,
+      diagnostics: [{ store: 'nodes', id: good.id, message: "Unknown record type 'widget'." }],
+    })
+
+    const untyped: Record<string, unknown> = { ...good }
+    delete untyped['type']
+    expect(refusal(validateNode(untyped))).toContain('Unknown record type')
+    expect(refusal(validateNode({ ...good, type: 'constructor' }))).toContain('Unknown record type')
+  })
+
+  /**
+   * The ceiling of a bounded number, through the records that rely on it.
+   *
+   * A fit of 150 renders as a bar wider than its track, a start of 5000 minutes
+   * is a time on no clock, and both arrive the same way: a restore, a
+   * hand-edited file, a model's tool call. The floor and the whole-number rule
+   * had tests; the ceiling had none, so it could be lifted with nothing red.
+   */
+  it('rejects a number above the most its field allows, and accepts the most', () => {
+    expect(validateNode(match(100)).ok).toBe(true)
+    expect(refusal(validateNode(match(101)))).toBe(
+      'Could not be read — fit: Needs to be at most 100.',
+    )
+
+    expect(validateNode(timelineItem(1439)).ok).toBe(true)
+    expect(refusal(validateNode(timelineItem(1440)))).toBe(
+      'Could not be read — startMins: Needs to be at most 1439.',
+    )
+
+    expect(validateNode(background(2100)).ok).toBe(true)
+    expect(refusal(validateNode(background(2101)))).toBe(
+      'Could not be read — year: Needs to be at most 2100.',
+    )
+  })
 })
 
 describe('validateEdge', () => {
@@ -184,6 +267,105 @@ describe('validateEdge', () => {
     expect(parsed.ok === false && parsed.diagnostics[0]?.message).toBe(
       'Its timestamp is not a time.',
     )
+  })
+
+  /**
+   * Every refusal a link row can meet, each under its own sentence.
+   *
+   * A link is a record too: a `TAGS` row is the only thing that says a keyword
+   * is on an application. Three of these refusals had a test; the other six
+   * could be deleted with the suite green, and the one that matters most turns
+   * a skipped link into a thrown read — `EDGE_SCHEMA[rel]` on a relation this
+   * build has never heard of is `undefined`, and the next line reads `.from`.
+   */
+  const app = application('rice')
+  const org = organisation('rice')
+  const link = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    ...edge(app, 'AT', org),
+    ...over,
+  })
+  const without = (key: string): Record<string, unknown> => {
+    const row = link()
+    delete row[key]
+    return row
+  }
+  const linkId = String(link()['id'])
+
+  it('refuses a row that is not a record at all, without throwing', () => {
+    for (const row of [null, undefined, 42, 'app|AT|org', [], [link()]]) {
+      expect(validateEdge(row)).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id: null, message: 'Not a record.' }],
+      })
+    }
+  })
+
+  it('refuses a link with no id of its own', () => {
+    for (const row of [{}, without('id'), link({ id: 7 }), link({ id: '' })]) {
+      expect(validateEdge(row)).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id: null, message: 'Has no id.' }],
+      })
+    }
+  })
+
+  it('refuses a link missing an end or its relation, naming the link', () => {
+    for (const row of [without('from'), without('to'), without('rel'), link({ to: 7 })]) {
+      expect(validateEdge(row)).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id: linkId, message: 'Does not name two records.' }],
+      })
+    }
+  })
+
+  /**
+   * Written by a newer jojo, or by hand. Its id is built the way every id is,
+   * so nothing but the relation's own name says it is not a link this build
+   * can read — and it has to come back skipped and counted, like any other.
+   */
+  it('refuses a relation it does not know, however consistent the rest of the row', () => {
+    for (const rel of ['ENDORSES', 'at', 'constructor', '__proto__']) {
+      const id = `${app.id}|${rel}|${org.id}`
+      expect(validateEdge(link({ rel, id }))).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id, message: 'Does not name two records.' }],
+      })
+    }
+  })
+
+  it('refuses an end that is not a jojo id', () => {
+    for (const ends of [{ from: 'not-an-id' }, { to: 'rice' }, { from: 'app:1', to: 'org:2' }]) {
+      const row = link(ends)
+      const id = `${String(row['from'])}|AT|${String(row['to'])}`
+      expect(validateEdge({ ...row, id })).toEqual({
+        ok: false,
+        diagnostics: [
+          { store: 'edges', id, message: 'Points at something that is not a jojo id.' },
+        ],
+      })
+    }
+  })
+
+  it('refuses a link with no timestamp', () => {
+    for (const row of [without('createdAt'), link({ createdAt: 1760260462311 })]) {
+      expect(validateEdge(row)).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id: linkId, message: 'Is missing its timestamp.' }],
+      })
+    }
+  })
+
+  it('refuses details that are not a set of values', () => {
+    for (const props of ['x', 7, null, ['x']]) {
+      expect(validateEdge(link({ props }))).toEqual({
+        ok: false,
+        diagnostics: [{ store: 'edges', id: linkId, message: 'Its details could not be read.' }],
+      })
+    }
+    expect(validateEdge(link({ props: { weight: 2 } }))).toMatchObject({
+      ok: true,
+      value: { props: { weight: 2 } },
+    })
   })
 })
 
@@ -263,6 +445,52 @@ describe('validateRows', () => {
       { store: 'edges', id: 'not-an-edge-id', message: 'Its id disagrees with its ends.' },
     ])
   })
+
+  /**
+   * One link this build cannot read must cost that link and nothing else.
+   *
+   * Boot hydrate and restore both come through here with everything the person
+   * has. A throw on the unreadable row is the whole store failing to open over
+   * a relation a newer version added.
+   */
+  it('skips a link whose relation it does not know and keeps the rest', () => {
+    const app = application('rice')
+    const org = organisation('rice')
+    const good = edge(app, 'AT', org)
+    const id = `${app.id}|ENDORSES|${org.id}`
+    const rows = validateRows([app, org], [good, { ...good, rel: 'ENDORSES', id }])
+
+    expect(rows.nodes).toHaveLength(2)
+    expect(rows.edges).toEqual([good])
+    expect(rows.skipped).toEqual([{ store: 'edges', id, message: 'Does not name two records.' }])
+  })
+
+  /**
+   * A link's id is a function of its ends, so the same link listed twice — a
+   * merged or hand-edited backup — is one link. It is restored once and counted
+   * as no loss: handing the store the same row twice is a count of links that
+   * do not exist, and `lossOf` is written around this collapse being silent.
+   */
+  it('keeps a link listed twice once, and counts nothing as lost', () => {
+    const app = application('rice')
+    const org = organisation('rice')
+    const good = edge(app, 'AT', org)
+    const other = edge(keyword('read'), 'TAGS', app)
+    const nodes = [app, org]
+    const links = [good, { ...good }, other, good]
+    const rows = validateRows(nodes, links)
+
+    expect(rows.edges).toEqual([good])
+    expect(rows.skipped).toEqual([
+      { store: 'edges', id: other.id, message: 'Joins a record that is not there.' },
+    ])
+    expect(lossOf(nodes, links, rows)).toEqual({ records: 0, links: 1, changed: 0 })
+    expect(lossOf(nodes, [good, good], validateRows(nodes, [good, good]))).toEqual({
+      records: 0,
+      links: 0,
+      changed: 0,
+    })
+  })
 })
 
 describe('checkInvariants', () => {
@@ -309,5 +537,21 @@ describe('checkInvariants', () => {
       [edge(read, 'TAGS', app), edge(research, 'TAGS', app)],
     )
     expect(problems).toEqual([])
+  })
+
+  /**
+   * The question the check exists for: did something write a link to an id
+   * that was never minted? It is reported once, as that, and the link is not
+   * also held against its relation's one-target rule.
+   */
+  it('reports a link to a record that is not in the store', () => {
+    const app = application('rice')
+    const org = organisation('rice')
+    const gone = organisation('baylor')
+    const dangling = edge(app, 'AT', gone)
+    expect(checkInvariants([app, org], [dangling, edge(app, 'AT', org)])).toEqual([
+      { store: 'edges', id: dangling.id, message: 'Joins a record that is not there.' },
+    ])
+    expect(checkInvariants([org], [edge(app, 'AT', org)])).toHaveLength(1)
   })
 })

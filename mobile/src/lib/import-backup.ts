@@ -97,6 +97,72 @@ export function planImportBase64(base64: string): ImportPlan {
   return planImport(decodeUtf8(bytes), 'file')
 }
 
+/** Whether "Replace everything on this phone?" has been answered yes. */
+export type ImportAnswer = 'unanswered' | 'confirmed'
+
+export type ImportStep =
+  /** Not a backup this phone can restore. Say why; nothing is asked or written. */
+  | { kind: 'refuse'; message: string }
+  /** Raise the confirmation over this plan. Nothing is written. */
+  | { kind: 'ask'; plan: RestorePlan }
+  /** Write it. This destroys every record on the phone. */
+  | { kind: 'apply'; plan: RestorePlan }
+
+/**
+ * What happens next with a planned import — the one place `apply` comes from.
+ *
+ * A readable plan is a question until the person has said yes to it, and only
+ * 'confirmed' turns it into a write. This was `setImporting(planned.plan)`
+ * inside `DataPanel`, a component nothing can mount, and replacing that line
+ * with `applyImport(planned.plan)` passed every test in the app: picking a file
+ * or tapping Paste would then have replaced every record on the phone with no
+ * question asked and no undo.
+ */
+export function importStep(planned: ImportPlan, answer: ImportAnswer): ImportStep {
+  if (!planned.ok) return { kind: 'refuse', message: planned.message }
+  return answer === 'confirmed'
+    ? { kind: 'apply', plan: planned.plan }
+    : { kind: 'ask', plan: planned.plan }
+}
+
+/**
+ * The three things the data panel can do about an import, handed over whole so
+ * that WHICH one happens is decided here rather than in the panel.
+ */
+export type ImportDoors = {
+  /** A danger toast with the reason. */
+  refuse: (message: string) => void
+  /** Opens "Replace everything on this phone?" over the plan. */
+  ask: (plan: RestorePlan) => void
+  /** The restore itself. */
+  apply: (plan: RestorePlan) => void
+}
+
+function take(step: ImportStep, doors: ImportDoors): void {
+  if (step.kind === 'refuse') doors.refuse(step.message)
+  else if (step.kind === 'ask') doors.ask(step.plan)
+  else doors.apply(step.plan)
+}
+
+/**
+ * A plan that has just been read from a file or the clipboard: refused with a
+ * sentence, or put to the person. Never applied — nobody has been asked yet.
+ */
+export function offerPlannedImport(planned: ImportPlan, doors: ImportDoors): void {
+  take(importStep(planned, 'unanswered'), doors)
+}
+
+/**
+ * The sheet's Replace button, over the plan the sheet was showing.
+ *
+ * `asked` is null when no sheet was up; a confirm with nothing to confirm
+ * writes nothing.
+ */
+export function confirmOfferedImport(asked: RestorePlan | null, doors: ImportDoors): void {
+  if (asked === null) return
+  take(importStep({ ok: true, plan: asked }, 'confirmed'), doors)
+}
+
 /**
  * `file:///data/.../My%20Backup.json` becomes `/data/.../My Backup.json`.
  *

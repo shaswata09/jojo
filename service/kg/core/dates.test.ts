@@ -15,6 +15,7 @@ import {
   addDays,
   agoLabel,
   bucketOf,
+  compareItems,
   daysBetween,
   partsOf,
   remindersOf,
@@ -170,6 +171,98 @@ describe('remindersOf', () => {
 
   it('is empty for a timeline with no reminders in it', () => {
     expect(remindersOf([item({ remind: false })])).toEqual([])
+  })
+})
+
+/**
+ * The order every dated list is in: the calendar's day list, "next up" and the
+ * reminders panel all read a timeline sorted by this. Nothing called it — the
+ * all-day rule could be turned upside down with every suite green.
+ */
+describe('compareItems', () => {
+  const sorted = (items: readonly TimelineItem[]) =>
+    [...items].sort(compareItems).map((i) => i.title)
+
+  it('puts an all-day item above the timed ones on the same date, then by start time', () => {
+    const deadline = item({ title: 'Deadline', allDay: true })
+    const morning = item({ title: 'Call at 9', allDay: false, startMins: 9 * 60 })
+    const afternoon = item({ title: 'Panel at 2', allDay: false, startMins: 14 * 60 })
+    const expected = ['Deadline', 'Call at 9', 'Panel at 2']
+    // Every starting order, so the answer cannot be the order they arrived in.
+    expect(sorted([deadline, morning, afternoon])).toEqual(expected)
+    expect(sorted([deadline, afternoon, morning])).toEqual(expected)
+    expect(sorted([morning, deadline, afternoon])).toEqual(expected)
+    expect(sorted([morning, afternoon, deadline])).toEqual(expected)
+    expect(sorted([afternoon, deadline, morning])).toEqual(expected)
+    expect(sorted([afternoon, morning, deadline])).toEqual(expected)
+  })
+
+  it('says so in both directions, whichever side the all-day item is on', () => {
+    const deadline = item({ allDay: true })
+    const call = item({ allDay: false, startMins: 9 * 60 })
+    expect(compareItems(deadline, call)).toBeLessThan(0)
+    expect(compareItems(call, deadline)).toBeGreaterThan(0)
+  })
+
+  it('puts an all-day item first even above one that starts at midnight', () => {
+    const deadline = item({ title: 'Deadline', allDay: true })
+    const midnight = item({ title: 'Midnight', allDay: false, startMins: 0 })
+    expect(sorted([midnight, deadline])).toEqual(['Deadline', 'Midnight'])
+  })
+
+  it('puts an all-day item first even when it still carries a start time', () => {
+    // A timed item switched to all-day can keep the hour it had. The hour is
+    // not what places it: without the all-day rule it would sort by 15:00.
+    const deadline = item({ title: 'Deadline', allDay: true, startMins: 15 * 60 })
+    const morning = item({ title: 'Call at 9', allDay: false, startMins: 9 * 60 })
+    expect(sorted([morning, deadline])).toEqual(['Deadline', 'Call at 9'])
+    expect(sorted([deadline, morning])).toEqual(['Deadline', 'Call at 9'])
+  })
+
+  it('orders by date before anything else', () => {
+    // A late call today still comes before tomorrow's all-day deadline, and
+    // before a call tomorrow that starts earlier in the day.
+    const lateToday = item({
+      title: 'Today 17:00',
+      date: '2026-08-18',
+      allDay: false,
+      startMins: 17 * 60,
+    })
+    const allDayTomorrow = item({ title: 'Tomorrow, all day', date: '2026-08-19', allDay: true })
+    const earlyTomorrow = item({
+      title: 'Tomorrow 08:00',
+      date: '2026-08-19',
+      allDay: false,
+      startMins: 8 * 60,
+    })
+    const expected = ['Today 17:00', 'Tomorrow, all day', 'Tomorrow 08:00']
+    expect(sorted([earlyTomorrow, allDayTomorrow, lateToday])).toEqual(expected)
+    expect(sorted([allDayTomorrow, lateToday, earlyTomorrow])).toEqual(expected)
+    expect(compareItems(lateToday, allDayTomorrow)).toBeLessThan(0)
+    expect(compareItems(allDayTomorrow, lateToday)).toBeGreaterThan(0)
+  })
+
+  it('orders dates across a month and a year, not by day number', () => {
+    const titles = sorted([
+      item({ title: 'January 2027', date: '2027-01-02', allDay: true }),
+      item({ title: 'September 30', date: '2026-09-30', allDay: true }),
+      item({ title: 'October 1', date: '2026-10-01', allDay: true }),
+    ])
+    expect(titles).toEqual(['September 30', 'October 1', 'January 2027'])
+  })
+
+  it('reads a timed item with no start time as the first of the timed ones', () => {
+    const unset = item({ title: 'No time yet', allDay: false })
+    const morning = item({ title: 'Call at 9', allDay: false, startMins: 9 * 60 })
+    expect(sorted([morning, unset])).toEqual(['No time yet', 'Call at 9'])
+  })
+
+  it('calls two all-day items on one date level, so a stable sort keeps their order', () => {
+    const first = item({ title: 'First', allDay: true })
+    const second = item({ title: 'Second', allDay: true })
+    expect(compareItems(first, second)).toBe(0)
+    expect(sorted([first, second])).toEqual(['First', 'Second'])
+    expect(sorted([second, first])).toEqual(['Second', 'First'])
   })
 })
 

@@ -31,7 +31,7 @@ import { useMemo } from 'react'
 import { offerDaysLeft } from '../core/dates'
 import { daysBetween } from '../core/dates'
 import type { Addressable } from '../core/address'
-import type { Application, TimelineItem } from '../core/model'
+import type { Application, OfferApplication, TimelineItem } from '../core/model'
 import type { DomainText } from '../core/domain-text'
 import { useApplications } from './use-applications'
 import { useTimeline } from './use-timeline'
@@ -294,6 +294,172 @@ export function chronological(actions: readonly PriorityAction[]): PriorityActio
 }
 
 /**
+ * The deck itself, most irreversible first: one card per offer, one per overdue
+ * application, the next hard deadline, and the next interview.
+ *
+ * It was the body of `usePriorityActions`'s memo, where nothing could run it
+ * (D20) — so which card an application gets, what its id is, which button
+ * leads and when a button is greyed out could all change with every test
+ * green. It takes the records and the two platform functions as arguments and
+ * `use-priority.test.ts` runs it.
+ */
+export function priorityActionsOn({
+  today,
+  all,
+  offers,
+  items,
+  thisWeek,
+  appHref,
+  text,
+}: {
+  today: string
+  /** Every application, in the projection's order. */
+  all: readonly Application[]
+  /** The ones holding an offer. */
+  offers: readonly OfferApplication[]
+  /** Every dated item. */
+  items: readonly TimelineItem[]
+  /** The dated items of the coming week, soonest first (`useTimeline`). */
+  thisWeek: readonly TimelineItem[]
+  appHref: PriorityOptions['appHref']
+  text: DomainText
+}): PriorityAction[] {
+  const { priority: say } = text
+  // Soonest first, and selected by date rather than by the stored `urgency`
+  // flag — a deadline written down as amber is still the next hard date.
+  const nextDeadline = thisWeek.find((i) => i.kind === 'deadline')
+  // Both halves of the interview card come from one selector, by date. See
+  // `nextInterviewOn` for what that fixed and what it deliberately kept.
+  const interview = nextInterviewOn(today, all, items)
+  const nextInterview = interview?.application
+  const interviewEvent = interview?.event
+  // A deadline holds application ids, not the records, so both the headline
+  // and the link have to look them up. The FIRST is used, and that is a
+  // presentation choice rather than a claim: a deadline about three
+  // applications still gets one headline, and naming one of them beats
+  // naming none. The panel below it lists them all.
+  const appOf = (applicationId?: string) => all.find((a) => a.id === applicationId)
+  const orgOf = (applicationIds: readonly string[]) =>
+    appOf(applicationIds[0])?.org ?? say.unknownOrg()
+  const deadlineApp = appOf(nextDeadline?.applicationIds[0])
+  const overdue = overdueApplicationsOn(today, all, items, {
+    applicationIds: new Set(offers.map((a) => a.id)),
+    itemIds: new Set(interviewEvent === undefined ? [] : [interviewEvent.id]),
+  })
+
+  return [
+    ...offers.map((a): PriorityAction => {
+      const daysLeft = offerDaysLeft(a.offer, today)
+      return {
+        id: `offer-${a.id}`,
+        kindLabel: say.kind('offer'),
+        headline: say.headline('reply', a.org),
+        context: sentence(a.role, a.offer.comp, a.offer.note),
+        timing: say.timing('respondBy', today, a.offer.respondBy),
+        urgency: dateMarkOn(today, a.offer.respondBy),
+        date: a.offer.respondBy,
+        actions: [
+          { label: say.button('draftReply'), primary: true, draft: { applicationId: a.id } },
+          {
+            label: say.button(daysLeft < 0 ? 'recordOutcome' : 'acceptOrDecline'),
+            to: appHref(a),
+          },
+        ],
+      }
+    }),
+
+    // Late, so ahead of everything still to come; after the offers, which end
+    // every other application and so stay the most irreversible thing here.
+    ...overdue.map(({ application: a, item }): PriorityAction => ({
+      id: `overdue-${a.id}`,
+      kindLabel: say.kind('overdue'),
+      headline: overdueHeadline(text, a, item),
+      context: sentence(item.title, a.role, text.stage(a.stage)),
+      timing: say.timing('wasDue', today, item.date),
+      urgency: dateMarkOn(today, item.date),
+      date: item.date,
+      // Done and Snooze both answer it: done means it happened, snooze means
+      // it moved. The item is what makes either possible.
+      itemId: item.id,
+      actions: [
+        { label: say.button('openApplication'), primary: true, to: appHref(a) },
+        { label: say.button('draftMessage'), draft: { applicationId: a.id, itemId: item.id } },
+      ],
+    })),
+
+    ...(nextDeadline
+      ? [
+          {
+            id: `deadline-${nextDeadline.id}`,
+            kindLabel: say.kind('deadline'),
+            headline: say.headline('submit', orgOf(nextDeadline.applicationIds)),
+            context: sentence(nextDeadline.title, nextDeadline.detail ?? nextDeadline.note),
+            timing: say.timing('due', today, nextDeadline.date),
+            urgency: dateMarkOn(today, nextDeadline.date),
+            date: nextDeadline.date,
+            itemId: nextDeadline.id,
+            actions: [
+              {
+                label: say.button('draftMessage'),
+                primary: true,
+                draft: { itemId: nextDeadline.id },
+              },
+              {
+                label: say.button('openApplication'),
+                // The deadline knows which application it belongs to; before
+                // this the button went to the list and left you to find it.
+                ...(deadlineApp ? { to: appHref(deadlineApp) } : { blocker: say.unfiled() }),
+              },
+            ],
+          } satisfies PriorityAction,
+        ]
+      : []),
+
+    ...(nextInterview
+      ? [
+          {
+            id: `interview-${nextInterview.id}`,
+            kindLabel: say.kind('interview'),
+            headline: say.headline(interviewEvent ? 'prepare' : 'dateInterview', nextInterview.org),
+            context: interviewEvent
+              ? sentence(nextInterview.role, interviewEvent.detail, interviewEvent.location)
+              : say.undatedInterview(),
+            timing: interviewEvent ? say.timing('on', today, interviewEvent.date) : say.noDate(),
+            urgency: interviewEvent ? dateMarkOn(today, interviewEvent.date) : 'none',
+            // Spread rather than `itemId: interviewEvent?.id`: `kg`
+            // compiles with `exactOptionalPropertyTypes`, so an absent item is
+            // an absent KEY and never a present one holding `undefined`. The
+            // distinction is load-bearing below the seam — a structured clone
+            // preserves the key, so a Done button would come back on the
+            // second launch for a card with nothing to write to.
+            ...(interviewEvent === undefined
+              ? {}
+              : { itemId: interviewEvent.id, date: interviewEvent.date }),
+            actions: interviewEvent
+              ? [
+                  {
+                    label: say.button('draftMessage'),
+                    primary: true,
+                    draft: { applicationId: nextInterview.id, itemId: interviewEvent.id },
+                  },
+                  { label: say.button('openApplication'), to: appHref(nextInterview) },
+                ]
+              : // Nothing to draft against an interview with no date — the
+                // record is where the date gets added, so it leads instead.
+                [
+                  {
+                    label: say.button('openApplication'),
+                    primary: true,
+                    to: appHref(nextInterview),
+                  },
+                ],
+          } satisfies PriorityAction,
+        ]
+      : []),
+  ]
+}
+
+/**
  * A hook rather than the module-scope array it once was: every date here is read
  * off the store, so ticking a follow-up off in the Vault or moving a card on the
  * board has to be able to empty a card — computed once at import it would go
@@ -315,141 +481,7 @@ export function usePriorityActions({ appHref, text, language }: PriorityOptions)
     // Read for the memo's sake only: `text` is the same object in every
     // language, so the language is what tells the deck to re-word itself.
     void language
-    const { priority: say } = text
-    // Soonest first, and selected by date rather than by the stored `urgency`
-    // flag — a deadline written down as amber is still the next hard date.
-    const nextDeadline = thisWeek.find((i) => i.kind === 'deadline')
-    // Both halves of the interview card come from one selector, by date. See
-    // `nextInterviewOn` for what that fixed and what it deliberately kept.
-    const interview = nextInterviewOn(today, all, items)
-    const nextInterview = interview?.application
-    const interviewEvent = interview?.event
-    // A deadline holds application ids, not the records, so both the headline
-    // and the link have to look them up. The FIRST is used, and that is a
-    // presentation choice rather than a claim: a deadline about three
-    // applications still gets one headline, and naming one of them beats
-    // naming none. The panel below it lists them all.
-    const appOf = (applicationId?: string) => all.find((a) => a.id === applicationId)
-    const orgOf = (applicationIds: readonly string[]) =>
-      appOf(applicationIds[0])?.org ?? say.unknownOrg()
-    const deadlineApp = appOf(nextDeadline?.applicationIds[0])
-    const overdue = overdueApplicationsOn(today, all, items, {
-      applicationIds: new Set(offers.map((a) => a.id)),
-      itemIds: new Set(interviewEvent === undefined ? [] : [interviewEvent.id]),
-    })
-
-    return [
-      ...offers.map((a): PriorityAction => {
-        const daysLeft = offerDaysLeft(a.offer, today)
-        return {
-          id: `offer-${a.id}`,
-          kindLabel: say.kind('offer'),
-          headline: say.headline('reply', a.org),
-          context: sentence(a.role, a.offer.comp, a.offer.note),
-          timing: say.timing('respondBy', today, a.offer.respondBy),
-          urgency: dateMarkOn(today, a.offer.respondBy),
-          date: a.offer.respondBy,
-          actions: [
-            { label: say.button('draftReply'), primary: true, draft: { applicationId: a.id } },
-            {
-              label: say.button(daysLeft < 0 ? 'recordOutcome' : 'acceptOrDecline'),
-              to: appHref(a),
-            },
-          ],
-        }
-      }),
-
-      // Late, so ahead of everything still to come; after the offers, which end
-      // every other application and so stay the most irreversible thing here.
-      ...overdue.map(({ application: a, item }): PriorityAction => ({
-        id: `overdue-${a.id}`,
-        kindLabel: say.kind('overdue'),
-        headline: overdueHeadline(text, a, item),
-        context: sentence(item.title, a.role, text.stage(a.stage)),
-        timing: say.timing('wasDue', today, item.date),
-        urgency: dateMarkOn(today, item.date),
-        date: item.date,
-        // Done and Snooze both answer it: done means it happened, snooze means
-        // it moved. The item is what makes either possible.
-        itemId: item.id,
-        actions: [
-          { label: say.button('openApplication'), primary: true, to: appHref(a) },
-          { label: say.button('draftMessage'), draft: { applicationId: a.id, itemId: item.id } },
-        ],
-      })),
-
-      ...(nextDeadline
-        ? [
-            {
-              id: `deadline-${nextDeadline.id}`,
-              kindLabel: say.kind('deadline'),
-              headline: say.headline('submit', orgOf(nextDeadline.applicationIds)),
-              context: sentence(nextDeadline.title, nextDeadline.detail ?? nextDeadline.note),
-              timing: say.timing('due', today, nextDeadline.date),
-              urgency: dateMarkOn(today, nextDeadline.date),
-              date: nextDeadline.date,
-              itemId: nextDeadline.id,
-              actions: [
-                {
-                  label: say.button('draftMessage'),
-                  primary: true,
-                  draft: { itemId: nextDeadline.id },
-                },
-                {
-                  label: say.button('openApplication'),
-                  // The deadline knows which application it belongs to; before
-                  // this the button went to the list and left you to find it.
-                  ...(deadlineApp ? { to: appHref(deadlineApp) } : { blocker: say.unfiled() }),
-                },
-              ],
-            } satisfies PriorityAction,
-          ]
-        : []),
-
-      ...(nextInterview
-        ? [
-            {
-              id: `interview-${nextInterview.id}`,
-              kindLabel: say.kind('interview'),
-              headline: say.headline(
-                interviewEvent ? 'prepare' : 'dateInterview',
-                nextInterview.org,
-              ),
-              context: interviewEvent
-                ? sentence(nextInterview.role, interviewEvent.detail, interviewEvent.location)
-                : say.undatedInterview(),
-              timing: interviewEvent ? say.timing('on', today, interviewEvent.date) : say.noDate(),
-              urgency: interviewEvent ? dateMarkOn(today, interviewEvent.date) : 'none',
-              // Spread rather than `itemId: interviewEvent?.id`: `kg`
-              // compiles with `exactOptionalPropertyTypes`, so an absent item is
-              // an absent KEY and never a present one holding `undefined`. The
-              // distinction is load-bearing below the seam — a structured clone
-              // preserves the key, so a Done button would come back on the
-              // second launch for a card with nothing to write to.
-              ...(interviewEvent === undefined
-                ? {}
-                : { itemId: interviewEvent.id, date: interviewEvent.date }),
-              actions: interviewEvent
-                ? [
-                    {
-                      label: say.button('draftMessage'),
-                      primary: true,
-                      draft: { applicationId: nextInterview.id, itemId: interviewEvent.id },
-                    },
-                    { label: say.button('openApplication'), to: appHref(nextInterview) },
-                  ]
-                : // Nothing to draft against an interview with no date — the
-                  // record is where the date gets added, so it leads instead.
-                  [
-                    {
-                      label: say.button('openApplication'),
-                      primary: true,
-                      to: appHref(nextInterview),
-                    },
-                  ],
-            } satisfies PriorityAction,
-          ]
-        : []),
-    ]
+    // Which cards, in what order, saying what: `priorityActionsOn`.
+    return priorityActionsOn({ today, all, offers, items, thisWeek, appHref, text })
   }, [all, offers, items, thisWeek, today, appHref, text, language])
 }

@@ -6,13 +6,14 @@ import type { GraphSnapshot } from '@jojo/service/core/snapshot'
 import { createRepository } from '@jojo/service/repo/repository'
 import { createToolRuntime } from '@jojo/service/tools/runtime'
 import type { ToolName } from '@jojo/service/tools/index'
-import { DISPLACED, HELLO, createBridge } from '../../public/jojo-bridge.mjs'
+import { DISPLACED, HELLO, createBridge, tokenMatches } from '../../public/jojo-bridge.mjs'
 import {
   BRIDGE_HELLO,
   bridgeCommand,
   directTransport,
   failureStatus,
   isBridgeHello,
+  mintToken,
   runElected,
   runLink,
 } from './mcp-link'
@@ -226,6 +227,9 @@ async function until(check: () => boolean | Promise<boolean>, ms = 10_000) {
     if (Date.now() > deadline) throw new Error('timed out waiting')
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
+  // Counted as the assertion it is: a test that only waits for a state is
+  // asserting that the state arrived (`requireAssertions`, Q361).
+  expect(await check()).toBe(true)
 }
 
 const call = (id: number, name: string, args: unknown = {}) => ({
@@ -543,6 +547,127 @@ describe('what the tab checks before it sends its token', () => {
     )
     expect(statuses.at(-1)).toMatchObject({ state: 'searching' })
     expect(JSON.stringify(statuses)).toContain('Something other than jojo-bridge')
+  })
+
+  /*
+   * The same leak, later. jojo-bridge answered the hello, so the tab is sending
+   * its token — and then the bridge stops and something else takes the port.
+   * Whatever ends a healthy exchange has to send the tab back to asking who is
+   * there, with no token, before the token goes out again.
+   */
+  async function afterTheBridgeGoesAway(
+    lastAnswer: Awaited<ReturnType<Parameters<typeof runLink>[0]['transport']>>,
+  ) {
+    const seen: { url: string; authorization: string | undefined }[] = []
+    const controller = new AbortController()
+    let gone: number | null = null
+    const linked = runLink({
+      address: 'http://127.0.0.1:9',
+      token: TOKEN,
+      host: tabHost(),
+      signal: controller.signal,
+      onStatus: () => {},
+      wait: () => new Promise((resolve) => setTimeout(resolve, 5)),
+      transport: async (request) => {
+        seen.push({ url: request.url, authorization: request.headers['authorization'] })
+        // Some other local server now holds the port, and answers everything.
+        if (gone !== null) {
+          return { ok: true, status: 200, text: '<!doctype html><title>dev server</title>' }
+        }
+        if (request.url.endsWith('/tab/hello')) {
+          return { ok: true, status: 200, text: JSON.stringify(BRIDGE_HELLO) }
+        }
+        // jojo-bridge: one idle poll, then its last answer.
+        if (seen.filter((s) => s.url.endsWith('/tab/next')).length === 1) {
+          return { ok: true, status: 204, text: '' }
+        }
+        gone = seen.length
+        return lastAnswer
+      },
+    })
+    await until(() => gone !== null && seen.length >= gone + 4)
+    controller.abort()
+    await linked
+    return { whileThere: seen.slice(0, gone ?? 0), afterwards: seen.slice(gone ?? 0) }
+  }
+
+  const TOKENLESS_HELLO = { url: 'http://127.0.0.1:9/tab/hello', authorization: undefined }
+
+  it('asks who is there again, without the token, after a poll that got no answer', async () => {
+    const { whileThere, afterwards } = await afterTheBridgeGoesAway({
+      failed: { kind: 'transport', reason: 'Failed to fetch' },
+    })
+    // The token did go to jojo-bridge while it was there: hello, then two polls.
+    expect(whileThere).toEqual([
+      TOKENLESS_HELLO,
+      { url: 'http://127.0.0.1:9/tab/next', authorization: `Bearer ${TOKEN}` },
+      { url: 'http://127.0.0.1:9/tab/next', authorization: `Bearer ${TOKEN}` },
+    ])
+    expect(afterwards.length).toBeGreaterThanOrEqual(4)
+    for (const request of afterwards) expect(request).toEqual(TOKENLESS_HELLO)
+  })
+
+  it('asks who is there again, without the token, after a status jojo-bridge never sends', async () => {
+    const { afterwards } = await afterTheBridgeGoesAway({ ok: false, status: 500, text: 'oops' })
+    expect(afterwards.length).toBeGreaterThanOrEqual(4)
+    for (const request of afterwards) expect(request).toEqual(TOKENLESS_HELLO)
+  })
+
+  it('asks who is there again, without the token, after work it cannot read', async () => {
+    const { afterwards } = await afterTheBridgeGoesAway({
+      ok: true,
+      status: 200,
+      text: '<!doctype html><title>dev server</title>',
+    })
+    expect(afterwards.length).toBeGreaterThanOrEqual(4)
+    for (const request of afterwards) expect(request).toEqual(TOKENLESS_HELLO)
+  })
+})
+
+describe('the token jojo generates', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** base64url back to the bytes it carries. */
+  function bytesOf(token: string): number[] {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/')
+    return [...atob(padded + '='.repeat((4 - (padded.length % 4)) % 4))].map((c) => c.charCodeAt(0))
+  }
+
+  it('is 43 base64url characters, the shape jojo-bridge insists on, and never the same twice', () => {
+    const minted = Array.from({ length: 50 }, () => mintToken())
+    for (const token of minted) {
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      // What `jojo-bridge.mjs` checks at start-up before it will run.
+      expect(token).toMatch(/^[A-Za-z0-9_-]{32,}$/)
+      expect(tokenMatches(token, `Bearer ${token}`)).toBe(true)
+    }
+    expect(new Set(minted).size).toBe(50)
+    // Not one fixed character repeated, which the shape alone would allow.
+    for (const token of minted) expect(new Set(token).size).toBeGreaterThan(8)
+  })
+
+  it('is exactly the 32 bytes the browser’s random source gave, and nothing else', () => {
+    let round = 0
+    const asked: number[] = []
+    const source = vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+      const bytes = array as Uint8Array
+      asked.push(bytes.length)
+      round += 1
+      // A counter: each call a different run of bytes, every value in range.
+      for (let i = 0; i < bytes.length; i++) bytes[i] = (round * 37 + i * 7) % 256
+      return array
+    })
+
+    const first = mintToken()
+    const second = mintToken()
+
+    expect(source).toHaveBeenCalledTimes(2)
+    expect(asked).toEqual([32, 32])
+    expect(bytesOf(first)).toEqual(Array.from({ length: 32 }, (_, i) => (37 + i * 7) % 256))
+    expect(bytesOf(second)).toEqual(Array.from({ length: 32 }, (_, i) => (74 + i * 7) % 256))
+    expect(first).not.toBe(second)
   })
 })
 

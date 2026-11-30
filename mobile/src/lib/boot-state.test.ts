@@ -16,7 +16,7 @@ import { NODE_TYPES } from '@jojo/service/core/model'
 import type { Instant } from '@jojo/service/core/model'
 import { bootInMemory } from '@jojo/service/repo/boot'
 import type { BootResult, Session } from '@jojo/service/repo/boot'
-import { stateFor, stateForThrow } from './boot-state'
+import { createFirstRunMemory, stateFor, stateForThrow } from './boot-state'
 
 const NOW = '2026-08-26T09:00:00.000Z'
 const now = () => NOW as Instant
@@ -153,5 +153,36 @@ describe('a store that opened', () => {
     expect(stateFor({ outcome: 'first-run', session: opened() }, now).firstRun).toBe(true)
     expect(stateFor({ outcome: 'ready', session: opened() }, now).firstRun).toBe(false)
     expect(stateFor({ outcome: 'corrupt', detail: 'x', rescued: null }, now).firstRun).toBe(false)
+  })
+})
+
+describe('the first-run question, across mounts of one process (Q360)', () => {
+  // `boot()` caches its result for the process, so every mount of the provider
+  // after the first is handed the same `first-run` outcome. These are what each
+  // of those mounts decides.
+  const firstRun = () => stateFor({ outcome: 'first-run', session: opened() }, now)
+
+  it('is asked on the mount that booted a fresh store', () => {
+    expect(createFirstRunMemory().shouldAsk(firstRun())).toBe(true)
+  })
+
+  it('is not asked again when the screen is rebuilt after it was answered', () => {
+    const memory = createFirstRunMemory()
+    expect(memory.shouldAsk(firstRun())).toBe(true)
+    memory.answered()
+    // Back, then jojo opened again: a new mount, the same cached boot.
+    expect(memory.shouldAsk(firstRun())).toBe(false)
+  })
+
+  it('is still asked on a later mount when it was left unanswered', () => {
+    // Closed with the question up: it was never answered, so it is still owed.
+    const memory = createFirstRunMemory()
+    memory.shouldAsk(firstRun())
+    expect(memory.shouldAsk(firstRun())).toBe(true)
+  })
+
+  it('is never asked for a store that was already set up', () => {
+    const memory = createFirstRunMemory()
+    expect(memory.shouldAsk(stateFor({ outcome: 'ready', session: opened() }, now))).toBe(false)
   })
 })

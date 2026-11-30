@@ -3088,3 +3088,107 @@ Guarded by:
 - `service/test/format-check.test.ts` › "has a config at the root, for the files no workspace owns"
 - `service/test/format-check.test.ts` › "leaves generated files to their generators"
 Note: Measured before, with Prettier 3.9.6: 247 files failed in the service, 121 in the web app (the extension's scripts among them) and 20 on the phone, 388 in all; the documented pre-commit command could not pass on a clean checkout. One run of `npm run format` at the root, then `format:check` added to `gate.sh` and to CI as one root script; a root `.prettierrc.json` (the service's options) covers `scripts/jojo-mark.mjs`. Formatting changes layout only, not behaviour: the full gate passed before and after. Three things needed a hand after the run: three imports in `web/src/lib/reader-relay.test.ts` are kept on one line with `prettier-ignore`, because wrapping them moved the untyped-module error off the line their `@ts-expect-error` covers; one source-reading test in `service/test/run.requests.test.ts` matched a one-line try/catch and now allows either layout; and the guide's line counts were re-measured. Ignored as generated: `service/extract-eval.json`, the two benchmark payloads under the web guide, and the phone's `third-party-notices.json` and `native-inventory.json` (the first is compared byte for byte with its generator's output). The tree as it stood before the run is git tree 343534631162d69f307468b643e2fc94ce84456e, so the reformat can be committed on its own. Root Markdown and `docs/` are outside the check.
+
+### Q355 — CI fails the service tests: "folds and lays out 10,000 records in under 50 ms" measured 50.23 ms.
+`fix` · 2026-11-29 · build · active
+Must stay true: The overview's timing test fails for a layout that got slower, not for the machine it ran on. Its limit is 50 ms on the machine the promise was made on and stretches by how much slower the running machine measures; it never drops below 50.
+Guarded by:
+- `service/test/graph-view.perf.test.ts` › "folds and lays out 10,000 records in under 50 ms"
+- `service/test/graph-view.perf.test.ts` › "focuses a hub of 2,100 applications without drawing them all"
+Note: The failing commit had only reformatted `service/kg/core/graph-view.ts`, so nothing was slower. Measured on the owner's machine: best of five 13.7 ms plain, 17.5 ms under v8 coverage; the CI runner's 50.23 ms under coverage is about 2.7 times that, which was all the headroom a bare 50 had. Each round now also times a fixed yardstick of the same kind of work (20,000 string keys into a map, sorted, looked up; 11 ms on that machine) and multiplies the limit by yardstick ÷ 12 ms. The layout costs about 1.25 yardsticks plain, 1.2 under coverage and 1.25 to 2.1 when throttled to a sixth of the speed with `taskpolicy -b`, where the old test failed at 84 to 118 ms and this one passes. Still fails when it should: fold plus layout made six times slower reads 80 ms against 50 plain and 98 against 61 under coverage. Not verified on the CI runner itself; the estimate there is a limit near 165 ms against the 50 ms it measured.
+
+### Q356 — Review whether the tests would catch a later change, then close the gaps in order: first the small tests for the breakages no test noticed.
+`change` · 2026-11-29 · build · active
+Must stay true: Each of the 61 deliberate breakages the review found unnoticed in the shared logic, the web's non-visual code and the phone's plain logic now fails a test that runs the code. In particular: a link naming an unknown relation is skipped, not thrown on; a number above its schema ceiling is refused; the month grid puts the 1st under the right weekday and marks today only in its own month and year; Semi-auto asks about a call whose arguments had to be repaired; a background journal entry cannot be undone and its record stays; Reset and Clear empty the undo stack; a usage event is not sent, and the SDK not loaded, without consent; the local bridge answers nobody without the token; the extension ignores a message from another window and relays the link only to the bridge's port.
+Guarded by:
+- `service/kg/core/validate.test.ts` › "refuses a row that is not a record at all, without throwing"
+- `service/kg/core/schema.test.ts` › "holds a number to its ceiling as well as its floor"
+- `service/kg/core/calendar.test.ts` › "is column 0 for a month that starts on a Monday"
+- `service/kg/agent/loop-guards.test.ts` › "asks about new boards when the arguments arrived broken and were repaired"
+- `service/kg/agent/repair.test.ts` › "still repairs unparsed arguments that carry a clearing null"
+- `service/kg/repo/repository.test.ts` › "refuses to undo a background write, and leaves the record it wrote as it is"
+- `service/kg/tools/tools.test.ts` › "reset empties the undo and redo stacks, so nothing from before it can be replayed"
+- `service/kg/repo/boot.test.ts` › "keeps its own reading when it catches the other tab with no meta row on disk"
+- `service/kg/storage/idb-errors.test.ts` › "reads a full disk as quota, which stops the queue and shows the storage-full banner"
+- `service/kg/repo/queue.test.ts` › "retries a failed write once the backoff has passed, with no flush and no new edit"
+- `service/kg/react/agent-runs.test.ts` › "lets a run abandoned mid-request finish without saving, and the replacement save its own"
+- `service/kg/react/patch.test.ts` › "turns a key that is present and undefined into an explicit null"
+- `web/src/lib/analytics-report.test.ts` › "does not load the SDK, let alone report, before the question has been asked"
+- `web/src/lib/analytics-report.test.ts` › "drops a declared event carrying a value outside its list, and says so"
+- `web/src/lib/jojo-bridge.test.ts` › "lets nobody without the token answer a request"
+- `web/src/lib/mcp-link.test.ts` › "is 43 base64url characters, the shape jojo-bridge insists on, and never the same twice"
+- `web/src/lib/capture-bridge.test.ts` › "ignores a reply from another window, or from another origin, and still takes the real one"
+- `web/src/lib/extension-bridge.test.ts` › "ignores a request that did not come from this window"
+- `web/src/lib/reader-relay.test.ts` › "relays the link to jojo-bridge’s port, in any loopback spelling"
+- `mobile/src/lib/restore-received.test.ts` › "deletes no document the phone holds when the records could not be written"
+- `mobile/src/lib/deadline.test.ts` › "is the deadline the application form set"
+- `mobile/src/lib/analytics.test.ts` › "is not handed to the SDK on a fresh install, where nobody has been asked"
+Note: The review (nine agents, 2026-11-29) made 258 deliberate breakages in isolated worktrees: 149 failed a test, 93 passed every suite, 16 were not fair tests; twelve of the most serious misses were re-run by hand and all reproduced. Catch rate by area: assistant 84%, backup and validation 79%, dates and stages 73%, writes and storage 71%, shared hooks 55%, web non-visual 54%, phone 35%, web screens 15%. Measured coverage that day: service 97.2% lines with enforced floors; web 76.9% and phone 78.6% of the files any test runs, with 371 web and 160 phone files never executed. This entry is the first of five steps: seven agents, each in its own worktree, wrote 382 tests in 54 test files (service 4,618 → 4,875, phone 868 → 890, web 2,716 → 2,825 passing) and showed each one failing under the breakage it is for. No source file was changed to do it. Two findings were closed in part on purpose (35 never-executed and 23 thinly covered web `.ts` files: five were done, the rest are listed in the review), and the phone screen half of one waits for the next step. One defect found on the way and fixed: `repair.ts` judged a null that clears a field against the field's type, so arguments arriving as text with a tag after them and a clearing null were refused whole and the model was told its JSON was invalid; it failed closed. Two reported and left: the streamed backup reader refuses a number longer than 400 characters that the whole-file reader accepts (a deliberate bound; no jojo writer produces one), and a second transfer pull that reaches its question while a restore is running is told the first one's outcome (not reachable from the screen, which disables Start while restoring).
+
+### Q358 — Open the built web app in a browser as part of the gate and of GitHub Actions, before launch.
+`feature` · 2026-11-29 · build · active
+Must stay true: The gate and CI's gate job each open the bundle they just built in a headless Chrome and use it — first run, add an application, move its stage, undo, reload, delete, undo, a deep link, and once more with the server stopped — and fail on any step, any uncaught exception, any `console.error` and any asset that does not load. The Pages deploy job runs the same test on the bundle it is about to upload, under that bundle's own base path. A run that cannot open the app (no browser, no build) fails; it never passes having looked at nothing.
+Guarded by:
+- `service/test/ci.requests.test.ts` › "smoke-tests the bundle in the gate job, after building it"
+- `service/test/ci.requests.test.ts` › "smoke-tests the bundle being deployed, under its own base path, before it is uploaded"
+- `service/test/ci.requests.test.ts` › "runs the same smoke test in gate.sh, against the bundle the gate just built"
+- `service/test/ci.requests.test.ts` › "keeps the smoke test free of a browser-driver dependency"
+- `service/test/smoke-run.test.ts` › "fails when there is no browser, instead of passing without having looked"
+- `service/test/smoke-run.test.ts` › "fails when there is no build to open"
+- `web/src/lib/smoke.test.ts` › "answers a deep link with the 404 page and a 404 status, as GitHub Pages does"
+- `web/src/lib/smoke.test.ts` › "serves the build only under its base path"
+- `web/src/lib/smoke.test.ts` › "never serves a file outside the build, however the path climbs"
+Note: `web/scripts/smoke.mjs` serves the build the way the static host does (files under the base path; the 404 page with a 404 status for a deep link) and `web/scripts/cdp.mjs` drives Chrome over the DevTools protocol with Node 22's own WebSocket, so nothing is installed and nothing is downloaded. Clicks are real pointer events that first check the point hits the element. Measured 2026-11-29 on the owner's machine, about seven seconds a run: passes on a build for `/` and on one for `/jojo/`; fails on a `/` build served under `/jojo/` (every asset 404); still passes with WebGL off. Built three times with a deliberate fault and failed each time: two providers swapped in `main.tsx` (the app does not boot), a delete whose Undo does nothing (a change inside a shared hook), and a stage move whose toast loses its Undo. The offline step stops the server rather than using DevTools' offline switch, which is per target: with only the page offline the worker still fetched and the step passed against the network. Not yet seen on a GitHub runner: Chrome is on the `ubuntu-latest` image and the script fails with a message if it ever is not; `--no-sandbox` is passed only when `CI` is set. The Chrome test does not use a model, so the assistant's approval card is not in the journey.
+
+### Q357 — Second of the five steps: move the decisions out of the hooks and screens into plain functions, and test those.
+`change` · 2026-11-29 · build · active
+Must stay true: What a screen or a shared hook decides lives in a plain function that a test runs, with the hook or component a thin call around it. Declining the assistant's approval, or dismissing its sheet on the phone, never runs the write; the Settings confirmation runs the action it named; closing the phone's "Replace everything?" sheet declines, and a picked backup opens the confirmation and replaces nothing; a conversation with no stored mode is Manual; switching a running conversation to Manual takes effect for its next call; a switched-off pipeline never runs; Approve all covers that pipeline's waiting suggestions only; delete gives an Undo that brings the record back with what was filed under it; Done on a reminder completes it and never deletes it.
+Guarded by:
+- `web/src/components/assistant/approval-answer.test.ts` › "does not run the write when the person declines"
+- `mobile/src/lib/approval-answer.test.ts` › "does not delete when the sheet is swiped away, tapped out of or backed out of"
+- `web/src/components/settings/data-confirm-action.test.ts` › "loads the demo data, and clears nothing, when the demo dialog is confirmed"
+- `mobile/src/lib/receive-decision.test.ts` › "declines when the sheet is closed, which is Back, the backdrop and Cancel"
+- `mobile/src/lib/import-backup.test.ts` › "opens the confirmation over its plan and replaces nothing"
+- `mobile/src/lib/assistant-wiring.requests.test.ts` › "is Manual when there is no conversation yet, or one that stored no mode"
+- `service/kg/react/use-agent.test.ts` › "answers Manual for the next call once the conversation is switched from Auto"
+- `service/kg/react/use-pipelines.test.ts` › "never starts a pipeline that is switched off, however overdue it is"
+- `service/kg/react/use-pipelines.test.ts` › "lists the waiting suggestions of that pipeline, and nothing answered or another pipeline’s"
+- `service/kg/react/use-applications.test.ts` › "puts the application back, with everything that was filed under it"
+- `service/kg/react/undo-request.test.ts` › "takes the last write back on undo, and says Undone"
+- `mobile/src/lib/use-item-actions.test.ts` › "ticks a reminder off without deleting it, and its Undo reopens it"
+- `web/src/components/applications/row-actions.test.ts` › "makes a second record and says so, naming the copy"
+- `web/src/components/applications/board/drop-move.test.ts` › "moves the dragged card to the column it was dropped on"
+- `web/src/components/applications/dialog/dialog-flow.test.ts` › "writes nothing while the check is still running"
+- `web/src/components/dashboard/push-out.test.ts` › "names the day the store now holds, for every step on every kind of date"
+Note: Six agents, each in its own worktree, took the 49 findings the review made in hook bodies and screens (where 15% of web-screen and 35% of phone breakages had been caught). 45 are closed by tests that run the code, 2 by a narrow source-text pin of the one binding left in JSX (which control passes which answer), 1 was already covered (MB-13), and 1 is left to the browser smoke test (WU-7, providers swapped in `main.tsx`, which Q358 catches). 327 tests; each was seen to fail under its finding's breakage at the code's new home. Behaviour is unchanged: every lift was checked line by line by a second agent after the first was stopped part-way by a usage limit, and one lift that had dropped a filter from a dependency list (`use-tailoring.ts`) was put back. D20 stands: nothing renders a component. Suites after: service 5,031, web 2,975, phone 979 passing. One phone defect found and left open (the test is not in the tree): close a new application with something typed, press Undo on "Draft discarded", close again — the edits go with no toast and no Undo; the web fixed the same thing with its `restored` flag.
+
+### Q359 — Use the phone app on a device in CI on every pull request, not only on Test Lab.
+`feature` · 2026-11-29 · build · active
+Must stay true: The device suite (`mobile/android/app/src/androidTest`) adds an application, moves its stage and undoes it, deletes it after being asked and undoes it, and finds it again after the app's JavaScript has restarted; its tab and deep-link checks fail on a blank screen. CI runs the whole suite on a hosted emulator on every pull request, with no secrets, and a release waits for it. When Test Lab is skipped for want of secrets the run says so as a warning and in its summary.
+Guarded by:
+- `service/test/ci.requests.test.ts` › "runs the device suite on a hosted emulator, with no condition that skips a pull request"
+- `service/test/ci.requests.test.ts` › "needs no secret, so a fork and a repository without Firebase are tested too"
+- `service/test/ci.requests.test.ts` › "tests the release build, for the emulator’s architecture, built before the emulator starts"
+- `service/test/ci.requests.test.ts` › "pins the emulator action to a commit, like every third-party action here"
+- `service/test/ci.requests.test.ts` › "holds a release until the journeys have passed"
+- `service/test/ci.requests.test.ts` › "says so on the run when Test Lab was skipped for want of secrets"
+Note: The suite had five tests (launch, tabs, a deep link, Settings, resume) and none typed into a field or read a stored record. Two of them were satisfied by the tab bar's own labels, and its first-run helper looked for text containing "Explore" or "Skip", whose first match is a heading that cannot be pressed. Now nine; every failure says what was on screen. Run on the owner's emulator (API 37, arm64, release build): 9 of 9 pass twice from clean data. Before Q360's fix the same run failed 4 of 9 — the suite found that bug. The CI job uses `reactivecircus/android-emulator-runner` v2.38.0 pinned to its commit, API 34, x86_64, and builds its own APK so the ARM-only one that ships is not overwritten. Not yet seen running on a GitHub runner. The suite is still Kotlin UI Automator, not a test of every screen; the assistant and the transfer are not in it.
+
+### Q360 — The phone asked "How would you like to start?" again after leaving with Back and reopening.
+`fix` · 2026-11-29 · mobile · active
+Must stay true: Once the first-run question is answered, no later mount of the app in the same process asks it again; one left unanswered is still asked.
+Guarded by:
+- `mobile/src/lib/boot-state.test.ts` › "is not asked again when the screen is rebuilt after it was answered"
+- `mobile/src/lib/boot-state.test.ts` › "is still asked on a later mount when it was left unanswered"
+- `mobile/src/lib/boot-state.test.ts` › "is asked on the mount that booted a fresh store"
+Note: Found by the device suite (Q359), whose runner closes the app's screen after every test. `boot()` keeps its result for the life of the process on purpose, so a second mount gets the same session; that result still said `first-run` after the question was answered, and `StoreProvider` read it on every mount. Reproduced by hand on the emulator: answer the question, press Back to leave, open jojo again while Android still has it — asked again. Also after Android drops the screen in the background. With a record already saved, answering "Use the demo records" the second time kept the record (still "1 application"), so it was a false question rather than data loss. The answer is now remembered beside the boot (`firstRunMemory` in `mobile/src/lib/boot-state.ts`), same lifetime. The web is not affected: a page load is a new process.
+
+### Q361 — Fifth step: coverage floors for the web and phone, every test must assert, and one time zone in every run.
+`change` · 2026-11-29 · build · active
+Must stay true: The gate and CI run the web and phone suites with coverage floors on the logic each can run (`web/src/lib`, `src/kg`, the `.ts` modules under `src/components`; `mobile/src/lib`, `src/kg`), and the service's floors cover every layer including `kg/react`, `kg/storage` and `kg/crypto`. A test that runs no assertion fails in all three suites. All three run in America/Chicago, so a test about time zones or daylight saving checks the same thing in CI as on a laptop.
+Guarded by:
+- `service/test/ci.requests.test.ts` › "runs the web and phone suites with their coverage floors, in CI and in the gate"
+- `service/test/ci.requests.test.ts` › "holds floors on the logic each app runs, and on every service layer"
+- `service/test/ci.requests.test.ts` › "fails a test that runs no assertion, in all three suites"
+- `service/test/ci.requests.test.ts` › "runs every suite in one time zone with an offset and a daylight-saving change"
+Note: Floors are a point or two under what was measured after Q356–Q357: web lib 80.4% lines, kg 94.1%, component modules 80.2%; phone lib 86.3%, kg 91.7%; service core 98.9, agent 98.6, tools 98.0, repo 96.2, react 89.3, storage 99.6, crypto 100 (the service's were last set 2026-11-14). `.tsx` is outside the web and phone numbers: nothing renders it here (D20); the browser smoke test (Q358) and the device suite (Q359) use those screens. `requireAssertions` failed 28 tests on first run: 24 file-store conformance cases that signal by throwing (the wrapper now asserts the case completes), a type-only test, an `it.each` row that iterated nothing, and two web tests that only waited for a state (the wait now asserts it arrived). CI's runner is UTC, where four tests had skipped their decisive check on every run; each now states the zone's property as a precondition instead of branching on it, and passes when started from a UTC shell. `service/test/dayof.test.ts` restored an unset TZ as the string "undefined"; it now deletes it. `@vitest/coverage-v8` is declared in web and mobile (it was resolving through the service's copy); the lockfile gained only those two lines.

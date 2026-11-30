@@ -1280,4 +1280,65 @@ describe('a write off the undo ring', () => {
     const rows = await driver.readAll()
     expect(rows.ok && rows.value.nodes).toEqual([rice])
   })
+
+  /**
+   * What the missing images cost, asserted on the RECORD rather than the flag.
+   *
+   * A trimmed entry is `{id, before: null, after: null}`. Inverting that swaps
+   * two nulls, and a null after-image is a delete: without the refusal, Undo on
+   * a background row removes every record the row names and reports it undone.
+   */
+  it('refuses to undo a background write, and leaves the record it wrote as it is', async () => {
+    const rice = application('rice')
+    const { driver, repo } = setup([rice])
+    const attached = application('rice', 'attached')
+    const entry = repo.commit(
+      draft({ label: 'Fit read', nodes: [{ id: rice.id, before: rice, after: attached }] }),
+      {
+        stack: false,
+      },
+    )
+    const before = repo.getSnapshot()
+
+    expect(() => repo.revert(entry.id)).toThrow(/'Fit read' can't be undone from here/)
+
+    // Nothing landed: the same snapshot, the same record, no new row in the log.
+    expect(repo.getSnapshot()).toBe(before)
+    expect(repo.getSnapshot().node(rice.id)).toEqual(attached)
+    expect(repo.audit.map((e) => e.id)).toEqual([entry.id])
+    expect(repo.undoable).toEqual([])
+    expect(repo.redoable).toEqual([])
+    await repo.flush()
+    const rows = await driver.readAll()
+    expect(rows.ok && rows.value.nodes).toEqual([attached])
+  })
+
+  it('refuses to undo a row read back trimmed, however the record it names looks now', () => {
+    const rice = application('rice')
+    const repo = createRepository({
+      driver: createMemoryDriver(),
+      snapshot: MutableSnapshot.from([rice]),
+      meta: freshMeta(AT, 'user'),
+      now: () => AT,
+      audit: [
+        {
+          id: 'j1',
+          at: AT,
+          tool: 'application.update',
+          input: {},
+          label: 'Rice edited',
+          calls: [],
+          nodes: [{ id: rice.id, before: null, after: null }],
+          edges: [],
+          trimmed: true,
+        },
+      ],
+    })
+
+    expect(() => repo.revert('j1')).toThrow(/'Rice edited' can't be undone from here/)
+
+    expect(repo.getSnapshot().node(rice.id)).toEqual(rice)
+    expect(repo.audit.map((e) => e.id)).toEqual(['j1'])
+    expect(repo.undoable).toEqual([])
+  })
 })

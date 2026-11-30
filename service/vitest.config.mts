@@ -24,6 +24,16 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'node',
+    /**
+     * One time zone for every machine (Q361): America/Chicago, where the
+     * zone-dependent tests were measured. CI runs in UTC, where a day is never
+     * split by the offset and DST never moves a clock, so four tests that
+     * guarded their decisive assertion with "if this zone can tell" skipped it
+     * there every time. A zone with an offset and a 23- and 25-hour day makes
+     * them real everywhere. Tests that need another zone set it themselves
+     * (`service/test/dayof.test.ts`).
+     */
+    env: { TZ: 'America/Chicago' },
     include: ['kg/**/*.test.ts', 'data/**/*.test.ts', 'test/**/*.test.ts'],
 
     /**
@@ -49,6 +59,13 @@ export default defineConfig({
      * timeout is for.
      */
     testTimeout: 30_000,
+
+    /**
+     * A test that runs no assertion fails (Q361). The coverage review found
+     * five here whose only `expect` sat under an `if` on the result: had the
+     * result's shape changed, each would have passed having checked nothing.
+     */
+    expect: { requireAssertions: true },
 
     /**
      * What the coverage number is a number OF.
@@ -98,11 +115,23 @@ export default defineConfig({
        * `repo/boot.ts`, `repo/boot-live.ts` and `repo/seed.ts`; raise these as
        * those are tested.
        */
+      /*
+       * Raised 2026-11-29 (Q361), after the test-coverage review's tests landed,
+       * measured on that tree: core 98.9 / 97.6 / 98.6 / 92.8; agent 98.6 /
+       * 97.4 / 98.7 / 90.8; tools 98.0 / 96.3 / 98.1 / 81.8; repo 96.2 / 94.9 /
+       * 95.3 / 88.4. And three layers that had no floor at all joined:
+       * react 89.3 / 88.4 / 84.7 / 84.1 (the plain modules and the logic lifted
+       * out of the hooks; the hook files themselves are still excluded above),
+       * storage 99.6 / 97.7 / 97.1 / 92.5, crypto 100 with no branches to count.
+       */
       thresholds: {
-        'kg/core/**': { lines: 96, statements: 94, functions: 96, branches: 88 },
-        'kg/agent/**': { lines: 97, statements: 95, functions: 96, branches: 88 },
-        'kg/tools/**': { lines: 95, statements: 92, functions: 94, branches: 73 },
-        'kg/repo/**': { lines: 86, statements: 84, functions: 85, branches: 74 },
+        'kg/core/**': { lines: 97, statements: 96, functions: 97, branches: 91 },
+        'kg/agent/**': { lines: 97, statements: 96, functions: 97, branches: 89 },
+        'kg/tools/**': { lines: 96, statements: 94, functions: 96, branches: 80 },
+        'kg/repo/**': { lines: 94, statements: 93, functions: 93, branches: 86 },
+        'kg/react/**': { lines: 87, statements: 86, functions: 82, branches: 82 },
+        'kg/storage/**': { lines: 97, statements: 96, functions: 95, branches: 90 },
+        'kg/crypto/**': { lines: 98, statements: 98, functions: 98 },
       },
     },
   },

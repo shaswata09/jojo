@@ -27,7 +27,9 @@ describe('memory-file-store — FileStore conformance', () => {
   // than reporting "conformance failed" and leaving you to read the output.
   for (const c of CONFORMANCE_CASES) {
     it(c.name, async () => {
-      await c.run(await hooks.create(), hooks)
+      // A case breaks the contract by throwing, so "it completed" is the
+      // assertion (`requireAssertions`, Q361).
+      await expect(c.run(await hooks.create(), hooks)).resolves.toBeUndefined()
     })
   }
 })

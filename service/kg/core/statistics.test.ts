@@ -28,6 +28,7 @@ import {
   TYPICAL,
   outcomesFor,
   reachedOf,
+  replyGaps,
   searchHealthFor,
   statsFor,
 } from './statistics'
@@ -291,6 +292,39 @@ describe('the KPI tiles', () => {
     const median = kpi(replied, 'Median reply time')
     expect(median.note).toBe('across 1 reply')
     expect(median.value).toBe('4 days')
+  })
+
+  /**
+   * The other side of that filter. A reply the same day is a gap of zero, which
+   * is a real measurement and not a typo: dropping it with the negatives loses
+   * the fastest replies a search gets, and pulls every median upwards.
+   */
+  it('counts a reply that arrived the day the application went out', () => {
+    const sameDay = [app({ appliedOn: '2026-10-06', firstReplyOn: '2026-10-06' })]
+    expect(replyGaps(sameDay)).toEqual([0])
+    const median = kpi(sameDay, 'Median reply time')
+    expect(median.value).toBe('0 days')
+    expect(median.note).toBe('across 1 reply')
+    expect(median.facts).toMatchObject({ count: 1, median: 0 })
+  })
+
+  /** Zero is the boundary: the day before is still a typo, the day itself is not. */
+  it('still drops a reply dated the day before the application went out', () => {
+    const dayBefore = [app({ appliedOn: '2026-10-06', firstReplyOn: '2026-10-05' })]
+    expect(replyGaps(dayBefore)).toEqual([])
+    expect(kpi(dayBefore, 'Median reply time').value).toBe('—')
+  })
+
+  it('lets a same-day reply pull the median down like any other', () => {
+    const replied = [
+      app({ appliedOn: '2026-10-01', firstReplyOn: '2026-10-01' }),
+      app({ appliedOn: '2026-10-01', firstReplyOn: '2026-10-05' }),
+      app({ appliedOn: '2026-10-01', firstReplyOn: '2026-10-09' }),
+    ]
+    expect(replyGaps(replied)).toEqual([0, 4, 8])
+    const median = kpi(replied, 'Median reply time')
+    expect(median.value).toBe('4 days')
+    expect(median.note).toBe('across 3 replies')
   })
 
   /** `submittedOn` first — the date the Stage dates panel corrects. See `sent-on.ts`. */

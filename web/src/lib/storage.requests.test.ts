@@ -125,7 +125,9 @@ describe('the Settings control (Q064)', () => {
       /<ConfirmDialog\s+open=\{pending !== null\}[\s\S]*?onConfirm=\{applyPending\}/,
     )
     const apply = code.slice(code.indexOf('const applyPending = () => {'))
-    expect(apply).toMatch(/if \(pending === 'storage'\) \{\s*void onClearStorage\(\)/)
+    // Which pending dialog runs which write is `runPending`, executed in
+    // `settings/data-confirm-action.test.ts`; the panel names the handler.
+    expect(apply).toMatch(/runPending\(pending, \{\s*storage: \(\) => void onClearStorage\(\),/)
     // The only caller of the wipe is that branch.
     expect(code.match(/onClearStorage\(\)/g)).toHaveLength(1)
   })

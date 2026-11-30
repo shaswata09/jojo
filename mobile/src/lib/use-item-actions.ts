@@ -7,6 +7,7 @@ import { useLabels } from '@/lib/labels-context'
 import { useSheets } from '@/lib/sheets-context'
 import { useTimeline } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
+import type { ToastOptions } from '@/lib/toast-context'
 import { domain } from '@/i18n/domain'
 
 /**
@@ -37,6 +38,140 @@ export const SNOOZE_STEPS = [
 export const snoozeLabel = (item: TimelineItem, step: (typeof SNOOZE_STEPS)[number]) =>
   i18next.t(`messages:${anchorOf(item) === TODAY ? step.soon : step.later}`)
 
+type Timeline = ReturnType<typeof useTimeline>
+type Labels = ReturnType<typeof useLabels>
+
+/**
+ * What the writes below go through: the timeline's and the keyword store's own
+ * functions, and the toast — handed in rather than reached for.
+ */
+export type ItemActionDeps = Pick<
+  Timeline,
+  'add' | 'update' | 'remove' | 'toggleDone' | 'snooze' | 'reschedule'
+> &
+  Pick<Labels, 'labelIdsOf' | 'setRecord' | 'removeRecord'> & {
+    toast: (options: ToastOptions) => unknown
+  }
+
+/**
+ * The writes themselves, out of the hook so they can be run.
+ *
+ * Nothing mounts a hook in this suite (D20), so while these five lived inside
+ * `useItemActions`'s `useMemo` no test could execute one: `complete` could
+ * have called `remove`, or an Undo put back the wrong date, on a green suite.
+ * `use-item-actions.test.ts` runs each against a real repository and tool
+ * runtime. The hook below is the `useMemo` around this and adds the two that
+ * only open a sheet.
+ */
+export function itemActions({
+  add,
+  update,
+  remove,
+  toggleDone,
+  snooze,
+  reschedule,
+  labelIdsOf,
+  setRecord,
+  removeRecord,
+  toast,
+}: ItemActionDeps) {
+  const t = (key: string, options?: Record<string, unknown>) =>
+    i18next.t(`messages:itemActions.${key}`, options)
+  const undo = i18next.t('common:actions.undo')
+  /** Ticks or unticks, and says which way it went. */
+  const complete = (item: TimelineItem) => {
+    const wasDone = Boolean(item.completedOn)
+    toggleDone(item.id)
+    toast({
+      title: wasDone ? t('reopened', { title: item.title }) : t('completed', { title: item.title }),
+      description: wasDone ? t('reopenedBody') : t('completedBody'),
+      // Not a second toggle: by the time this is pressed the item may have
+      // been changed elsewhere, and toggling again would flip the wrong way.
+      action: {
+        label: undo,
+        onPress: () => update(item.id, { completedOn: item.completedOn ?? null }),
+      },
+    })
+  }
+
+  const push = (item: TimelineItem, days: number) => {
+    const before = item.date
+    snooze(item.id, days)
+    toast({
+      title: t('rescheduled', { title: item.title }),
+      description: t('nowDue', { date: domain.shortDate(addDays(anchorOf(item), days)) }),
+      // The date it came from is the one thing a second snooze cannot recover.
+      action: { label: undo, onPress: () => reschedule(item.id, before) },
+    })
+  }
+
+  /** A date the user picked, rather than a step. */
+  const moveTo = (item: TimelineItem, iso: string) => {
+    if (!iso || iso === item.date) return
+    const before = item.date
+    reschedule(item.id, iso)
+    toast({
+      title: t('movedTo', { date: domain.shortDate(iso) }),
+      description: item.title,
+      action: { label: undo, onPress: () => reschedule(item.id, before) },
+    })
+  }
+
+  /**
+   * The same date again, as a second record.
+   *
+   * Copies the keywords too: a duplicate that arrived untagged would be
+   * filed nowhere, and re-tagging it by hand is the work the copy was
+   * supposed to save.
+   */
+  const duplicate = (item: TimelineItem) => {
+    const { id: _id, ...rest } = item
+    const copy = add({ ...rest, title: t('copyTitle', { title: item.title }), completedOn: null })
+    const keywords = labelIdsOf(item.id)
+    if (keywords.length > 0) setRecord(copy.id, keywords)
+    toast({
+      title: t('added', { title: copy.title }),
+      description: t('copyBody', { date: domain.shortDate(copy.date) }),
+      action: {
+        label: undo,
+        onPress: () => {
+          remove(copy.id)
+          removeRecord(copy.id)
+        },
+      },
+    })
+    return copy
+  }
+
+  /**
+   * A dated row is a cheap record — a title and a date, retyped in seconds —
+   * so it goes on an undo toast rather than a confirmation. Its keywords go
+   * with it and come back with it: the store's `remove` restores the item
+   * only, and a record that returned stripped of its keywords is not an undo.
+   */
+  const destroy = (item: TimelineItem) => {
+    const stashed = labelIdsOf(item.id)
+    const { restore } = remove(item.id)
+    removeRecord(item.id)
+    toast({
+      title: t('deleted', { title: item.title }),
+      description: item.remind ? t('deletedReminder') : t('deletedEvent'),
+      tone: 'danger',
+      action: {
+        label: undo,
+        onPress: () => {
+          restore()
+          // Guarded, because `setRecord` with an empty list would file the
+          // record as carrying no keywords rather than leaving it unmentioned.
+          if (stashed.length > 0) setRecord(item.id, stashed)
+        },
+      },
+    })
+  }
+
+  return { complete, push, moveTo, duplicate, destroy }
+}
+
 /**
  * Everything a dated row can do to itself, with the toast each one owes.
  *
@@ -62,101 +197,18 @@ export function useItemActions() {
   const { toast } = useToast()
 
   return useMemo(() => {
-    const t = (key: string, options?: Record<string, unknown>) =>
-      i18next.t(`messages:itemActions.${key}`, options)
-    const undo = i18next.t('common:actions.undo')
-    /** Ticks or unticks, and says which way it went. */
-    const complete = (item: TimelineItem) => {
-      const wasDone = Boolean(item.completedOn)
-      toggleDone(item.id)
-      toast({
-        title: wasDone
-          ? t('reopened', { title: item.title })
-          : t('completed', { title: item.title }),
-        description: wasDone ? t('reopenedBody') : t('completedBody'),
-        // Not a second toggle: by the time this is pressed the item may have
-        // been changed elsewhere, and toggling again would flip the wrong way.
-        action: {
-          label: undo,
-          onPress: () => update(item.id, { completedOn: item.completedOn ?? null }),
-        },
-      })
-    }
-
-    const push = (item: TimelineItem, days: number) => {
-      const before = item.date
-      snooze(item.id, days)
-      toast({
-        title: t('rescheduled', { title: item.title }),
-        description: t('nowDue', { date: domain.shortDate(addDays(anchorOf(item), days)) }),
-        // The date it came from is the one thing a second snooze cannot recover.
-        action: { label: undo, onPress: () => reschedule(item.id, before) },
-      })
-    }
-
-    /** A date the user picked, rather than a step. */
-    const moveTo = (item: TimelineItem, iso: string) => {
-      if (!iso || iso === item.date) return
-      const before = item.date
-      reschedule(item.id, iso)
-      toast({
-        title: t('movedTo', { date: domain.shortDate(iso) }),
-        description: item.title,
-        action: { label: undo, onPress: () => reschedule(item.id, before) },
-      })
-    }
-
-    /**
-     * The same date again, as a second record.
-     *
-     * Copies the keywords too: a duplicate that arrived untagged would be
-     * filed nowhere, and re-tagging it by hand is the work the copy was
-     * supposed to save.
-     */
-    const duplicate = (item: TimelineItem) => {
-      const { id: _id, ...rest } = item
-      const copy = add({ ...rest, title: t('copyTitle', { title: item.title }), completedOn: null })
-      const keywords = labelIdsOf(item.id)
-      if (keywords.length > 0) setRecord(copy.id, keywords)
-      toast({
-        title: t('added', { title: copy.title }),
-        description: t('copyBody', { date: domain.shortDate(copy.date) }),
-        action: {
-          label: undo,
-          onPress: () => {
-            remove(copy.id)
-            removeRecord(copy.id)
-          },
-        },
-      })
-      return copy
-    }
-
-    /**
-     * A dated row is a cheap record — a title and a date, retyped in seconds —
-     * so it goes on an undo toast rather than a confirmation. Its keywords go
-     * with it and come back with it: the store's `remove` restores the item
-     * only, and a record that returned stripped of its keywords is not an undo.
-     */
-    const destroy = (item: TimelineItem) => {
-      const stashed = labelIdsOf(item.id)
-      const { restore } = remove(item.id)
-      removeRecord(item.id)
-      toast({
-        title: t('deleted', { title: item.title }),
-        description: item.remind ? t('deletedReminder') : t('deletedEvent'),
-        tone: 'danger',
-        action: {
-          label: undo,
-          onPress: () => {
-            restore()
-            // Guarded, because `setRecord` with an empty list would file the
-            // record as carrying no keywords rather than leaving it unmentioned.
-            if (stashed.length > 0) setRecord(item.id, stashed)
-          },
-        },
-      })
-    }
+    const { complete, push, moveTo, duplicate, destroy } = itemActions({
+      add,
+      update,
+      remove,
+      toggleDone,
+      snooze,
+      reschedule,
+      labelIdsOf,
+      setRecord,
+      removeRecord,
+      toast,
+    })
 
     /** `mode` only picks which fields lead — it is one record either way. */
     const edit = (item: TimelineItem) =>

@@ -27,14 +27,14 @@ import { postingSourceFor } from '../core/posting-source'
 import type { PostingSource } from '../core/posting-source'
 import type { ModelSettings } from '../core/provider'
 import type { Cancellation } from '../agent/loop'
-import type { ToolResult } from '../tools/runtime'
+import type { ToolResult, ToolRuntime } from '../tools/runtime'
 import { CHECKLIST_STEP_LABEL } from './use-draft-checklist'
 import type { DraftOptions, DraftOutcome } from './use-draft-checklist'
 import { useGraph, useKg } from './kg-context'
 import { useJobs, useJobsAbout } from './jobs-context'
-import type { JobControl } from './jobs'
+import type { JobControl, JobSpec } from './jobs'
 import { undoableWith } from './undo'
-import type { RestoreOutcome } from './undo'
+import type { RestoreOutcome, UndoJournal } from './undo'
 import { useRun } from './use-tool'
 
 const KIND = 'checklist'
@@ -73,6 +73,86 @@ export type ChecklistView = {
   ) => { result: ToolResult<void>; restore: (() => RestoreOutcome) | null } | null
 }
 
+/*
+ * The decisions below were lines inside `useChecklist`'s callbacks and its
+ * return, where nothing could run them (D20). They take what they need as
+ * arguments and `use-checklist.test.ts` runs them.
+ */
+
+/** Why Draft is not offered, or null when it is. */
+export function checklistBlocked(
+  source: PostingSource | null,
+  configured: boolean,
+): ChecklistBlocked | null {
+  return source === null ? 'no-posting' : !configured ? 'no-model' : null
+}
+
+/**
+ * The drafting job for this application, or null when Draft is not offered —
+ * no posting to read, or no model to read it with.
+ */
+export function checklistDraftSpec<S extends Cancellation>(request: {
+  applicationId: string
+  settings: ModelSettings
+  draft: (options: DraftOptions<S>) => Promise<DraftOutcome>
+  source: PostingSource | null
+  /** Whether a model is named in Settings. */
+  configured: boolean
+}): JobSpec<S> | null {
+  const { applicationId, settings, draft, source, configured } = request
+  if (source === null || !configured) return null
+  return {
+    // What it is ABOUT, not when it was asked for: pressing twice, or
+    // remounting under StrictMode, must not queue two runs.
+    id: `${KIND}:${applicationId}`,
+    kind: KIND,
+    label: 'Your checklist',
+    about: applicationId,
+    /*
+     * A minute of a local model's time, asked for by a button press. The
+     * person is expected to walk away from it, which is what the toast on the
+     * other end is for.
+     */
+    notify: true,
+    run: async ({ signal, onStep }: JobControl<S>) => {
+      const outcome = await draft({
+        applicationId,
+        settings,
+        signal,
+        onStep: (next) => {
+          onStep(CHECKLIST_STEP_LABEL[next])
+        },
+      })
+      return outcome.ok
+        ? { ok: true, ...(outcome.notes.length === 0 ? {} : { notes: outcome.notes }) }
+        : { ok: false, reason: outcome.reason }
+    },
+  }
+}
+
+/**
+ * Deletes one step, or null when the list no longer holds it.
+ *
+ * `undoableWith` rather than the tool's own undo, for the reason
+ * `use-tool.ts` gives: a toast lives eight seconds while the person keeps
+ * working, and an unguarded revert puts a whole before-image back over
+ * whatever they did since. Here that before-image is the entire list, so
+ * the guard is doing more work than usual — a delete undone after a tick
+ * declines and says so rather than silently unticking.
+ */
+export function removeChecklistItemWith(
+  deps: { repo: UndoJournal; run: ToolRuntime['run'] },
+  applicationId: string,
+  items: readonly ChecklistItem[],
+  itemId: string,
+): { result: ToolResult<void>; restore: (() => RestoreOutcome) | null } | null {
+  if (!items.some((i) => i.id === itemId)) return null
+  const { value, restore } = undoableWith(deps.repo, () =>
+    deps.run('application.checklist.item.remove', { id: applicationId as NodeId, itemId }),
+  )
+  return { result: value, restore }
+}
+
 export function useChecklist<S extends Cancellation>({
   applicationId,
   settings,
@@ -102,34 +182,9 @@ export function useChecklist<S extends Cancellation>({
         : null
 
   const draft = useCallback(() => {
-    if (source === null || !configured) return
-    queue.start({
-      // What it is ABOUT, not when it was asked for: pressing twice, or
-      // remounting under StrictMode, must not queue two runs.
-      id: `${KIND}:${applicationId}`,
-      kind: KIND,
-      label: 'Your checklist',
-      about: applicationId,
-      /*
-       * A minute of a local model's time, asked for by a button press. The
-       * person is expected to walk away from it, which is what the toast on the
-       * other end is for.
-       */
-      notify: true,
-      run: async ({ signal, onStep }: JobControl<S>) => {
-        const outcome = await run({
-          applicationId,
-          settings,
-          signal,
-          onStep: (next) => {
-            onStep(CHECKLIST_STEP_LABEL[next])
-          },
-        })
-        return outcome.ok
-          ? { ok: true, ...(outcome.notes.length === 0 ? {} : { notes: outcome.notes }) }
-          : { ok: false, reason: outcome.reason }
-      },
-    })
+    // Nothing is queued without a posting and a model: `checklistDraftSpec`.
+    const spec = checklistDraftSpec({ applicationId, settings, draft: run, source, configured })
+    if (spec !== null) queue.start(spec)
   }, [queue, applicationId, run, settings, source, configured])
 
   const cancel = useCallback(() => {
@@ -158,22 +213,11 @@ export function useChecklist<S extends Cancellation>({
     [runTool, applicationId],
   )
 
+  // Null when the step is already gone; the guarded Undo otherwise:
+  // `removeChecklistItemWith`.
   const remove = useCallback(
-    (itemId: string) => {
-      if (!items.some((i) => i.id === itemId)) return null
-      /*
-       * `undoableWith` rather than the tool's own undo, for the reason
-       * `use-tool.ts` gives: a toast lives eight seconds while the person keeps
-       * working, and an unguarded revert puts a whole before-image back over
-       * whatever they did since. Here that before-image is the entire list, so
-       * the guard is doing more work than usual — a delete undone after a tick
-       * declines and says so rather than silently unticking.
-       */
-      const { value, restore } = undoableWith(repo, () =>
-        runTool('application.checklist.item.remove', { id: applicationId as NodeId, itemId }),
-      )
-      return { result: value, restore }
-    },
+    (itemId: string) =>
+      removeChecklistItemWith({ repo, run: runTool }, applicationId, items, itemId),
     [repo, runTool, applicationId, items],
   )
 
@@ -181,7 +225,7 @@ export function useChecklist<S extends Cancellation>({
     items,
     open: openCount(items),
     source,
-    blocked: source === null ? 'no-posting' : !configured ? 'no-model' : null,
+    blocked: checklistBlocked(source, configured),
     running,
     step,
     notes,

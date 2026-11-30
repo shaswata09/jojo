@@ -149,6 +149,61 @@ describe('canonicalising the four boards the scout reads', () => {
       'https://job-boards.greenhouse.io/anthropic',
     )
   })
+
+  /**
+   * Every board, with an address that is on it and names no job: a search, an
+   * index, an id that is not shaped like one. Nothing is invented and nothing
+   * is dropped — the query a search page carries is the page.
+   */
+  it('gives back a known board’s address untouched when it names no job', () => {
+    for (const url of [
+      'https://www.linkedin.com/jobs/search/?keywords=statistics',
+      'https://www.linkedin.com/jobs/search/?currentJobId=abc&keywords=statistics',
+      'https://www.linkedin.com/jobs/view/',
+      'https://boards.greenhouse.io/embed/job_app?for=acme',
+      'https://boards.greenhouse.io/embed/job_app?for=acme&token=abc',
+      'https://boards.greenhouse.io/embed/job_app?for=a%2Fb&token=4011',
+      'https://boards.greenhouse.io/embed/job_app?token=4011',
+      'https://jobs.ashbyhq.com/acme',
+      'https://jobs.ashbyhq.com/acme/not-a-job-id',
+      'https://academicjobsonline.org/ajo/jobs',
+      'https://academicjobsonline.org/ajo?joblist-0-0-0-----',
+      'https://www.higheredjobs.com/faculty/search.cfm?JobCat=91',
+      'https://www.higheredjobs.com/faculty/details.cfm?JobCode=abc',
+      'https://www.higheredjobs.com/search/advanced_action.cfm?JobCode=179593001&Title=Dean',
+      'https://www.indeed.com/jobs?q=statistics&l=Houston',
+      'https://www.indeed.com/viewjob?jk=not-hex',
+      'https://www.indeed.com/viewjob?jk=abc',
+      'https://www.indeed.com/jobs?q=statistics&vjk=xyz',
+      'https://acme.wd5.myworkdayjobs.com/en-US/Careers',
+    ]) {
+      expect(canonicalPostingUrl(url)).toBe(url)
+    }
+  })
+
+  // The address as the parser reads it — host in lower case — not the text as
+  // typed. Each of these reaches its board's own rule and is turned away there.
+  it('reads such an address as an address, on every board', () => {
+    for (const [typed, read] of [
+      ['https://WWW.LinkedIn.com/jobs/search/', 'https://www.linkedin.com/jobs/search/'],
+      ['https://Boards.Greenhouse.io/anthropic', 'https://boards.greenhouse.io/anthropic'],
+      [
+        'https://Boards.Greenhouse.io/embed/job_app?for=acme',
+        'https://boards.greenhouse.io/embed/job_app?for=acme',
+      ],
+      ['https://Jobs.Lever.co/matchgroup', 'https://jobs.lever.co/matchgroup'],
+      ['https://Jobs.AshbyHQ.com/acme', 'https://jobs.ashbyhq.com/acme'],
+      ['https://Acme.WD5.MyWorkdayJobs.com/Careers', 'https://acme.wd5.myworkdayjobs.com/Careers'],
+      ['https://AcademicJobsOnline.org/ajo/jobs', 'https://academicjobsonline.org/ajo/jobs'],
+      [
+        'https://WWW.HigherEdJobs.com/faculty/search.cfm?JobCat=91',
+        'https://www.higheredjobs.com/faculty/search.cfm?JobCat=91',
+      ],
+      ['https://WWW.Indeed.com/jobs?q=statistics', 'https://www.indeed.com/jobs?q=statistics'],
+    ] as const) {
+      expect(canonicalPostingUrl(typed)).toBe(read)
+    }
+  })
 })
 
 describe('postingIdentity', () => {

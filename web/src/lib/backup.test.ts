@@ -491,6 +491,40 @@ describe('asking for a backup after a substantial change (Q097)', () => {
     expect(backupNudge(touched(15, 31), marks)).toEqual({ changed: 15, shouldNudge: true })
   })
 
+  it('honours a "Not now" newer than the last backup, for somebody who has backed up before', () => {
+    // Both instants set, the dismissal the later one: the case everybody who
+    // has ever taken a backup is in the moment they press "Not now".
+    const marks = { ...none, lastBackupAt: at(0), dismissedAt: at(30) }
+    const before = touched(20, 1)
+    expect(backupNudge(before, marks)).toEqual({ changed: 20, shouldNudge: false })
+    expect(backupNudge([...before, ...touched(14, 31)], marks)).toEqual({
+      changed: 34,
+      shouldNudge: false,
+    })
+    expect(backupNudge([...before, ...touched(15, 31)], marks)).toEqual({
+      changed: 35,
+      shouldNudge: true,
+    })
+  })
+
+  it('counts from the backup, not the demo data, once one has been taken after it', () => {
+    // Demo data at minute 0, twenty edits, then a backup at minute 30.
+    const marks = { ...none, seededAt: at(0), lastBackupAt: at(30) }
+    const nodes = [...Array.from({ length: 100 }, () => ({ updatedAt: at(0) })), ...touched(20, 1)]
+    expect(backupNudge(nodes, marks)).toEqual({ changed: 0, shouldNudge: false })
+    expect(backupNudge([...nodes, ...touched(15, 31)], marks)).toEqual({
+      changed: 15,
+      shouldNudge: true,
+    })
+  })
+
+  it('does not count demo data loaded after the last backup', () => {
+    // The other order: a backup at minute 0, the demo data switched on at 30.
+    const marks = { ...none, lastBackupAt: at(0), seededAt: at(30) }
+    const seeded = Array.from({ length: 100 }, () => ({ updatedAt: at(30) }))
+    expect(backupNudge(seeded, marks)).toEqual({ changed: 0, shouldNudge: false })
+  })
+
   it('remembers "Not now" in localStorage beside the last-backup instant, not in IndexedDB', () => {
     const map = new Map<string, string>()
     vi.stubGlobal('localStorage', {

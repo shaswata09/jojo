@@ -7,9 +7,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.facebook.react.ReactApplication
+import java.util.regex.Pattern
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -47,6 +49,19 @@ import org.junit.runners.MethodSorters
  * past first-run, and everything after it depends on that having happened. The
  * alternative — a fresh process per test — costs React Native's entire startup
  * each time for isolation this suite does not need.
+ *
+ * ## The journeys (t6 to t9)
+ *
+ * The first five tests establish that the app starts and its screens draw. None
+ * of them typed into a field or checked a stored record, so a release build in
+ * which saving an application failed, or in which records were gone after a
+ * restart, passed all five (test-coverage review, 2026-11-29). `t6` to `t9` are
+ * one person's first day, in order, on the same record: add an application,
+ * move its stage and undo, delete it and undo, and find it again after the
+ * JavaScript side of the app has been restarted. They depend on each other on
+ * purpose — each starts from the state the last one left — and all four assert
+ * on the row's own accessible name ("Stage of … : Draft. Change stage"), which
+ * is what TalkBack reads and what a renamed stage or a lost write changes.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -76,10 +91,30 @@ class JojoUiTest {
       }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     context.startActivity(intent)
-    assertTrue(
+    check(
       "jojo did not come to the foreground within ${launchTimeout / 1000}s.",
       device.wait(Until.hasObject(By.pkg(PACKAGE).depth(0)), launchTimeout),
     )
+  }
+
+  /**
+   * What jojo has on screen, as the names TalkBack would read: the part of a
+   * failure message that says what was there instead of what was expected.
+   */
+  private fun onScreen(): String =
+    device
+      .findObjects(By.pkg(PACKAGE))
+      .flatMap { listOfNotNull(it.contentDescription, it.text) }
+      .map { it.trim() }
+      .filter { it.isNotEmpty() && it.length > 1 }
+      .distinct()
+      .take(40)
+      .joinToString(" | ")
+      .ifEmpty { "nothing from jojo (foreground: ${device.currentPackageName})" }
+
+  /** `assertTrue`, with what was on screen when it failed. */
+  private fun check(message: String, ok: Boolean) {
+    if (!ok) throw AssertionError("$message\nOn screen: ${onScreen()}")
   }
 
   /** Wait for a thing to appear, returning whether it did. */
@@ -89,25 +124,58 @@ class JojoUiTest {
   /**
    * Get past first run, if this device has never opened jojo.
    *
-   * Written as "dismiss whatever is in the way" rather than as a scripted walk
+   * Written as "answer whatever is in the way" rather than as a scripted walk
    * through the exact sequence: the store persists across tests in one process,
    * so only the first test that runs ever sees onboarding, and a test that
    * asserted the sequence would fail for every subsequent run on a warm device.
-   * The first-run flow has its own test below.
+   *
+   * It presses BUTTONS, found by the name TalkBack reads. It used to look for
+   * text containing "Explore" or "Skip", and the first match for that is the
+   * card's heading, which is not pressable — so the sheet was tapped six times
+   * and never answered, and every later test ran with it still open. "Start
+   * empty" rather than the demo records: the journeys below add their own
+   * application and must be able to tell it from twelve that were already there.
    */
   private fun dismissFirstRun() {
-    repeat(6) {
-      val skip =
-        device.findObject(By.textContains("Skip"))
-          ?: device.findObject(By.textContains("Not now"))
-          ?: device.findObject(By.textContains("Maybe later"))
-          ?: device.findObject(By.text("Start with the demo records"))
-          ?: device.findObject(By.textContains("Explore"))
-      if (skip == null) return
-      skip.click()
+    val ways = listOf("Start empty", "Skip for now", "Not now", "Save choices")
+    repeat(10) {
+      // Give a sheet that is still sliding in the chance to arrive.
+      device.wait(Until.hasObject(By.clazz(BUTTON).desc(Pattern.compile(ways.joinToString("|")))), 1_500)
+      val button = ways.firstNotNullOfOrNull { device.findObject(By.clazz(BUTTON).desc(it)) }
+      if (button == null) return
+      button.click()
       device.waitForIdle(2_000)
     }
   }
+
+  /** A thing a person can press, by the name TalkBack reads; fails naming it. */
+  private fun button(name: String, timeout: Long = settleTimeout): UiObject2 {
+    val selector = By.clazz(BUTTON).desc(name)
+    check("There is no '$name' button on screen.", appears(selector, timeout))
+    return device.findObject(selector)
+  }
+
+  /** The same, for a name that carries an icon or a sentence around the words. */
+  private fun buttonMatching(pattern: String, timeout: Long = settleTimeout): UiObject2 {
+    val selector = By.clazz(BUTTON).desc(Pattern.compile(pattern, Pattern.DOTALL))
+    check("There is no button named like /$pattern/ on screen.", appears(selector, timeout))
+    return device.findObject(selector)
+  }
+
+  private fun press(target: UiObject2) {
+    target.click()
+    device.waitForIdle(2_000)
+  }
+
+  private fun openTab(tab: String) {
+    val selector = By.desc(Pattern.compile("(.*, )?" + Pattern.quote(tab)))
+    check("The '$tab' tab is not on screen.", appears(selector))
+    press(device.findObject(selector))
+  }
+
+  /** The row for the application the journeys share, in the stage given. */
+  private fun rowIn(stage: String): BySelector =
+    By.clazz(BUTTON).desc(Pattern.compile(Pattern.quote("Stage of $NAME: $stage.") + ".*"))
 
   /* ------------------------------------------------------------------ tests */
 
@@ -123,12 +191,12 @@ class JojoUiTest {
     launch()
     dismissFirstRun()
 
-    assertTrue(
+    check(
       "Android showed a 'jojo keeps stopping' dialog — the app crashed on launch.",
       !appears(By.textContains("keeps stopping"), 2_000) &&
         !appears(By.textContains("has stopped"), 2_000),
     )
-    assertTrue(
+    check(
       "React Native's red box is on screen — the JS bundle failed to load. " +
         "In a release build that means the bundle was not embedded.",
       !appears(By.textContains("Unable to load script"), 2_000),
@@ -152,13 +220,14 @@ class JojoUiTest {
     dismissFirstRun()
 
     for (tab in listOf("Applications", "Calendar", "Vault", "Today")) {
-      val target = device.findObject(By.text(tab)) ?: device.findObject(By.desc(tab))
-      assertNotNull("The '$tab' tab is not on screen.", target)
-      target.click()
-      device.waitForIdle(2_000)
-      assertTrue(
-        "Tapping '$tab' did not bring up a screen showing '$tab'.",
-        appears(By.textContains(tab)),
+      openTab(tab)
+      // The screen's own heading, not the tab's label. The label is on screen
+      // on every tab, so "some text says Applications" passed with a blank
+      // screen behind it; the heading is an `android.view.View` carrying the
+      // name, and only the screen that drew can put it there.
+      check(
+        "Tapping '$tab' did not bring up the $tab screen: its heading is not there.",
+        appears(By.clazz("android.view.View").text(tab)),
       )
     }
   }
@@ -174,15 +243,21 @@ class JojoUiTest {
    */
   @Test
   fun t3_deepLinkOpensTheApp() {
-    launch(uri = "jojo://applications")
+    // Statistics, because nothing on a tab says it: the old target was
+    // jojo://applications asserted by text containing "Application", which the
+    // tab bar's own "Applications" label satisfied on every screen, so the test
+    // passed when the link was ignored.
+    launch(uri = "jojo://statistics")
     assertNotNull(
-      "jojo://applications did not bring jojo to the foreground.",
+      "jojo://statistics did not bring jojo to the foreground.",
       device.findObject(By.pkg(PACKAGE).depth(0)),
     )
-    assertTrue(
-      "The applications screen did not appear after the deep link.",
-      appears(By.textContains("Application")),
+    check(
+      "The Statistics screen did not appear after the deep link.",
+      appears(By.clazz("android.view.View").text("Statistics")),
     )
+    device.pressBack()
+    device.waitForIdle(2_000)
   }
 
   /**
@@ -208,7 +283,7 @@ class JojoUiTest {
     settings.click()
     device.waitForIdle(3_000)
 
-    assertTrue(
+    check(
       "Settings opened but does not mention a model — the connections panel did not render.",
       appears(By.textContains("Model")) || appears(By.textContains("model")),
     )
@@ -234,13 +309,141 @@ class JojoUiTest {
       "jojo did not come back after being backgrounded.",
       device.findObject(By.pkg(PACKAGE).depth(0)),
     )
-    assertTrue(
+    check(
       "The app came back to a red box — the bridge did not survive resume.",
       !appears(By.textContains("Unable to load script"), 2_000),
     )
   }
 
+  /**
+   * An application can be added, and it is in the list afterwards.
+   *
+   * The fields are set, not typed: typing raises the keyboard, the keyboard
+   * covers "Add application", and the press lands on a key. Setting the text
+   * still goes through React Native's own change event, so the form's state is
+   * what a person's typing would have made it.
+   */
+  @Test
+  fun t6_anApplicationCanBeAdded() {
+    launch()
+    dismissFirstRun()
+    openTab("Applications")
+
+    press(button("Create"))
+    press(buttonMatching(".*, New application"))
+
+    val organisation = By.clazz(EDIT_TEXT).desc("Organisation")
+    check("The new-application sheet did not open.", appears(organisation))
+    device.findObject(organisation).text = EMPLOYER
+    device.findObject(By.clazz(EDIT_TEXT).desc("Role title")).text = ROLE
+    press(buttonMatching(".*Pick a role tag"))
+    press(button("Postdoc"))
+    press(button("Add application"))
+
+    check(
+      "The sheet did not close after 'Add application' — the application was not saved.",
+      device.wait(Until.gone(organisation), settleTimeout),
+    )
+    check(
+      "'$NAME' is not in the applications list under Draft after it was added.",
+      appears(rowIn("Draft")),
+    )
+  }
+
+  /** Its stage can be moved, the move can be undone, and it can be moved again. */
+  @Test
+  fun t7_itsStageMovesAndUndoPutsItBack() {
+    launch()
+    openTab("Applications")
+    check("'$NAME' is not in the list — t6 did not leave it there.", appears(rowIn("Draft")))
+
+    press(device.findObject(rowIn("Draft")))
+    press(button("Submitted"))
+    check("The application did not move to Submitted.", appears(rowIn("Submitted")))
+    check(
+      "No message said it had moved, so there was nothing to undo with.",
+      appears(By.textContains("moved to Submitted")),
+    )
+
+    press(button("Undo"))
+    check("Undo did not put the application back in Draft.", appears(rowIn("Draft")))
+
+    press(device.findObject(rowIn("Draft")))
+    press(button("Submitted"))
+    check("The application did not move to Submitted the second time.", appears(rowIn("Submitted")))
+  }
+
+  /** It can be deleted — after being asked — and Undo brings it back. */
+  @Test
+  fun t8_itCanBeDeletedAndUndoBringsItBack() {
+    launch()
+    openTab("Applications")
+    check("'$NAME' is not in the list under Submitted.", appears(rowIn("Submitted")))
+
+    press(button("More actions for $NAME"))
+    press(buttonMatching(".*, Delete"))
+    check(
+      "Delete did not ask first: there is no 'Delete $NAME?' question.",
+      appears(By.text("Delete $NAME?")),
+    )
+    // Nothing is gone until the question is answered.
+    press(button("Delete"))
+    check(
+      "The application is still in the list after its delete was confirmed.",
+      device.wait(Until.gone(rowIn("Submitted")), settleTimeout),
+    )
+
+    press(button("Undo"))
+    check("Undo did not bring the deleted application back.", appears(rowIn("Submitted")))
+  }
+
+  /**
+   * The record is still there after the app's JavaScript has been started again.
+   *
+   * Everything a person saved lives in the JavaScript runtime until it is
+   * written to the device. This throws that runtime away and starts a new one,
+   * so the only place the application can come from is the device's storage —
+   * the check for a storage module that did not link in the release build, or a
+   * write that never left memory. It is not a kill of the whole process: an
+   * instrumentation test runs inside the app's process, so killing it would
+   * kill the test.
+   */
+  @Test
+  fun t9_itIsStillThereAfterTheAppRestarts() {
+    launch()
+    openTab("Applications")
+    check("'$NAME' is not in the list before the restart.", appears(rowIn("Submitted")))
+    // The write queue's turn, as a person's own pause before closing the app.
+    Thread.sleep(2_000)
+
+    val app =
+      InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
+        as ReactApplication
+    val host = requireNotNull(app.reactHost) { "The app has no React host to restart." }
+    InstrumentationRegistry.getInstrumentation().runOnMainSync { host.reload("JojoUiTest t9") }
+    check(
+      "The list was still on screen after the reload — the JavaScript side did not restart.",
+      device.wait(Until.gone(rowIn("Submitted")), settleTimeout),
+    )
+
+    launch()
+    check(
+      "First run was offered again after the restart: the store was not read back.",
+      !appears(By.text("How would you like to start?"), 5_000),
+    )
+    openTab("Applications")
+    check(
+      "'$NAME' is gone after the restart — it was never written to the device.",
+      appears(rowIn("Submitted"), launchTimeout),
+    )
+  }
+
   private companion object {
     const val PACKAGE = "dev.jojo.tracker"
+    const val BUTTON = "android.widget.Button"
+    const val EDIT_TEXT = "android.widget.EditText"
+    const val EMPLOYER = "Smoke Test University"
+    const val ROLE = "Assistant Professor"
+    const val NAME = "$EMPLOYER — $ROLE"
   }
 }

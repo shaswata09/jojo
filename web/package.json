@@ -20,7 +20,9 @@
     "make-sw": "node scripts/make-sw.mjs",
     "pack-extension": "npm run make-extension-icons && node scripts/pack-extension.mjs",
     "preview": "vite preview",
+    "smoke": "node scripts/smoke.mjs",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc -b --force"
   },
   "dependencies": {
@@ -53,6 +55,7 @@
     "uqr": "0.1.3"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.11",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

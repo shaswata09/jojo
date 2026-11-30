@@ -15,6 +15,7 @@ import { Panel } from '@/components/common/Panel'
 import { Button } from '@/components/ui/button'
 import { emptyStateFor } from '@/components/vault/empty-state'
 import { matchesQuery } from '@/components/vault/search'
+import { moveSnippet } from '@/components/vault/snippet-move'
 import { VaultSearch, VaultToolbar } from '@/components/vault/VaultToolbar'
 import { keywordKey } from '@/components/vault/snippets/model'
 import type { Clean, Draft, Pending } from '@/components/vault/snippets/model'
@@ -401,36 +402,35 @@ export function SnippetsTool({ focus }: { focus?: string }) {
     })
   }
 
-  const onMove = (s: Snippet, next: SnippetTag) => {
-    const before = s.tag
-    if (announceRefusal(updateSnippet(s.id, { tag: next }), toast)) return
-    // The move is stored, so the open editor's baseline moves with it: a
-    // filing the store already holds is not an unsaved change, and Save in that
-    // editor must not be the thing that files it back.
-    const refile = (tag: SnippetTag) => {
-      if (openId.current !== s.id) return
-      setEditing((prev) => (prev?.id === s.id ? { ...prev, tag } : prev))
-      setClean((prev) => (prev ? { ...prev, tag } : prev))
-    }
-    refile(next)
-    toast({
-      title: t('reminders.toast.moved', { title: s.title }),
-      description:
-        tagFilter !== 'all' && tagFilter !== next
-          ? t('snippets.toast.movedOut', {
-              tag: domain.snippetTag(next),
-              filter: domain.snippetTag(tagFilter),
-            })
-          : t('snippets.toast.moved', { tag: domain.snippetTag(next) }),
-      action: {
-        label: t('common.undo'),
-        onClick: () => {
-          if (announceRefusal(updateSnippet(s.id, { tag: before }), toast)) return
-          refile(before)
+  const onMove = (s: Snippet, next: SnippetTag) =>
+    moveSnippet(
+      {
+        update: updateSnippet,
+        refused: (result) => announceRefusal(result, toast),
+        // The move is stored, so the open editor's baseline moves with it: a
+        // filing the store already holds is not an unsaved change, and Save in
+        // that editor must not be the thing that files it back.
+        refile: (tag) => {
+          if (openId.current !== s.id) return
+          setEditing((prev) => (prev?.id === s.id ? { ...prev, tag } : prev))
+          setClean((prev) => (prev ? { ...prev, tag } : prev))
         },
+        say: (undo) =>
+          toast({
+            title: t('reminders.toast.moved', { title: s.title }),
+            description:
+              tagFilter !== 'all' && tagFilter !== next
+                ? t('snippets.toast.movedOut', {
+                    tag: domain.snippetTag(next),
+                    filter: domain.snippetTag(tagFilter),
+                  })
+                : t('snippets.toast.moved', { tag: domain.snippetTag(next) }),
+            action: { label: t('common.undo'), onClick: undo },
+          }),
       },
-    })
-  }
+      s,
+      next,
+    )
 
   /**
    * A snippet is several paragraphs someone wrote by hand — which is exactly

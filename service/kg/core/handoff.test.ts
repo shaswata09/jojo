@@ -17,6 +17,7 @@ import {
   OUTCOME_BYTES,
   PULL_REQUEST_BYTES,
   chunkPath,
+  openOutcome,
   outcomeByte,
   outcomeOf,
   outcomePath,
@@ -26,6 +27,8 @@ import {
   requestLength,
   writeResponse,
 } from './handoff'
+import type { SessionKeys } from './pairing'
+import type { Secrets } from './secrets'
 
 const TOKEN = '0123456789abcdef0123456789abcdef'
 const NL = '\r\n'
@@ -107,6 +110,22 @@ describe('waiting for the rest, which is the normal case on a network', () => {
     // The cheapest attack on any listener: open a socket, send bytes with no
     // blank line, and let the device run out of memory.
     expect(readRequest(enc('GET /' + 'a'.repeat(9000)), TOKEN)).toBe('refused')
+  })
+
+  /**
+   * The same limit when the header DOES end. A request that arrives whole in
+   * one read never passes through the "still waiting" branch above, so without
+   * this a header of any size is parsed as long as its blank line came with it.
+   */
+  it('refuses a header that ends but is longer than any real one', () => {
+    const start = `GET ${pairPath(TOKEN)} HTTP/1.1${NL}X-Pad: `
+    const padded = (total: number) =>
+      enc(start + 'a'.repeat(total - start.length - 2 * NL.length) + NL + NL)
+
+    expect(padded(4096).byteLength).toBe(4096)
+    expect(readRequest(padded(4096), TOKEN)).toEqual({ route: 'pair', body: new Uint8Array(0) })
+    expect(readRequest(padded(4097), TOKEN)).toBe('refused')
+    expect(readRequest(padded(9000), TOKEN)).toBe('refused')
   })
 })
 
@@ -321,5 +340,42 @@ describe('what became of the transfer on the receiving side', () => {
     expect(outcomeOf(Uint8Array.of(4))).toBeNull()
     expect(outcomeOf(new Uint8Array(0))).toBeNull()
     expect(outcomeOf(Uint8Array.of(1, 1))).toBeNull()
+  })
+
+  /**
+   * A byte that names no outcome is refused for being that, before the proof is
+   * worked out — a body from anyone at all does not get the session key used
+   * on it. The proof here is the one the stand-in derives, so the byte is the
+   * only thing wrong with each body. (Real proofs: `crypto/handoff-pull.test.ts`.)
+   */
+  it('refuses a sealed body whose byte names no outcome, before any key work', async () => {
+    let derived = 0
+    const secrets = {
+      derive: async () => {
+        derived += 1
+        return new Uint8Array(OUTCOME_BYTES - 1)
+      },
+    } as unknown as Secrets
+    const keys: SessionKeys = {
+      offererToAnswerer: new Uint8Array(32),
+      answererToOfferer: new Uint8Array(32),
+    }
+    const sealed = (byte: number) => {
+      const body = new Uint8Array(OUTCOME_BYTES)
+      body[0] = byte
+      return body
+    }
+
+    for (const byte of [4, 9, 255]) {
+      expect(await openOutcome(secrets, keys, sealed(byte), 'pull'), String(byte)).toBeNull()
+      expect(await openOutcome(secrets, keys, sealed(byte), 'push'), String(byte)).toBeNull()
+    }
+    expect(derived).toBe(0)
+
+    // The same stand-in opens a byte that IS an outcome, so the byte decided it.
+    expect(await openOutcome(secrets, keys, sealed(outcomeByte('declined')[0]!), 'pull')).toBe(
+      'declined',
+    )
+    expect(derived).toBe(1)
   })
 })

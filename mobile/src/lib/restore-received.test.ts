@@ -10,7 +10,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildBackup } from '@jojo/service/core/backup'
 import { blobPath } from '@jojo/service/core/blob-path'
+import { fail } from '@jojo/service/core/result'
 import { bootInMemory } from '@jojo/service/repo/boot'
+import { forgetUris } from './restore-documents'
 import { applyPlan, planReceived } from './restore-received'
 
 const DIR = '/data/user/0/dev.jojo/files'
@@ -41,8 +43,17 @@ vi.mock('react-native-blob-util', () => ({
   },
 }))
 
+// The real module, with the one function that deletes a held document watched:
+// the cases below need to say it was never reached, not only that the map came
+// out the same.
+vi.mock('./restore-documents', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./restore-documents')>()
+  return { ...real, forgetUris: vi.fn(real.forgetUris) }
+})
+
 beforeEach(() => {
   disk = new Map()
+  vi.mocked(forgetUris).mockClear()
 })
 
 const now = () => '2026-11-16T10:00:00.000Z' as never
@@ -102,5 +113,111 @@ describe('a phone that receives twice', () => {
     disk.set(`${DIR}/restored/file:gone__old.pdf`, 'x')
     await receive(phone, false)
     expect(disk.has(`${DIR}/restored/file:gone__old.pdf`)).toBe(false)
+  })
+})
+
+/**
+ * The records this phone is asked to take in the cases below: the computer's,
+ * without one file among them — so every document the phone holds would be an
+ * orphan IF the restore went through. `nodes: []` is the backup of a device
+ * that was only just set up, which `restoreBackup` refuses outright.
+ */
+function sentWithoutFiles(nodes = computer.repo.getSnapshot().nodes()): Uint8Array {
+  const backup = buildBackup({
+    exportedAt: '2026-11-16T10:00:00.000Z',
+    nodes: nodes.filter((n) => n.type !== 'file'),
+    edges: [],
+    documents: [],
+  })
+  return new TextEncoder().encode(JSON.stringify(backup))
+}
+
+function planOf(payload: Uint8Array) {
+  const read = planReceived(payload)
+  if (!read.ok) throw new Error(read.message)
+  return read.plan
+}
+
+/** Later than the clock the stores were booted with, so a stamp can be told from it. */
+const AT = '2026-11-17T09:30:00.000Z'
+
+describe('a restore that fails', () => {
+  /** A phone holding every document a first transfer brought, and nothing deleted since. */
+  async function holding() {
+    const phone = bootInMemory({ now, dataSet: 'empty' })
+    expect((await receive(phone, true)).ok).toBe(true)
+    expect(disk.size).toBe(files.length)
+    vi.mocked(forgetUris).mockClear()
+    return phone
+  }
+
+  it('deletes no document the phone holds when the records could not be written', async () => {
+    const phone = await holding()
+    const before = new Map(disk)
+    const pointing = uris(phone)
+    // The store refuses the swap: the old records stay, and so must what they point at.
+    vi.spyOn(phone.repo, 'replaceAll').mockResolvedValueOnce(
+      fail('storage/unavailable', 'Some of your changes have not reached the disk yet.'),
+    )
+
+    const outcome = await applyPlan(phone.repo, planOf(sentWithoutFiles()), AT, { handover: true })
+
+    expect(outcome.ok).toBe(false)
+    expect(disk).toEqual(before)
+    expect(forgetUris).not.toHaveBeenCalled()
+    // Every record still there, and still pointing at a document that exists.
+    expect(uris(phone)).toEqual(pointing)
+    expect(pointing).toHaveLength(files.length)
+    for (const uri of pointing) {
+      expect(disk.has(decodeURIComponent(uri!.slice('file://'.length)))).toBe(true)
+    }
+  })
+
+  it('deletes no document the phone holds when the backup is refused for holding no records', async () => {
+    const phone = await holding()
+    const before = new Map(disk)
+
+    const outcome = await applyPlan(phone.repo, planOf(sentWithoutFiles([])), AT, {
+      handover: false,
+    })
+
+    expect(outcome.ok).toBe(false)
+    expect(disk).toEqual(before)
+    expect(forgetUris).not.toHaveBeenCalled()
+    expect(uris(phone)).toHaveLength(files.length)
+  })
+})
+
+describe('the handed-over stamp', () => {
+  it('is set by a transfer from another device', async () => {
+    const phone = bootInMemory({ now, dataSet: 'empty' })
+    expect(phone.repo.meta.handoverAt).toBeNull()
+
+    const outcome = await applyPlan(phone.repo, planOf(sent(false)), AT, { handover: true })
+
+    expect(outcome.ok).toBe(true)
+    expect(phone.repo.meta.handoverAt).toBe(AT)
+  })
+
+  it('is not set by an import of a backup the person kept themselves', async () => {
+    const phone = bootInMemory({ now, dataSet: 'empty' })
+
+    const outcome = await applyPlan(phone.repo, planOf(sent(false)), AT, { handover: false })
+
+    // The records went in — only the claim that another device holds a copy did not.
+    expect(outcome.ok).toBe(true)
+    expect(phone.repo.meta.dataSet).toBe('user')
+    expect(phone.repo.meta.handoverAt).toBeNull()
+  })
+
+  it('is not set by a transfer that failed', async () => {
+    const phone = bootInMemory({ now, dataSet: 'empty' })
+
+    const outcome = await applyPlan(phone.repo, planOf(sentWithoutFiles([])), AT, {
+      handover: true,
+    })
+
+    expect(outcome.ok).toBe(false)
+    expect(phone.repo.meta.handoverAt).toBeNull()
   })
 })

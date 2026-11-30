@@ -50,6 +50,21 @@ export function removalOf(result: ToolResult<unknown>): Removal {
     : { ok: false, refusal: result.errors[0]?.message, restore: nothingToRestore }
 }
 
+/**
+ * The Undo alone, for the deletes whose hooks are frozen at `{ restore }` —
+ * `useApplications().remove`, and the three in `use-scout.ts`.
+ *
+ * The tool's own undo when it ran, and one that does nothing when it refused
+ * (or committed nothing to take back). This expression was written out inside
+ * each of those `useCallback`s, where no test could run it: negating `ok` made
+ * every "Application deleted · Undo" a button that did nothing, and the whole
+ * suite stayed green. `use-applications.test.ts` now deletes through the real
+ * tool and presses what this returns.
+ */
+export function restoreOf(result: ToolResult<unknown>) {
+  return (result.ok && result.undo) || nothingToRestore
+}
+
 /*
  * `applicationIds` is OPTIONAL on a draft and required on the projection.
  *
@@ -92,6 +107,162 @@ type SnippetDraft = Omit<Snippet, 'id' | 'applicationIds'> & Filing & { format?:
 /** `format` is the note's formatting, ENCODED, as on `SnippetDraft`. */
 type PersonDraft = Omit<Person, 'id' | 'applicationIds'> & Filing & { format?: string }
 
+/**
+ * The eight draft → tool-input mappings, at module level.
+ *
+ * Each names its fields by hand, because a draft and a tool schema are not the
+ * same shape, and a field that is not named is dropped without a word — the
+ * write still returns `ok`. `uri` went that way twice (see `fileAddInput`), and
+ * removing `applicationIds` from the file mapping left a document uploaded on
+ * an application's page unfiled with every test green, because the mappings
+ * were bodies inside `useCallback`s that nothing runs (D20). Same move, for the
+ * same reason, as `applicationCreateInput` in `use-applications.ts`;
+ * `use-vault.test.ts` holds each one to a compiler-complete draft.
+ */
+export function linkSaveInput(draft: LinkDraft) {
+  return {
+    title: draft.title,
+    url: draft.url,
+    category: draft.category,
+    ...present('note', draft.note),
+    ...present('savedOn', draft.savedOn),
+    ...present('applicationIds', draft.applicationIds),
+  }
+}
+
+export function linkUpdateInput(id: string, patch: Partial<VaultLink>) {
+  return {
+    id,
+    ...present('title', patch.title),
+    ...present('url', patch.url),
+    ...present('category', patch.category),
+    ...present('savedOn', patch.savedOn),
+    ...asText('note', patch, 'note'),
+    ...asNull('applicationIds', patch, 'applicationIds'),
+  }
+}
+
+/** A list of one: `vault.file.add` is the bulk tool. See the header. */
+export function fileAddInput(draft: FileDraft) {
+  return {
+    files: [
+      {
+        name: draft.name,
+        kind: draft.kind,
+        bucket: draft.bucket,
+        size: draft.size,
+        // `uri` was NOT forwarded here on the phone, and the omission is the
+        // reason it is called out. `FileEditor.tsx` put the picked location
+        // in the draft and `vault.file.add` declared the field, but this
+        // mapping — the only caller's — listed the props by hand and left it
+        // out, so every record written through the picker landed with no `uri`
+        // and `documentExists(file.uri)` in `FileViewer.tsx` answered false
+        // for all of them. A field written by nobody reads exactly like a
+        // field nobody needs, which is how it nearly got dropped in the
+        // extraction instead of connected.
+        ...present('uri', draft.uri),
+        // The two capture fields, forwarded for the reason the paragraph
+        // above exists: this list is by hand, so a field the tool declares
+        // and this omits is written by nobody and reads exactly like a field
+        // nobody needs. `sourceUrl` is what a year-old copy is checked
+        // against; losing it here would lose it silently.
+        ...present('sourceUrl', draft.sourceUrl),
+        ...present('capturedAt', draft.capturedAt),
+        ...present('note', draft.note),
+        ...present('savedOn', draft.savedOn),
+        ...present('applicationIds', draft.applicationIds),
+      },
+    ],
+  }
+}
+
+/**
+ * `noteFormat` is the ENCODED spans, and a separate parameter for the same
+ * reason the snippet's is: absent means "keep what is stored", which is what
+ * every writer but the notes drawer wants.
+ */
+export function fileUpdateInput(id: string, patch: Partial<VaultFile>, noteFormat?: string) {
+  return {
+    id,
+    ...present('name', patch.name),
+    ...present('kind', patch.kind),
+    ...present('bucket', patch.bucket),
+    ...present('size', patch.size),
+    // Forwarded for the reason `fileAddInput` gives about this exact field:
+    // this list is by hand, and a field the tool declares and this omits is
+    // written by nobody. It was omitted, and every posting captured on a
+    // phone lost the location of its own bytes.
+    ...present('uri', patch.uri),
+    ...present('savedOn', patch.savedOn),
+    ...asText('note', patch, 'note'),
+    ...present('noteFormat', noteFormat),
+    ...asNull('applicationIds', patch, 'applicationIds'),
+  }
+}
+
+export function snippetCreateInput(draft: SnippetDraft) {
+  return {
+    title: draft.title,
+    tag: draft.tag,
+    body: draft.body,
+    ...present('format', draft.format),
+    ...present('applicationIds', draft.applicationIds),
+  }
+}
+
+export function snippetUpdateInput(id: string, patch: Partial<Snippet>, format?: string) {
+  return {
+    id,
+    ...present('title', patch.title),
+    ...present('tag', patch.tag),
+    ...present('body', patch.body),
+    /*
+     * The ENCODED spans, and only from a caller that has them. Absent means
+     * "keep what is stored", which is what every writer other than the
+     * editor wants — a rename, a filing, an agent — and is why this is not
+     * derived from `patch`.
+     */
+    ...present('format', format),
+    ...asNull('applicationIds', patch, 'applicationIds'),
+  }
+}
+
+export function personCreateInput(draft: PersonDraft) {
+  return {
+    name: draft.name,
+    ...present('role', draft.role),
+    ...present('affiliation', draft.affiliation),
+    ...present('email', draft.email),
+    ...present('phone', draft.phone),
+    ...present('note', draft.note),
+    ...present('noteFormat', draft.format),
+    ...present('applicationIds', draft.applicationIds),
+    ...present(
+      'roles',
+      draft.roles === undefined
+        ? undefined
+        : Object.entries(draft.roles).map(([applicationId, role]) => ({ applicationId, role })),
+    ),
+  }
+}
+
+export function personUpdateInput(id: string, patch: Partial<Person> & { format?: string }) {
+  return {
+    id,
+    ...present('name', patch.name),
+    ...present('role', patch.role),
+    ...present('affiliation', patch.affiliation),
+    ...present('email', patch.email),
+    ...present('phone', patch.phone),
+    ...present('note', patch.note),
+    ...present('noteFormat', patch.format),
+    ...asNull('applicationIds', patch, 'applicationIds'),
+    // The whole list or nothing, like `applicationIds`: an empty list is
+    // "every brief cleared", which is a real edit and has to reach the tool.
+    ...present('briefs', patch.briefs),
+  }
+}
+
 export function useVault() {
   const graph = useGraph()
   const { projections } = useKg()
@@ -131,14 +302,7 @@ export function useVault() {
 
   const addLink = useCallback(
     (draft: LinkDraft): VaultLink => {
-      const result = run('vault.link.save', {
-        title: draft.title,
-        url: draft.url,
-        category: draft.category,
-        ...present('note', draft.note),
-        ...present('savedOn', draft.savedOn),
-        ...present('applicationIds', draft.applicationIds),
-      })
+      const result = run('vault.link.save', linkSaveInput(draft))
       if (!result.ok) throw new Error(result.errors[0]?.message ?? 'Could not save the link.')
       return readBack(projections.links, result.output)
     },
@@ -147,15 +311,7 @@ export function useVault() {
 
   const updateLink = useCallback(
     (id: string, patch: Partial<VaultLink>) => {
-      return run('vault.link.update', {
-        id,
-        ...present('title', patch.title),
-        ...present('url', patch.url),
-        ...present('category', patch.category),
-        ...present('savedOn', patch.savedOn),
-        ...asText('note', patch, 'note'),
-        ...asNull('applicationIds', patch, 'applicationIds'),
-      })
+      return run('vault.link.update', linkUpdateInput(id, patch))
     },
     [run],
   )
@@ -169,36 +325,7 @@ export function useVault() {
 
   const addFile = useCallback(
     (draft: FileDraft): VaultFile => {
-      const result = run('vault.file.add', {
-        files: [
-          {
-            name: draft.name,
-            kind: draft.kind,
-            bucket: draft.bucket,
-            size: draft.size,
-            // `uri` was NOT forwarded here on the phone, and the omission is the
-            // reason it is called out. `FileEditor.tsx` put the picked location
-            // in the draft and `vault.file.add` declared the field, but this
-            // hook — the only caller — listed the props by hand and left it out,
-            // so every record written through the picker landed with no `uri`
-            // and `documentExists(file.uri)` in `FileViewer.tsx` answered false
-            // for all of them. A field written by nobody reads exactly like a
-            // field nobody needs, which is how it nearly got dropped in the
-            // extraction instead of connected.
-            ...present('uri', draft.uri),
-            // The two capture fields, forwarded for the reason the paragraph
-            // above exists: this list is by hand, so a field the tool declares
-            // and this omits is written by nobody and reads exactly like a field
-            // nobody needs. `sourceUrl` is what a year-old copy is checked
-            // against; losing it here would lose it silently.
-            ...present('sourceUrl', draft.sourceUrl),
-            ...present('capturedAt', draft.capturedAt),
-            ...present('note', draft.note),
-            ...present('savedOn', draft.savedOn),
-            ...present('applicationIds', draft.applicationIds),
-          },
-        ],
-      })
+      const result = run('vault.file.add', fileAddInput(draft))
       if (!result.ok) throw new Error(result.errors[0]?.message ?? 'Could not add the file.')
       const id = result.output[0]
       if (id === undefined) throw new Error('The file was added and no id came back.')
@@ -214,22 +341,7 @@ export function useVault() {
    */
   const updateFile = useCallback(
     (id: string, patch: Partial<VaultFile>, noteFormat?: string) => {
-      return run('vault.file.update', {
-        id,
-        ...present('name', patch.name),
-        ...present('kind', patch.kind),
-        ...present('bucket', patch.bucket),
-        ...present('size', patch.size),
-        // Forwarded for the reason `addFile`'s header gives about this exact
-        // field: this list is by hand, and a field the tool declares and this
-        // omits is written by nobody. It was omitted, and every posting captured
-        // on a phone lost the location of its own bytes.
-        ...present('uri', patch.uri),
-        ...present('savedOn', patch.savedOn),
-        ...asText('note', patch, 'note'),
-        ...present('noteFormat', noteFormat),
-        ...asNull('applicationIds', patch, 'applicationIds'),
-      })
+      return run('vault.file.update', fileUpdateInput(id, patch, noteFormat))
     },
     [run],
   )
@@ -245,13 +357,7 @@ export function useVault() {
 
   const addSnippet = useCallback(
     (draft: SnippetDraft): Snippet => {
-      const result = run('vault.snippet.create', {
-        title: draft.title,
-        tag: draft.tag,
-        body: draft.body,
-        ...present('format', draft.format),
-        ...present('applicationIds', draft.applicationIds),
-      })
+      const result = run('vault.snippet.create', snippetCreateInput(draft))
       if (!result.ok) throw new Error(result.errors[0]?.message ?? 'Could not save the snippet.')
       return readBack(projections.snippets, result.output)
     },
@@ -283,20 +389,7 @@ export function useVault() {
 
   const updateSnippet = useCallback(
     (id: string, patch: Partial<Snippet>, format?: string) => {
-      return run('vault.snippet.update', {
-        id,
-        ...present('title', patch.title),
-        ...present('tag', patch.tag),
-        ...present('body', patch.body),
-        /*
-         * The ENCODED spans, and only from a caller that has them. Absent means
-         * "keep what is stored", which is what every writer other than the
-         * editor wants — a rename, a filing, an agent — and is why this is not
-         * derived from `patch`.
-         */
-        ...present('format', format),
-        ...asNull('applicationIds', patch, 'applicationIds'),
-      })
+      return run('vault.snippet.update', snippetUpdateInput(id, patch, format))
     },
     [run],
   )
@@ -310,22 +403,7 @@ export function useVault() {
 
   const addPerson = useCallback(
     (draft: PersonDraft): Person => {
-      const result = run('vault.person.create', {
-        name: draft.name,
-        ...present('role', draft.role),
-        ...present('affiliation', draft.affiliation),
-        ...present('email', draft.email),
-        ...present('phone', draft.phone),
-        ...present('note', draft.note),
-        ...present('noteFormat', draft.format),
-        ...present('applicationIds', draft.applicationIds),
-        ...present(
-          'roles',
-          draft.roles === undefined
-            ? undefined
-            : Object.entries(draft.roles).map(([applicationId, role]) => ({ applicationId, role })),
-        ),
-      })
+      const result = run('vault.person.create', personCreateInput(draft))
       if (!result.ok) throw new Error(result.errors[0]?.message ?? 'Could not save the person.')
       return readBack(projections.people, result.output)
     },
@@ -334,20 +412,7 @@ export function useVault() {
 
   const updatePerson = useCallback(
     (id: string, patch: Partial<Person> & { format?: string }) => {
-      return run('vault.person.update', {
-        id,
-        ...present('name', patch.name),
-        ...present('role', patch.role),
-        ...present('affiliation', patch.affiliation),
-        ...present('email', patch.email),
-        ...present('phone', patch.phone),
-        ...present('note', patch.note),
-        ...present('noteFormat', patch.format),
-        ...asNull('applicationIds', patch, 'applicationIds'),
-        // The whole list or nothing, like `applicationIds`: an empty list is
-        // "every brief cleared", which is a real edit and has to reach the tool.
-        ...present('briefs', patch.briefs),
-      })
+      return run('vault.person.update', personUpdateInput(id, patch))
     },
     [run],
   )

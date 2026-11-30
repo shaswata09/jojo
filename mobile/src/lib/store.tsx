@@ -10,7 +10,7 @@ import { KgProvider } from '@jojo/service/react/kg'
 import { domain } from '@/i18n/domain'
 import { StoreStatusProvider } from '@jojo/service/react/status'
 import { boot } from '@jojo/service/repo/boot'
-import { stateFor, stateForThrow } from '@/lib/boot-state'
+import { stateFor, stateForThrow, firstRunMemory } from '@/lib/boot-state'
 import type { StoreState } from '@/lib/boot-state'
 import { createRnDriver } from '@/kg/storage/rn-driver'
 import { nativeHost } from '@/lib/host'
@@ -63,8 +63,9 @@ type State = { phase: 'loading' } | ({ phase: 'open' } & StoreState)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ phase: 'loading' })
-  // Boot once per process. React 19 in dev mounts effects twice, and a second
-  // boot would open a second driver over the same file.
+  // Boot once per mount; `boot()` itself hands every mount in the process the
+  // same session (see `firstRunMemory` for what that means for the first-run
+  // question). React 19 in dev mounts effects twice.
   const started = useRef(false)
   const [firstRun, setFirstRun] = useState(false)
   /*
@@ -87,7 +88,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const result = await boot({ now, driver: createRnDriver() })
         if (!live) return
         const next = stateFor(result, now)
-        if (next.firstRun) setFirstRun(true)
+        if (firstRunMemory.shouldAsk(next)) setFirstRun(true)
         setState({ phase: 'open', ...next })
       } catch (e) {
         // `boot` is supposed to return rather than throw. If it ever does throw,
@@ -128,6 +129,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         {firstRun ? (
           <FirstRunChoice
             onDone={() => {
+              firstRunMemory.answered()
               setFirstRun(false)
               setFresh(true)
             }}

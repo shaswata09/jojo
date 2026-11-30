@@ -865,6 +865,11 @@ function losslessNumber(text: string): number | undefined {
  * anyway and lets the real parser write the refusal.
  */
 function accepts(schema: JsonSchema, value: unknown): boolean {
+  // A null the field reads as "clear this" is a value the parser takes, whatever
+  // `type` and `enum` say — the schema cannot express the union (see
+  // `allowsNull`). Judging it against them threw away a whole decoded document
+  // for carrying one, so `{"deadline": null} </tool_call>` was "not valid JSON".
+  if (value === null && allowsNull(schema)) return true
   if (schema.const !== undefined) return value === schema.const
   if (schema.enum) return schema.enum.some((o) => o === value)
 

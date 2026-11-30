@@ -392,15 +392,16 @@ export function GuideBuiltWith() {
                 <span className="font-mono text-xs break-all">service/</span>, the package both apps
                 import, run in Node against a real IndexedDB implementation; the other{' '}
                 {WEB_TEST_FILES} are this app's, and the phone has its own beside them. There are no
-                component tests and no browser in the suite — a deliberate line: the record model is
-                where a silent mistake costs you data, so that is where a write is driven through
-                the real store and read back. On the app side a test more often reads a screen's
-                source, to pin a rule a review found so that it cannot quietly come back.
+                component tests in the suite — a deliberate line: the record model is where a silent
+                mistake costs you data, so that is where a write is driven through the real store
+                and read back, and what a screen decides is lifted into a plain function that a test
+                runs. The screens themselves are used twice over: the built app is opened in a
+                browser on every check, and the phone app is driven on an emulator in CI.
               </p>
             </Panel>
 
             <Panel>
-              <PanelTitle hint="all four, every time">What has to pass</PanelTitle>
+              <PanelTitle hint="all five, every time">What has to pass</PanelTitle>
               <ul className="space-y-1.5 text-sm text-text-2">
                 <li>
                   <span className="font-mono text-xs text-text-1">tsc -b</span> — a project for each
@@ -408,7 +409,9 @@ export function GuideBuiltWith() {
                   the DOM in scope.
                 </li>
                 <li>
-                  <span className="font-mono text-xs text-text-1">npm test</span>
+                  <span className="font-mono text-xs text-text-1">npm test</span> — with coverage
+                  floors on what each suite can run, and no test allowed to pass without asserting
+                  anything.
                 </li>
                 <li>
                   <span className="font-mono text-xs text-text-1">npm run lint</span> — the linter,
@@ -419,6 +422,11 @@ export function GuideBuiltWith() {
                 <li>
                   <span className="font-mono text-xs text-text-1">prettier</span> — so no diff here
                   is about whitespace.
+                </li>
+                <li>
+                  <span className="font-mono text-xs text-text-1">smoke</span> — the built app,
+                  opened in Chrome: first run, add an application, move it, undo, reload, delete,
+                  undo, a deep link, and again with the server stopped.
                 </li>
               </ul>
             </Panel>

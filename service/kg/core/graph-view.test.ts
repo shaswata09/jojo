@@ -299,6 +299,85 @@ describe('grouping the drawn records by a dimension', () => {
     expect(groups.get('kw')).toBe('R')
     expect(groups.get('posting')).toBe('R')
   })
+
+  /**
+   * "More than half", and half is not more than half. A record with one link
+   * into each of two groups belongs to neither; filing it in one — whichever
+   * happened to be tallied last — draws a membership the store does not hold.
+   */
+  describe('a record split between groups', () => {
+    const anchors = [
+      ...['a1', 'a2', 'a3'].map((id) => node(id, 'application', { role: ['A'] })),
+      ...['b1', 'b2', 'b3'].map((id) => node(id, 'application', { role: ['B'] })),
+      ...['c1', 'c2'].map((id) => node(id, 'application', { role: ['C'] })),
+    ]
+    const groupOfKeyword = (links: [string, string][]) =>
+      groupOf(graphOf([...anchors, node('kw', 'keyword')], links), { by: 'role' }).get('kw')
+
+    it('goes to Shared when it is tied evenly between two, whichever is linked first', () => {
+      expect(
+        groupOfKeyword([
+          ['kw', 'a1'],
+          ['kw', 'b1'],
+        ]),
+      ).toBe(GROUP_SHARED)
+      expect(
+        groupOfKeyword([
+          ['kw', 'b1'],
+          ['kw', 'a1'],
+        ]),
+      ).toBe(GROUP_SHARED)
+      // Two links each way is the same tie.
+      expect(
+        groupOfKeyword([
+          ['kw', 'a1'],
+          ['kw', 'a2'],
+          ['kw', 'b1'],
+          ['kw', 'b2'],
+        ]),
+      ).toBe(GROUP_SHARED)
+    })
+
+    it('joins the group that holds two of its three links, whichever is linked first', () => {
+      expect(
+        groupOfKeyword([
+          ['kw', 'a1'],
+          ['kw', 'a2'],
+          ['kw', 'b1'],
+        ]),
+      ).toBe('A')
+      expect(
+        groupOfKeyword([
+          ['kw', 'b1'],
+          ['kw', 'a1'],
+          ['kw', 'a2'],
+        ]),
+      ).toBe('A')
+      expect(
+        groupOfKeyword([
+          ['kw', 'a1'],
+          ['kw', 'b1'],
+          ['kw', 'b2'],
+        ]),
+      ).toBe('B')
+    })
+
+    it('goes to Shared when its largest group holds exactly half, spread over three', () => {
+      // Two links into A, one each into B and C: A is the largest and still not a majority.
+      expect(
+        groupOfKeyword([
+          ['kw', 'a1'],
+          ['kw', 'a2'],
+          ['kw', 'b1'],
+          ['kw', 'c1'],
+        ]),
+      ).toBe(GROUP_SHARED)
+    })
+
+    it('joins the only group it links to, however few the links', () => {
+      expect(groupOfKeyword([['kw', 'c1']])).toBe('C')
+    })
+  })
 })
 
 describe('the clustered overview layout', () => {

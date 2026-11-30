@@ -402,6 +402,90 @@ describe('the tab side, from the development server', () => {
     const { port } = await start()
     expect((await raw(port, 'GET', '/tab/next', {})).status).toBe(401)
   })
+
+  it('lets nobody without the token answer a request', async () => {
+    /*
+     * The reply route is the one that puts words in jojo's mouth: whatever it
+     * accepts is handed to the MCP client as the tool's result. `seq` is a
+     * small counter, so the token is all that stands between a local process
+     * (or a page's plain cross-site POST, which needs no preflight) and that.
+     */
+    const { port, bridge } = await start({ attachWaitMs: 1_000, replyWaitMs: 2_000 })
+    const polled = poll(port)
+    const asked = ask(port, rpc(8, 'tools/call', { name: 'memory.list' }))
+    const { handed } = await polled
+    const seq = handed?.seq ?? -1
+    const forged = JSON.stringify({ seq, response: { jsonrpc: '2.0', id: 8, result: 'forged' } })
+    const json = { 'content-type': 'application/json' }
+
+    expect((await raw(port, 'POST', '/tab/reply', json, forged)).status).toBe(401)
+    expect(
+      (await raw(port, 'POST', '/tab/reply', { ...json, authorization: 'Bearer nope' }, forged))
+        .status,
+    ).toBe(401)
+    // The right token without the scheme is not the token.
+    expect(
+      (await raw(port, 'POST', '/tab/reply', { ...json, authorization: TOKEN }, forged)).status,
+    ).toBe(401)
+    // Still waiting: none of the three answered it.
+    expect(bridge.state().inflight).toBe(1)
+
+    const genuine = { jsonrpc: '2.0', id: 8, result: { records: [] } }
+    expect((await answer(port, seq, genuine)).status).toBe(204)
+    expect(JSON.parse((await asked).text)).toEqual(genuine)
+  })
+
+  it('names no origin but a loopback one, whatever the answer', async () => {
+    /*
+     * The preflight refusing a foreign origin is one wall; this is the other.
+     * `/tab/hello` takes no token and a simple GET needs no preflight, so the
+     * header being absent is all that keeps a website from reading that
+     * jojo-bridge is running here — and from reading any tab answer at all.
+     */
+    const evil = { origin: 'https://evil.example' }
+    const { port } = await start({ pollMs: 40, attachWaitMs: 1_000 })
+    const allowed = (r: Reply) => r.headers['access-control-allow-origin']
+
+    const hello = await raw(port, 'GET', '/tab/hello', evil)
+    expect(hello.status).toBe(200)
+    expect(allowed(hello)).toBeUndefined()
+
+    // Refused for want of a token, and still not readable.
+    expect(allowed(await raw(port, 'GET', '/tab/next', evil))).toBeUndefined()
+    expect(allowed(await raw(port, 'POST', '/tab/reply', evil, '{}'))).toBeUndefined()
+
+    // With the token (a page that had somehow learned it): an idle poll, a
+    // poll that is handed work, and the reply.
+    const idle = await poll(port, evil)
+    expect(idle.status).toBe(204)
+    expect(allowed(idle)).toBeUndefined()
+
+    const polled = poll(port, evil)
+    const asked = ask(port, rpc(9, 'ping'))
+    const work = await polled
+    expect(work.status).toBe(200)
+    expect(allowed(work)).toBeUndefined()
+
+    const replied = await raw(
+      port,
+      'POST',
+      '/tab/reply',
+      { ...AUTH, ...evil, 'content-type': 'application/json' },
+      JSON.stringify({
+        seq: work.handed?.seq ?? -1,
+        response: { jsonrpc: '2.0', id: 9, result: {} },
+      }),
+    )
+    expect(replied.status).toBe(204)
+    expect(allowed(replied)).toBeUndefined()
+    await asked
+
+    // An origin that merely contains a loopback name is not one.
+    expect(
+      allowed(await raw(port, 'GET', '/tab/hello', { origin: 'https://localhost.evil.example' })),
+    ).toBeUndefined()
+    expect(allowed(await raw(port, 'GET', '/tab/hello', { origin: 'null' }))).toBeUndefined()
+  })
 })
 
 describe('telling the tab what it is talking to', () => {

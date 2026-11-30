@@ -57,6 +57,31 @@ export function recordAnswer(current: SheetAnswer, event: 'closed' | 'confirmed'
   return event === 'confirmed' ? 'confirmed' : 'declined'
 }
 
+/**
+ * The sheet's two handlers, each already saying what it means.
+ *
+ * `recordAnswer` was run by tests and the two calls into it were not: they sat
+ * in `ReceivePanel`'s JSX as `recordAnswer(a, 'closed')` on `onClose` and
+ * `recordAnswer(a, 'confirmed')` on `onConfirm`, and writing 'confirmed' on
+ * both passed every test in the app. `onClose` is where Android's back button,
+ * a tap on the backdrop, the ✕ and Cancel all arrive — so that one word made
+ * every way of saying no into Replace.
+ *
+ * Named after `ConfirmSheet`'s own props so the panel spreads the pair onto the
+ * sheet and passes no event of its own. `record` is the panel's `setAnswer`:
+ * a functional update, so neither call is built on a stale reading of the
+ * other (see `recordAnswer` for why the two must land in one commit).
+ */
+export function sheetHandlers(record: (update: (current: SheetAnswer) => SheetAnswer) => void): {
+  onClose: () => void
+  onConfirm: () => void
+} {
+  return {
+    onClose: () => record((a) => recordAnswer(a, 'closed')),
+    onConfirm: () => record((a) => recordAnswer(a, 'confirmed')),
+  }
+}
+
 export type ReceiveAction =
   /** Nothing has been answered, or there is no backup waiting to be answered about. */
   | { kind: 'wait' }

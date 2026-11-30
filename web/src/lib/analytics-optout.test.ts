@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { followAnalyticsSwitch, forgetAnalyticsIdentity } from './analytics'
+import { followAnalyticsSwitch, forgetAnalyticsIdentity, setAnalyticsEnabled } from './analytics'
 import analyticsSource from './analytics.ts?raw'
 
 /** A cookie jar keyed by name and domain, which is how a browser keys it. */
@@ -107,5 +107,57 @@ describe('turning analytics off in another tab (review 3, multitab-1)', () => {
       /window\.addEventListener\('storage', \(event\) => \{\s*followAnalyticsSwitch\(event\.key\)/,
     )
     expect(code).toMatch(/if \(loaded\) void applyCollection\(on\)/)
+  })
+})
+
+describe('turning analytics off on this page', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /**
+   * The page as the setter finds it: storage, a cookie jar behind
+   * `document.cookie`, a hostname, and IndexedDB's `deleteDatabase`.
+   */
+  function page(host: string, cookies: { name: string; domain: string }[]) {
+    const j = jar(host, cookies)
+    const stored = new Map<string, string>()
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => stored.get(key) ?? null,
+        setItem: (key: string, value: string) => void stored.set(key, value),
+      },
+    })
+    vi.stubGlobal('document', {
+      get cookie() {
+        return j.env.readCookies()
+      },
+      set cookie(line: string) {
+        j.env.writeCookie(line)
+      },
+    })
+    vi.stubGlobal('location', { hostname: host, origin: `https://${host}` })
+    vi.stubGlobal('indexedDB', { deleteDatabase: j.env.deleteDatabase })
+    return { ...j, stored }
+  }
+
+  it('forgets the Google identifiers as well as storing the no', () => {
+    const p = page('me.github.io', [
+      { name: '_ga', domain: '.me.github.io' },
+      { name: '_ga_ABC123', domain: '.github.io' },
+      { name: 'theme', domain: 'me.github.io' },
+    ])
+    setAnalyticsEnabled(false)
+    expect(p.stored.get('jojo/analytics/v1')).toBe('off')
+    expect([...p.live.values()]).toEqual(['theme'])
+    expect(p.deleted).toEqual(['firebase-installations-database', 'firebase-heartbeat-database'])
+  })
+
+  it('forgets nothing when analytics is turned on', () => {
+    const p = page('me.github.io', [{ name: '_ga', domain: '.me.github.io' }])
+    setAnalyticsEnabled(true)
+    expect(p.stored.get('jojo/analytics/v1')).toBe('on')
+    expect([...p.live.values()]).toEqual(['_ga'])
+    expect(p.deleted).toEqual([])
   })
 })

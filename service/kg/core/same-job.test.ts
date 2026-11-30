@@ -89,6 +89,48 @@ describe('different jobs that look alike', () => {
   })
 })
 
+describe('a listing that does not say where', () => {
+  /*
+   * Not every board prints the city. The rule is that places must not DISAGREE,
+   * and a place nobody stated disagrees with nothing — otherwise the job the
+   * person already saved comes back as new from every board that leaves the
+   * city off.
+   */
+  const nowhere = {
+    org: academicCareers.org,
+    role: academicCareers.role,
+    url: 'https://academiccareers.com/job/183000/other/',
+  }
+
+  it('is still the same job as one that does, or as another that does not', () => {
+    expect(sameJob(academicCareers, nowhere)).toBe('listing')
+    expect(sameJob(nowhere, academicCareers)).toBe('listing')
+    expect(sameJob(nowhere, { ...nowhere, url: 'https://example.edu/jobs/9' })).toBe('listing')
+    // A location with nothing in it before the comma states no city either.
+    expect(sameJob(academicCareers, other({ location: '' }))).toBe('listing')
+    expect(sameJob(academicCareers, other({ location: ', KS' }))).toBe('listing')
+  })
+
+  /*
+   * 'Remote' is a place of its own. It is one job with another remote listing,
+   * and never with the on-site post — not even when the remote listing names
+   * the campus too, where one city sits inside the other's text.
+   */
+  it('keeps a remote post apart from an on-site one, and together with a remote one', () => {
+    const remote = other({ location: 'Remote' })
+    expect(sameJob({ ...academicCareers, location: 'Remote, US' }, remote)).toBe('listing')
+    expect(sameJob(academicCareers, remote)).toBeNull()
+    expect(sameJob(remote, academicCareers)).toBeNull()
+    expect(sameJob(academicCareers, other({ location: 'Remote - Manhattan, Kansas' }))).toBeNull()
+    expect(sameJob(other({ location: 'Manhattan (remote), KS' }), academicCareers)).toBeNull()
+  })
+
+  // What the remote rule must not swallow: one city written inside a longer one.
+  it('still reads one city inside a longer spelling of it as the same place', () => {
+    expect(sameJob(academicCareers, other({ location: 'Manhattan Campus, KS' }))).toBe('listing')
+  })
+})
+
 describe('one employer, spelled two ways', () => {
   it('matches one name inside the other, and initials', () => {
     expect(

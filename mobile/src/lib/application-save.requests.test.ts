@@ -102,3 +102,18 @@ describe('the application sheet says what the tool answered', () => {
     expect(added).toBeGreaterThan(refusal)
   })
 })
+
+/*
+ * The rules themselves — what the form refuses, and that a duplicate found at
+ * Save holds the write — are RUN in `application-form.test.ts`. What is left
+ * in the sheet is the hand-off, read here as text: Save stops on what
+ * `saveBlocked` says, and the check hands a found duplicate to the confirm
+ * state and only a clean check to `createNow`.
+ */
+describe('the application sheet hands Save to the rules that are run', () => {
+  it('stops on a refused form, and holds a found duplicate for the answer', () => {
+    expect(sheet).toMatch(/if \(saveBlocked\(validate\(form\), blocker\)\) return\n/)
+    expect(sheet).toMatch(/confirm: setConfirm,\s*create: createNow,/)
+    expect(sheet).toMatch(/if \(mode === 'create'\) \{\s*void confirmThenCreate\(\)\s*return/)
+  })
+})

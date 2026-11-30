@@ -20,6 +20,8 @@ import { useCallback, useMemo, useRef } from 'react'
 import type { Label, LabelTone, NodeId } from '../core/model'
 import { isNodeId } from '../core/ref'
 import type { GraphSnapshot } from '../core/snapshot'
+import type { ToolResult } from '../tools/runtime'
+import type { InputOf, OutputOf, ToolName } from '../tools'
 import { useGraph, useKg } from './kg-context'
 import { useRun } from './use-tool'
 import { removalOf } from './use-vault'
@@ -117,6 +119,89 @@ export function sameTagging(held: TagIndex | null, fresh: TagIndex): TagIndex {
   return held !== null && held.key === fresh.key ? held : fresh
 }
 
+/*
+ * The four decisions below were bodies inside `useKeywords`' `useCallback`s,
+ * where nothing ran them (D20): the chip's toggle could attach what it should
+ * detach, and the filter's counts could be anything, with the whole suite
+ * green. They take the index, the graph and the tool call as arguments so
+ * `use-keywords.test.ts` can run them against a real repository; the hook is
+ * the memoisation around them.
+ */
+
+/**
+ * The keywords on one record, in the order the keywords themselves are in.
+ *
+ * Display order follows the keyword list rather than the order they were
+ * attached, which is what the old `labelsOf` did by filtering the labels array
+ * — so a chip does not move when someone re-tags a record.
+ */
+export function labelsOn(tags: TagIndex, labels: readonly Label[], key: string): Label[] {
+  const record = recordKey(key)
+  if (record === undefined) return [...EMPTY]
+  const mine = tags.onRecord.get(record)
+  return mine === undefined ? [...EMPTY] : labels.filter((l) => mine.has(l.id))
+}
+
+/**
+ * Put a keyword on a record, or take it off — whichever its CURRENT state is not.
+ *
+ * Read then asked for a state, not toggled in the tool. `keyword.attach` and
+ * `keyword.detach` are two verbs for the reason §4 gives: an undo firing after
+ * the chip was cleared elsewhere would put it back on.
+ */
+export function toggleOnWith(
+  graph: Pick<GraphSnapshot, 'out'>,
+  run: <N extends ToolName>(name: N, input: InputOf<N>) => ToolResult<OutputOf<N>>,
+  key: string,
+  labelId: string,
+) {
+  const record = recordKey(key)
+  if (record === undefined) return
+  const on = graph.out(labelId, 'TAGS').some((e) => e.to === record)
+  return on
+    ? run('keyword.detach', { record, keyword: labelId })
+    : run('keyword.attach', { record, keyword: labelId })
+}
+
+/**
+ * How many of these records carry each keyword — every keyword, one pass.
+ *
+ * Replaces a per-keyword `countWithin(labelId, ids)`, which the filter called
+ * once per chip: for each keyword it built a `Set` of everything that keyword
+ * tags, then walked the whole pool calling `recordKey` (an `indexOf`, a
+ * `slice` and a parse) on every element. That is O(keywords × records) with a
+ * heavy constant, and the filter re-ran it on every keystroke in the search
+ * box — 10 ms per keystroke at 500 applications and 20 keywords, 97 ms at
+ * 2,000 and 120.
+ *
+ * This walks the pool ONCE and reads each record's own `TAGS` edges, so the
+ * cost is O(records × how many keywords each carries) and does not grow with
+ * the number of keywords that exist. Returning a map also gives the caller a
+ * single stable value to memoise on, which the per-keyword call could not.
+ */
+export function countsWithinOf(
+  tags: TagIndex,
+  ids: readonly string[],
+): ReadonlyMap<string, number> {
+  const out = new Map<string, number>()
+  for (const id of ids) {
+    const record = recordKey(id)
+    if (record === undefined) continue
+    for (const keyword of tags.onRecord.get(record) ?? []) {
+      out.set(keyword, (out.get(keyword) ?? 0) + 1)
+    }
+  }
+  return out
+}
+
+/** Whether a record carries at least one of the selected keywords. */
+export function carriesAny(tags: TagIndex, key: string, selected: ReadonlySet<string>): boolean {
+  const record = recordKey(key)
+  if (record === undefined) return false
+  for (const keyword of tags.onRecord.get(record) ?? []) if (selected.has(keyword)) return true
+  return false
+}
+
 export function useKeywords() {
   const graph = useGraph()
   const { repo, projections } = useKg()
@@ -132,20 +217,8 @@ export function useKeywords() {
   const tags = sameTagging(held.current, built)
   held.current = tags
 
-  /**
-   * The keywords on one record, in the order the keywords themselves are in.
-   *
-   * Display order follows the keyword list rather than the order they were
-   * attached, which is what the old `labelsOf` did by filtering the labels array
-   * — so a chip does not move when someone re-tags a record.
-   */
   const labelsOf = useCallback(
-    (key: string): Label[] => {
-      const record = recordKey(key)
-      if (record === undefined) return [...EMPTY]
-      const mine = tags.onRecord.get(record)
-      return mine === undefined ? [...EMPTY] : labels.filter((l) => mine.has(l.id))
-    },
+    (key: string): Label[] => labelsOn(tags, labels, key),
     [tags, labels],
   )
 
@@ -201,20 +274,8 @@ export function useKeywords() {
   )
 
   const toggleOn = useCallback(
-    (key: string, labelId: string) => {
-      const record = recordKey(key)
-      if (record === undefined) return
-      // Read then asked for a state, not toggled in the tool. `keyword.attach`
-      // and `keyword.detach` are two verbs for the reason §4 gives: an undo
-      // firing after the chip was cleared elsewhere would put it back on.
-      const on = repo
-        .getSnapshot()
-        .out(labelId, 'TAGS')
-        .some((e) => e.to === record)
-      return on
-        ? run('keyword.detach', { record, keyword: labelId })
-        : run('keyword.attach', { record, keyword: labelId })
-    },
+    // The graph as it is NOW, not the one this render was given.
+    (key: string, labelId: string) => toggleOnWith(repo.getSnapshot(), run, key, labelId),
     [repo, run],
   )
 
@@ -245,44 +306,13 @@ export function useKeywords() {
 
   const countFor = useCallback((labelId: string) => tags.count.get(labelId as NodeId) ?? 0, [tags])
 
-  /**
-   * How many of these records carry each keyword — every keyword, one pass.
-   *
-   * Replaces a per-keyword `countWithin(labelId, ids)`, which the filter called
-   * once per chip: for each keyword it built a `Set` of everything that keyword
-   * tags, then walked the whole pool calling `recordKey` (an `indexOf`, a
-   * `slice` and a parse) on every element. That is O(keywords × records) with a
-   * heavy constant, and the filter re-ran it on every keystroke in the search
-   * box — 10 ms per keystroke at 500 applications and 20 keywords, 97 ms at
-   * 2,000 and 120.
-   *
-   * This walks the pool ONCE and reads each record's own `TAGS` edges, so the
-   * cost is O(records × how many keywords each carries) and does not grow with
-   * the number of keywords that exist. Returning a map also gives the caller a
-   * single stable value to memoise on, which the per-keyword call could not.
-   */
   const countsWithin = useCallback(
-    (ids: readonly string[]): ReadonlyMap<string, number> => {
-      const out = new Map<string, number>()
-      for (const id of ids) {
-        const record = recordKey(id)
-        if (record === undefined) continue
-        for (const keyword of tags.onRecord.get(record) ?? []) {
-          out.set(keyword, (out.get(keyword) ?? 0) + 1)
-        }
-      }
-      return out
-    },
+    (ids: readonly string[]): ReadonlyMap<string, number> => countsWithinOf(tags, ids),
     [tags],
   )
 
   const carries = useCallback(
-    (key: string, selected: ReadonlySet<string>) => {
-      const record = recordKey(key)
-      if (record === undefined) return false
-      for (const keyword of tags.onRecord.get(record) ?? []) if (selected.has(keyword)) return true
-      return false
-    },
+    (key: string, selected: ReadonlySet<string>) => carriesAny(tags, key, selected),
     [tags],
   )
 

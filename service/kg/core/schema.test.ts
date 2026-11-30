@@ -29,6 +29,49 @@ describe('primitives', () => {
     expect(s.number().parse(0).ok).toBe(true)
   })
 
+  /**
+   * Both ends of a bounded number, and the bound itself on the inside.
+   *
+   * The floor had a test through the records that use it and the ceiling had
+   * none, so `fit: 150` or a start time of 5000 minutes could cross the trust
+   * boundary with nothing red. A bound of 0 is still a bound: reading the
+   * option by truthiness would switch that one off.
+   */
+  it('holds a number to its ceiling as well as its floor', () => {
+    const fit = s.number({ min: 0, max: 100 })
+    expect(fit.parse(0)).toEqual({ ok: true, value: 0 })
+    expect(fit.parse(100)).toEqual({ ok: true, value: 100 })
+
+    const over = fit.parse(101, 'fit')
+    expect(over.ok === false && over.issues).toEqual([
+      { path: 'fit', message: 'Needs to be at most 100.' },
+    ])
+    expect(fit.parse(100.5).ok).toBe(false)
+
+    const under = fit.parse(-1, 'fit')
+    expect(under.ok === false && under.issues).toEqual([
+      { path: 'fit', message: 'Needs to be at least 0.' },
+    ])
+
+    expect(s.number({ max: 0 }).parse(1).ok).toBe(false)
+    expect(s.number({ max: 0 }).parse(0).ok).toBe(true)
+    expect(s.number({ min: 0 }).parse(-1).ok).toBe(false)
+  })
+
+  it('reports a colour that is not text, rather than throwing on it', () => {
+    for (const input of [7, null, undefined, ['#7c3aed'], { hex: '#7c3aed' }]) {
+      expect(s.hexColor().parse(input, 'ink')).toEqual({
+        ok: false,
+        issues: [{ path: 'ink', message: 'Needs to be a colour.' }],
+      })
+    }
+    expect(s.hexColor().parse('violet', 'ink')).toEqual({
+      ok: false,
+      issues: [{ path: 'ink', message: 'Needs to be a colour like #7c3aed.' }],
+    })
+    expect(s.hexColor().parse('#7C3AED')).toEqual({ ok: true, value: '#7c3aed' })
+  })
+
   it('names the allowed values when an enum misses', () => {
     const stage = s.enum(['draft', 'closed'] as const)
     expect(stage.parse('draft')).toEqual({ ok: true, value: 'draft' })
@@ -142,6 +185,33 @@ describe('composites', () => {
     expect(parsed.ok === false && formatIssues(parsed.issues)).toBe(
       'offer.respondBy: Needs to be a date.',
     )
+  })
+
+  /**
+   * A set of values under keys nobody declared: every value is still held to
+   * the one schema, and each miss is named by its own key.
+   */
+  it('checks every value of a keyed set, and refuses what is not a set', () => {
+    const dates = s.record(s.isoDate())
+    expect(dates.parse({ draft: '2026-10-12', submitted: '2026-10-20' })).toEqual({
+      ok: true,
+      value: { draft: '2026-10-12', submitted: '2026-10-20' },
+    })
+
+    for (const input of [null, undefined, 'x', 7, ['2026-10-12']]) {
+      expect(dates.parse(input, 'stageDates')).toEqual({
+        ok: false,
+        issues: [{ path: 'stageDates', message: 'Needs to be a set of values.' }],
+      })
+    }
+
+    const mixed = dates.parse({ draft: '2026-10-12', submitted: 'soon', offer: 7 }, 'stageDates')
+    expect(mixed.ok === false && mixed.issues.map((i) => i.path)).toEqual([
+      'stageDates.submitted',
+      'stageDates.offer',
+    ])
+    const bare = dates.parse({ submitted: 'soon' })
+    expect(bare.ok === false && formatIssues(bare.issues)).toBe('submitted: Needs to be a date.')
   })
 })
 

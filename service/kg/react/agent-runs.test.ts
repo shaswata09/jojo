@@ -929,6 +929,83 @@ describe('a run abandoned while a new one takes its place', () => {
     expect(runs.get(A)?.entries).toEqual([{ kind: 'you', id: 'e1', text: 'second' }])
   })
 
+  /*
+   * The same promises, for a run that had got as far as its model.
+   *
+   * The tests around these forget the run in the same tick it started, so the
+   * run leaves at the check after the loop is loaded and never reaches its
+   * settle path at all. The two clicks a person makes are not that fast: the
+   * request is in flight, Clear aborts it, and the aborted request comes back
+   * LATER — into a thread id that now belongs to the next question. That
+   * return is the one that must leave nothing behind.
+   */
+  async function abandonedMidRequest() {
+    const runs = createAgentRuns()
+    const abandoned = heldModel()
+    const replacement = heldModel()
+    const asked = vi.fn()
+    const dead = vi.fn()
+    const live = vi.fn()
+
+    runs.start({
+      threadId: A,
+      prompt: 'first',
+      history: [],
+      llm: () => () => {
+        asked()
+        return abandoned.llm()
+      },
+      host,
+      tools: ['memory.overview'],
+      onSettled: dead,
+    })
+    // In flight: past the loop's lazy load and waiting on the model.
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled())
+
+    runs.forget(A)
+    runs.start({
+      threadId: A,
+      prompt: 'second',
+      history: [],
+      llm: () => replacement.llm,
+      host,
+      onSettled: live,
+    })
+
+    // The dead run's request comes back and its loop returns.
+    abandoned.answer('the answer nobody is waiting for')
+    await settle()
+    await settle()
+    return { runs, replacement, dead, live }
+  }
+
+  it('lets a run abandoned mid-request finish without saving, and the replacement save its own', async () => {
+    const { runs, replacement, dead, live } = await abandonedMidRequest()
+
+    expect(dead).not.toHaveBeenCalled()
+    expect(runs.get(A)?.entries).toEqual([{ kind: 'you', id: 'e1', text: 'second' }])
+
+    replacement.answer('the real answer')
+    await vi.waitFor(() => expect(live).toHaveBeenCalledTimes(1))
+    expect(dead).not.toHaveBeenCalled()
+    const [threadId, entries] = live.mock.calls[0]!
+    expect(threadId).toBe(A)
+    expect((entries as { text?: string }[]).map((e) => e.text)).toEqual([
+      'second',
+      'the real answer',
+    ])
+  })
+
+  it('does not hand the new run the tool set of a run abandoned mid-request', async () => {
+    const { runs } = await abandonedMidRequest()
+
+    // The dead run was narrowed to one tool and the live one has offered
+    // nothing yet: anything here but `null` is the dead run's set, carried
+    // into the next turn of a conversation that never used it.
+    expect(runs.get(A)?.busy).toBe(true)
+    expect(runs.get(A)?.offered).toBeNull()
+  })
+
   it('does not put the abandoned run’s failure on the new conversation', async () => {
     const runs = createAgentRuns()
     let fail: (reason: Error) => void = () => {}
@@ -1207,5 +1284,167 @@ describe('the approval gate a chat run is given', () => {
     expect(
       liveGate({ memory: () => new MutableSnapshot() }, 'thread:gone' as NodeId, 'auto')(),
     ).toBe('none')
+  })
+})
+
+/*
+ * A reasoning model streams what it is thinking a token at a time and then
+ * hands the whole thought over with its reply. Both arrive as events, and the
+ * transcript is what gets saved to the thread — so the fragments must grow ONE
+ * row, and the settled thought must land on that row rather than beside it.
+ */
+describe('what a reasoning model’s thinking becomes in the transcript', () => {
+  type Streaming = (
+    messages: readonly ChatMessage[],
+    tools: readonly unknown[],
+    onDelta?: (text: string) => void,
+    onReasoning?: (text: string) => void,
+  ) => Promise<Turn>
+
+  /** Every list of entries a subscriber was shown, in order. */
+  function watching(runs: ReturnType<typeof createAgentRuns>) {
+    const seen: { kind: string; id: string; text?: string }[][] = []
+    runs.subscribe(() => {
+      seen.push((runs.get(A)?.entries ?? []).map((e) => ({ ...e })))
+    })
+    return seen
+  }
+
+  const thoughtsIn = (entries: readonly { kind: string; id: string; text?: string }[]) =>
+    entries.filter((e) => e.kind === 'thought')
+
+  it('grows one thought as it streams and settles it in place, apart from the answer', async () => {
+    const runs = createAgentRuns()
+    const seen = watching(runs)
+    const thinker: Streaming = async (_m, _t, onDelta, onReasoning) => {
+      onReasoning?.('Weighing ')
+      onReasoning?.('the dates')
+      onDelta?.('Thursday ')
+      onDelta?.('is free.')
+      return {
+        ok: true,
+        text: 'Thursday is free.',
+        // What the reader hands back once the reply is whole — not the bare
+        // concatenation, so the settled text can be told from the streamed one.
+        reasoning: 'Weighing the dates. Thursday has nothing on it.',
+        toolCalls: [],
+        finishReason: 'stop',
+      }
+    }
+
+    runs.start({ threadId: A, prompt: 'hello', history: [], llm: () => thinker, host })
+    await vi.waitFor(() => expect(runs.get(A)?.busy).toBe(false))
+
+    expect(runs.get(A)?.entries).toEqual([
+      { kind: 'you', id: 'e1', text: 'hello' },
+      { kind: 'thought', id: 'e2', text: 'Weighing the dates. Thursday has nothing on it.' },
+      { kind: 'answer', id: 'e3', text: 'Thursday is free.' },
+    ])
+
+    // Never more than one thought row at any moment, and always the same one.
+    for (const entries of seen) {
+      expect(thoughtsIn(entries).map((e) => e.id)).toEqual(
+        thoughtsIn(entries).length === 0 ? [] : ['e2'],
+      )
+    }
+    // And it GREW: each fragment lengthened the row rather than replacing it.
+    const texts = seen.flatMap((entries) => thoughtsIn(entries).map((e) => e.text))
+    expect(texts).toContain('Weighing ')
+    expect(texts).toContain('Weighing the dates')
+  })
+
+  it('gives each round its own thought, so one round’s thinking never runs into the next', async () => {
+    const runs = createAgentRuns()
+    let round = 0
+    const thinker: Streaming = async (_m, _t, _onDelta, onReasoning) => {
+      round += 1
+      if (round === 1) {
+        onReasoning?.('I should look ')
+        onReasoning?.('first.')
+        return {
+          ok: true,
+          text: null,
+          reasoning: 'I should look first.',
+          toolCalls: [{ id: 'c1', name: 'memory_overview', args: {}, raw: '{}' }],
+          finishReason: 'tool_calls',
+        }
+      }
+      onReasoning?.('Now I ')
+      onReasoning?.('know.')
+      return {
+        ok: true,
+        text: 'Nothing is due.',
+        reasoning: 'Now I know.',
+        toolCalls: [],
+        finishReason: 'stop',
+      }
+    }
+
+    runs.start({
+      threadId: A,
+      prompt: 'hello',
+      history: [],
+      llm: () => thinker,
+      host,
+      tools: ['memory.overview'],
+    })
+    await vi.waitFor(() => expect(runs.get(A)?.busy).toBe(false))
+
+    expect(
+      (runs.get(A)?.entries ?? []).map((e) => ('text' in e ? `${e.kind}:${e.text}` : e.kind)),
+    ).toEqual([
+      'you:hello',
+      'thought:I should look first.',
+      'step',
+      'thought:Now I know.',
+      'answer:Nothing is due.',
+    ])
+    const ids = (runs.get(A)?.entries ?? []).map((e) => e.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('files a thought that was never streamed as one row of its own', async () => {
+    const runs = createAgentRuns()
+    const quiet: Streaming = async () => ({
+      ok: true,
+      text: 'Thursday is free.',
+      reasoning: 'Checked the week.',
+      toolCalls: [],
+      finishReason: 'stop',
+    })
+
+    runs.start({ threadId: A, prompt: 'hello', history: [], llm: () => quiet, host })
+    await vi.waitFor(() => expect(runs.get(A)?.busy).toBe(false))
+
+    expect(runs.get(A)?.entries).toEqual([
+      { kind: 'you', id: 'e1', text: 'hello' },
+      { kind: 'thought', id: 'e2', text: 'Checked the week.' },
+      { kind: 'answer', id: 'e3', text: 'Thursday is free.' },
+    ])
+  })
+})
+
+/*
+ * A throw under a run is a bug by definition — every expected refusal returns a
+ * value — so it goes to whoever maintains the app as well as onto the screen.
+ * The port is how each app sends it somewhere durable.
+ */
+describe('a run that throws', () => {
+  it('is handed to the error port as well as shown', async () => {
+    const reported: unknown[] = []
+    const runs = createAgentRuns((thrown) => reported.push(thrown))
+    const boom = new Error('socket closed')
+
+    runs.start({
+      threadId: A,
+      prompt: 'hello',
+      history: [],
+      llm: () => () => Promise.reject(boom),
+      host,
+    })
+    await vi.waitFor(() => expect(runs.get(A)?.busy).toBe(false))
+
+    expect(reported).toEqual([boom])
+    expect(runs.get(A)?.entries.map((e) => e.kind)).toEqual(['you', 'error'])
   })
 })

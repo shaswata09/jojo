@@ -22,8 +22,9 @@ import { displayName } from '@jojo/service/core/model'
 // it that was never tested here; the two were checked input for input before it
 // was deleted. `scout.posting.promote` parses a posting's URL through this same
 // module with no screen in the call stack, so a second copy up here could only
-// ever disagree with the store about what a pasted link means.
-import { draftFromUrl } from '@jojo/service/core/parse-posting'
+// ever disagree with the store about what a pasted link means. This screen
+// reaches it through `postingFromUrl`, which a test can run.
+import { postingFromUrl } from '@/lib/posting-from-url'
 import { useProfile } from '@jojo/service/react/use-profile'
 import { isAuto, kindOf } from '@jojo/service/react/use-pipelines'
 import { usePipelinesState } from '@jojo/service/react/pipelines-context'
@@ -168,13 +169,12 @@ export function JobScoutScreen() {
    * says what it is: a URL you kept, with the employer guessed off it.
    */
   const onSavePosting = () => {
-    const text = url.trim()
-    if (!text) return
-    const guess = draftFromUrl(text)
-    const title = [guess.org, guess.role].filter(Boolean).join(' — ') || text
-    addPosting({ title, url: text, size: '—' })
+    // Nothing for an empty field; the title is guessed off the address.
+    const posting = postingFromUrl(url)
+    if (!posting) return
+    addPosting(posting)
     setUrl('')
-    toast({ title: t('jobScout.toast.postingSaved'), description: title })
+    toast({ title: t('jobScout.toast.postingSaved'), description: posting.title })
   }
 
   const onPromotePosting = (postingId: string) => {

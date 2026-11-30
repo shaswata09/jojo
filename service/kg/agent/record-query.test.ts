@@ -358,6 +358,59 @@ describe('memory.list as a query', () => {
     const out = list(memory, { type: 'application', orderBy: 'deadline' })
     expect(out).toMatchObject({ total: 0, matches: [] })
   })
+
+  /*
+   * The line between those two answers is ONE record, and every refusal above
+   * is asked of a store holding four. Somebody tracking their first
+   * application who is told "none match" for a misspelt field hears that they
+   * have none; the refusal is what lets the model correct itself.
+   */
+  describe('with a single record in the store', () => {
+    const one = () => {
+      const h = harness()
+      h.runtime.runOrThrow('application.create', {
+        org: 'Rice',
+        role: 'Assistant professor, CS',
+        roleTag: 'Assistant Professor',
+        stage: 'submitted',
+      })
+      return h.memory()
+    }
+    const misspelt = [
+      { where: [{ field: 'nosuchfield', op: 'eq', value: 1 }] },
+      { any: [{ field: 'nosuchfield', op: 'eq', value: 1 }] },
+      { orderBy: 'nosuchfield' },
+      { groupBy: 'nosuchfield' },
+      { aggregate: 'max', of: 'nosuchfield' },
+    ]
+
+    it('still refuses a field that record does not have, and names the ones it does', () => {
+      const memory = one()
+      expect(memory.ofType('application')).toHaveLength(1)
+      for (const q of misspelt) {
+        const out = list(memory, { type: 'application', ...q })
+        expect(out['ok'], JSON.stringify(q)).toBe(false)
+        expect(out['hint'], JSON.stringify(q)).toMatch(/^No application has "nosuchfield"\./)
+        expect(out['hint'], JSON.stringify(q)).toMatch(/The fields it has are: .*\bemployer\b/)
+      }
+      // And a real field is answered, so the refusal is about the name.
+      const found = list(memory, {
+        type: 'application',
+        where: [{ field: 'employer', op: 'eq', value: 'Rice' }],
+      })
+      expect(employers(found)).toEqual(['Rice'])
+    })
+
+    it('answers the same questions with nothing once that record is gone', () => {
+      // No records at all: "there are none" is the honest answer to any field.
+      const memory = harness().memory()
+      for (const q of misspelt.slice(0, 3)) {
+        const out = list(memory, { type: 'application', ...q })
+        expect(out, JSON.stringify(q)).toMatchObject({ total: 0, matches: [] })
+        expect(out, JSON.stringify(q)).not.toHaveProperty('hint')
+      }
+    })
+  })
 })
 
 describe('the comparison rules', () => {

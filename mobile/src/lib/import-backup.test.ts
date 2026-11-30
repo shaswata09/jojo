@@ -7,13 +7,20 @@
  * UTF-8 bytes, then base64, which is what `fs.readFile(path, 'base64')` returns.
  */
 
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it, vi } from 'vitest'
 import { blobPath } from '@jojo/service/core/blob-path'
 import { buildBackup, describeBackup, toBase64 } from '@jojo/service/core/backup'
+import type { RestorePlan } from '@jojo/service/core/backup'
 import type { Instant } from '@jojo/service/core/model'
 import { seedToGraph } from '@jojo/service/repo/seed'
 import {
+  confirmOfferedImport,
   importOutcomeToast,
+  importStep,
+  offerPlannedImport,
   pathOfUri,
   pickFailure,
   planImport,
@@ -195,5 +202,121 @@ describe('pathOfUri', () => {
       '/data/user/0/dev.jojo/cache/x/My Backup.json',
     )
     expect(pathOfUri('/already/a/path.json')).toBe('/already/a/path.json')
+  })
+})
+
+/** The data panel's three doors, each recording what came through it. */
+function doors() {
+  const refuse = vi.fn<(message: string) => void>()
+  const ask = vi.fn<(plan: RestorePlan) => void>()
+  const apply = vi.fn<(plan: RestorePlan) => void>()
+  return { refuse, ask, apply }
+}
+
+describe('a backup that has only been picked or pasted', () => {
+  it('opens the confirmation over its plan and replaces nothing', () => {
+    const planned = planImportBase64(asPickedFile(backupText()))
+    const d = doors()
+
+    offerPlannedImport(planned, d)
+
+    expect(planned.ok).toBe(true)
+    if (!planned.ok) return
+    expect(d.ask.mock.calls).toEqual([[planned.plan]])
+    expect(d.apply).not.toHaveBeenCalled()
+    expect(d.refuse).not.toHaveBeenCalled()
+  })
+
+  it('is asked about from the clipboard too, never applied', () => {
+    const d = doors()
+
+    offerPlannedImport(planImport(backupText(), 'clipboard'), d)
+
+    expect(d.ask).toHaveBeenCalledTimes(1)
+    expect(d.apply).not.toHaveBeenCalled()
+  })
+
+  it('is refused with its sentence when it is not a backup, and nothing is asked or replaced', () => {
+    const planned = planImport('{"hello":', 'file')
+    const d = doors()
+
+    offerPlannedImport(planned, d)
+
+    expect(planned.ok).toBe(false)
+    if (planned.ok) return
+    expect(d.refuse.mock.calls).toEqual([[planned.message]])
+    expect(d.ask).not.toHaveBeenCalled()
+    expect(d.apply).not.toHaveBeenCalled()
+  })
+
+  it('stays a question until the answer is an explicit yes', () => {
+    const planned = planImport(backupText(), 'file')
+    if (!planned.ok) throw new Error(planned.message)
+
+    expect(importStep(planned, 'unanswered')).toEqual({ kind: 'ask', plan: planned.plan })
+    expect(importStep(planned, 'confirmed')).toEqual({ kind: 'apply', plan: planned.plan })
+    // A yes cannot make an unreadable file restorable.
+    expect(importStep({ ok: false, message: 'no' }, 'confirmed')).toEqual({
+      kind: 'refuse',
+      message: 'no',
+    })
+  })
+})
+
+describe('the Replace button on the import confirmation', () => {
+  it('applies the plan the sheet was showing, once, and asks nothing again', () => {
+    const planned = planImport(backupText(), 'file')
+    if (!planned.ok) throw new Error(planned.message)
+    const d = doors()
+
+    confirmOfferedImport(planned.plan, d)
+
+    expect(d.apply.mock.calls).toEqual([[planned.plan]])
+    expect(d.ask).not.toHaveBeenCalled()
+    expect(d.refuse).not.toHaveBeenCalled()
+  })
+
+  it('writes nothing when no plan was being asked about', () => {
+    const d = doors()
+
+    confirmOfferedImport(null, d)
+
+    expect(d.apply).not.toHaveBeenCalled()
+    expect(d.ask).not.toHaveBeenCalled()
+    expect(d.refuse).not.toHaveBeenCalled()
+  })
+})
+
+/*
+ * Text pins, not executed tests: nothing here can mount `DataPanel`, so what is
+ * left in it — which of the panel's functions stands behind which door, and
+ * that the restore is reached through the doors only — is read off the source,
+ * comments removed.
+ */
+describe('the data panel’s import wiring', () => {
+  const panel = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '../components/settings/DataPanel.tsx'),
+    'utf8',
+  )
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+
+  it('puts the confirmation behind "ask" and the restore behind "apply"', () => {
+    expect(panel).toMatch(
+      /const importDoors = \(\): ImportDoors => \(\{\s*refuse: refuseImport,\s*ask: setImporting,\s*apply: applyImport,?\s*\}\)/,
+    )
+  })
+
+  it('sends a picked or pasted plan to the offer, and only the sheet’s confirm to the restore', () => {
+    expect(panel).toMatch(
+      /const offerImport = \(planned: ImportPlan\) =>\s*offerPlannedImport\(planned, importDoors\(\)\)/,
+    )
+    expect(panel).toMatch(
+      /<ConfirmSheet\s+open=\{importing !== null\}\s+onClose=\{\(\) => setImporting\(null\)\}[\s\S]*?onConfirm=\{\(\) => confirmOfferedImport\(importing, importDoors\(\)\)\}\s*\/>/,
+    )
+    // The restore is named once where it is defined and once behind its door;
+    // nothing in the panel calls it.
+    expect(panel).not.toMatch(/\bapplyImport\(/)
+    expect(panel.match(/\bconfirmOfferedImport\(/g)).toHaveLength(1)
   })
 })

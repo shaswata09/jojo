@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  DEVICE_LOCALE,
-  isLocaleCode,
-  localeInfo,
-  negotiateLocale,
-  resolveLocale,
-} from '@jojo/service/core/locale'
+import { negotiateLocale, resolveLocale } from '@jojo/service/core/locale'
 import type { LocaleChoice, LocaleCode } from '@jojo/service/core/locale'
 import { i18next, loadLocale } from '@/i18n/i18n'
-import { LOCALE_STORAGE_KEY, LocaleContext } from '@/i18n/locale-context'
+import { LocaleContext } from '@/i18n/locale-context'
+import {
+  markRoot,
+  readChoice as readChoiceFrom,
+  saveChoice,
+  switchLocale,
+} from '@/i18n/locale-switch'
 import { readStored, writeStored } from '@/lib/storage'
 
 const deviceLocale = (): LocaleCode =>
@@ -17,10 +17,7 @@ const deviceLocale = (): LocaleCode =>
     typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language]),
   )
 
-const readChoice = (): LocaleChoice => {
-  const stored = readStored(LOCALE_STORAGE_KEY)
-  return isLocaleCode(stored) ? stored : DEVICE_LOCALE
-}
+const readChoice = (): LocaleChoice => readChoiceFrom(readStored)
 
 /**
  * The language on screen, kept in step with the person's choice.
@@ -45,31 +42,25 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    const target = resolveLocale(choice, [device])
     let current = true
-    void loadLocale(target)
-      .then(() => i18next.changeLanguage(target))
-      .then(() => {
-        if (current) setLocale(target)
-      })
-      .catch(() => {
-        // A chunk that would not load (offline, before the service worker had
-        // it) leaves the page in the language it was in, rather than broken.
-      })
+    // Waits for the catalog, then switches; a failed load keeps the page as it is.
+    void switchLocale(choice, device, {
+      load: loadLocale,
+      change: (target) => i18next.changeLanguage(target),
+      settle: setLocale,
+      current: () => current,
+    })
     return () => {
       current = false
     }
   }, [choice, device])
 
   useEffect(() => {
-    const root = document.documentElement
-    root.lang = locale
-    root.dir = localeInfo(locale).dir
+    markRoot(document.documentElement, locale)
   }, [locale])
 
   const setChoice = useCallback((next: LocaleChoice) => {
-    setChoiceState(next)
-    writeStored(LOCALE_STORAGE_KEY, next)
+    saveChoice(next, { show: setChoiceState, write: writeStored })
   }, [])
 
   const value = useMemo(

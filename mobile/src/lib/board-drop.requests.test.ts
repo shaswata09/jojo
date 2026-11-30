@@ -39,6 +39,9 @@ describe('the phone board drag', () => {
 
   it('persists the move through the shared setStage', () => {
     expect(rowActions).toMatch(/const \{[^}]*\bsetStage\b[^}]*\} = useApplications\(\)/)
-    expect(rowActions).toContain('setStage(a.id, stage)')
+    // Handed to `moveStage`, which holds the body `onMoveStage` had and makes
+    // the call (run in `application-actions.test.ts`).
+    expect(rowActions).toMatch(/moveStage\(a, stage, \{\s*setStage,/)
+    expect(read('./application-actions.ts')).toContain('setStage(a.id, stage)')
   })
 })

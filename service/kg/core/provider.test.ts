@@ -13,6 +13,7 @@ import {
   PROVIDERS,
   PROVIDER_IDS,
   contextOf,
+  isConfigured,
   isLoopbackEndpoint,
   isRemoteEndpoint,
   isRetiredProvider,
@@ -185,6 +186,69 @@ describe('isLoopbackEndpoint', () => {
     expect(isLoopbackEndpoint('')).toBe(false)
     // Not a loopback host merely for containing the word.
     expect(isLoopbackEndpoint('https://localhost.example.com/v1')).toBe(false)
+  })
+})
+
+/**
+ * "Add your key" before sending, instead of a 401 the user has to interpret.
+ *
+ * The answer gates every model-only action in both apps and whether scout
+ * tries to read a posting at all, and the key half of it was never run: only a
+ * local server had ever been asked.
+ */
+describe('isConfigured', () => {
+  const cloud = PROVIDERS.filter((p) => p.needsKey).map((p) => p.id)
+  const local = PROVIDERS.filter((p) => !p.needsKey).map((p) => p.id)
+
+  it('holds that a cloud provider with no key is not configured', () => {
+    expect(isConfigured({ provider: 'openai', endpoint: '', model: 'gpt-4o' })).toBe(false)
+    expect(isConfigured({ provider: 'openai', endpoint: '', model: 'gpt-4o', apiKey: '' })).toBe(
+      false,
+    )
+  })
+
+  it('does not take a key of spaces for a key', () => {
+    expect(isConfigured({ provider: 'openai', endpoint: '', model: 'gpt-4o', apiKey: '   ' })).toBe(
+      false,
+    )
+  })
+
+  it('is configured once a cloud provider has a model and a key, with no endpoint typed', () => {
+    // The endpoint is fixed for these, so the stored one — here empty — is not asked about.
+    expect(
+      isConfigured({ provider: 'openai', endpoint: '', model: 'gpt-4o', apiKey: 'sk-x' }),
+    ).toBe(true)
+  })
+
+  it('asks every provider that needs a key for one, and no other', () => {
+    expect([...cloud].sort()).toEqual(['anthropic', 'groq', 'openai', 'openrouter'])
+    for (const provider of cloud) {
+      const settings = { provider, endpoint: '', model: 'some-model' }
+      expect(isConfigured(settings), provider).toBe(false)
+      expect(isConfigured({ ...settings, apiKey: 'key' }), provider).toBe(true)
+    }
+    expect([...local].sort()).toEqual(['ollama', 'openai-compatible'])
+    for (const provider of local) {
+      const settings = { provider, endpoint: 'http://localhost:11434', model: 'some-model' }
+      expect(isConfigured(settings), provider).toBe(true)
+      expect(isConfigured({ ...settings, apiKey: '' }), provider).toBe(true)
+    }
+  })
+
+  it('still needs a model when the key is there', () => {
+    expect(isConfigured({ provider: 'anthropic', endpoint: '', model: '', apiKey: 'sk-x' })).toBe(
+      false,
+    )
+    expect(isConfigured({ provider: 'anthropic', endpoint: '', model: '  ', apiKey: 'sk-x' })).toBe(
+      false,
+    )
+  })
+
+  it('still needs an endpoint for a local server, key or no key', () => {
+    expect(isConfigured({ provider: 'ollama', endpoint: '', model: 'gemma' })).toBe(false)
+    expect(isConfigured({ provider: 'ollama', endpoint: '  ', model: 'gemma', apiKey: 'k' })).toBe(
+      false,
+    )
   })
 })
 

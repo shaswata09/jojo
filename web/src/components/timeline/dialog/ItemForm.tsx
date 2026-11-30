@@ -13,7 +13,7 @@ import {
   EVENT_KIND_FOR_STAGE,
   REMINDER_KIND_FOR_STAGE,
   clockValue,
-  minutesOf,
+  itemPatch,
 } from '@/components/timeline/dialog/item-defaults'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogFooter } from '@/components/ui/dialog'
@@ -160,32 +160,18 @@ export function ItemForm({
     const cleanTitle = title.trim()
     if (!cleanTitle || !date) return
 
-    // An empty time with the switch off is still an all-day item: the model says
-    // `startMins` is undefined whenever `allDay`, and half a timed item would
-    // render as a blank slot on the hour grid.
-    const startMins = allDay ? undefined : minutesOf(time)
-    const timed = startMins !== undefined
-
-    const patch = {
+    const patch = itemPatch({
       title: cleanTitle,
-      detail: detail.trim() || undefined,
-      note: note.trim() || undefined,
+      detail,
+      note,
       date,
-      allDay: !timed,
-      startMins: timed ? startMins : undefined,
-      // Cleared with the time it belonged to, or an all-day item keeps a stale
-      // 45-minute span that `timeLabel` prints the moment the switch goes back.
-      durationMins: timed ? duration : undefined,
+      allDay,
+      time,
+      duration,
       kind,
       applicationIds,
       remind,
-      // `status`, `when`, `daysLeft` and `urgency` are deliberately absent:
-      // `bucketOf` and `whenLabel` derive the first three from the date, and
-      // every surface that paints a colour now derives that from the date too.
-      // Storing them is how one deadline ended up with five copies that
-      // disagreed. New items take the store's `gray`; an edit leaves whatever
-      // the seed set, since nothing reads it.
-    }
+    })
 
     /*
      * The write, with the note's formatting beside its text — under `format`,

@@ -15,6 +15,7 @@ import {
 } from '@dnd-kit/core'
 import { BoardCardBody } from '@/components/applications/board/BoardCard'
 import { BoardColumn } from '@/components/applications/board/BoardColumn'
+import { dropMove } from '@/components/applications/board/drop-move'
 import { PanelScroll } from '@/components/common/Panel'
 import { revealFocused } from '@/components/common/reveal-focus'
 import { STAGES } from '@/lib/stage-visuals'
@@ -93,8 +94,7 @@ export function ApplicationsBoard({
 
   const onDragEnd = (event: DragEndEvent) => {
     setActiveId(null)
-    const stage = event.over?.id as Stage | undefined
-    const app = apps.find((a) => a.id === String(event.active.id))
+    const { app, stage } = dropMove(apps, event.active.id, event.over?.id)
     // Through the same call as the stage pill and the table chip, so the drag
     // gets the toast and the undo it never had. A mis-drop is the likeliest
     // slip on this page and it used to be the only one with no way back.

@@ -18,6 +18,11 @@ import type {
   Errors,
   FormState,
 } from '@/components/applications/dialog/form-state'
+import {
+  checkThenCreate,
+  dismissDialog,
+  draftOf,
+} from '@/components/applications/dialog/dialog-flow'
 import { useApplicationWrites } from '@/components/applications/dialog/use-application-writes'
 import type { SaveOutcome } from '@/components/applications/dialog/use-application-writes'
 import { Button } from '@/components/ui/button'
@@ -175,25 +180,6 @@ export function ApplicationDialog({
   /** Anything typed that closing would take with it. */
   const dirty = hasUnsaved(form, keywords, initial, keywordsOf(initial, labelIdsOf))
 
-  /** The typed values, in the shape that reopens this dialog holding them. */
-  const asInitial = (): ApplicationInitial => ({
-    ...initial,
-    org: form.org,
-    role: form.role,
-    roleTag: form.roleTag || undefined,
-    stage: form.stage,
-    source: form.source === 'none' ? undefined : form.source,
-    url: form.url,
-    location: form.location,
-    comp: form.comp,
-    note: form.note,
-    noteFormat: form.noteFormat,
-    deadline: form.deadline,
-    keywords,
-    // So the form it reopens counts as unsaved — see `hasUnsaved`.
-    restored: true,
-  })
-
   /**
    * Escape, the backdrop and Cancel all land here.
    *
@@ -205,26 +191,23 @@ export function ApplicationDialog({
    * exactly as it was. One rule for all four dismissals rather than singling
    * out escape: from the user's side they are the same act and should not have
    * different consequences.
+   *
+   * The sequence itself — stop the duplicate check, close, and offer the draft
+   * back only when something was typed — is `dismissDialog` in
+   * `dialog/dialog-flow.ts`, where a test can run it.
    */
-  const onDismiss = () => {
-    onOpenChange(false)
-    if (!dirty) return
-
-    const draft = asInitial()
-    toast({
-      title: mode === 'create' ? t('dialog.draftDiscarded') : t('dialog.changesDiscarded'),
-      description:
-        mode === 'create'
-          ? t('dialog.draftDiscardedBody')
-          : record
-            ? t('dialog.changesDiscardedBody', { name: displayName(record) })
-            : t('dialog.changesDiscardedBodyNoName'),
-      action: {
-        label: t('common.undo'),
-        onClick: () => openDialog('application', { mode, id, initial: draft }),
-      },
+  const onDismiss = () =>
+    dismissDialog({
+      abort: () => checkAbort.current?.abort(),
+      close: () => onOpenChange(false),
+      dirty,
+      draft: () => draftOf(form, keywords, initial),
+      reopen: (draft) => openDialog('application', { mode, id, initial: draft }),
+      toast,
+      mode,
+      record,
+      t,
     })
-  }
 
   /**
    * Nothing is checked per keystroke — an error appearing under a field while
@@ -310,32 +293,29 @@ export function ApplicationDialog({
     const stop = new AbortController()
     checkAbort.current = stop
     setChecking(true)
-    let found: DuplicateFound<Application> | null = null
-    try {
-      found = await checkDuplicate({
-        existing: applications.all,
-        candidate: {
-          org: form.org,
-          role: form.role,
-          url: form.url,
-          postingId: form.postingId,
-          location: form.location,
-        },
-        settings,
-        signal: stop.signal,
-      })
-    } catch {
-      // A check that threw is not a duplicate. The save must not hang on it.
-      found = null
-    }
-    checkAbort.current = null
-    setChecking(false)
-    if (stop.signal.aborted) return
-    if (found) {
-      setConfirm(found)
-      return
-    }
-    if (settled(create())) onOpenChange(false)
+    await checkThenCreate({
+      signal: stop.signal,
+      check: () =>
+        checkDuplicate({
+          existing: applications.all,
+          candidate: {
+            org: form.org,
+            role: form.role,
+            url: form.url,
+            postingId: form.postingId,
+            location: form.location,
+          },
+          settings,
+          signal: stop.signal,
+        }),
+      checked: () => {
+        checkAbort.current = null
+        setChecking(false)
+      },
+      hold: setConfirm,
+      create: () => settled(create()),
+      close: () => onOpenChange(false),
+    })
   }
 
   const addAnyway = () => {
@@ -354,10 +334,7 @@ export function ApplicationDialog({
       open={open}
       onOpenChange={(next) => {
         if (next) onOpenChange(true)
-        else {
-          checkAbort.current?.abort()
-          onDismiss()
-        }
+        else onDismiss()
       }}
     >
       <DialogContent

@@ -23,6 +23,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { APPROVAL_MODES, approvalOf } from '@jojo/service/core/model'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel: string) =>
@@ -84,5 +85,39 @@ describe('the scripted Assistant lives beside the other assistant components', (
       )
     }
     expect(read('components/assistant/ScriptedScreen.tsx')).not.toMatch(/StyleSheet\.create/)
+  })
+})
+
+/*
+ * How much a conversation may do unasked, when nobody chose.
+ *
+ * The screen spelled its own default — `active?.approval ?? 'manual'` — and
+ * writing 'auto' there passed every test in the app: a new conversation would
+ * have written and deleted records without asking, under a control that the
+ * person had never touched. The default now has one home, `approvalOf` in
+ * `service/kg/core/model-thread.ts`, which the shared thread reader already
+ * goes through; the first two tests below RUN it for the two things the screen
+ * hands it, and the third is a text pin (not an executed test) that the screen
+ * hands it those and spells no mode of its own.
+ */
+describe('the approval mode the phone sends a turn under', () => {
+  const screen = read('screens/AssistantScreen.tsx')
+
+  it('is Manual when there is no conversation yet, or one that stored no mode', () => {
+    // What `approvalOf(active ?? {})` is given before the first message.
+    expect(approvalOf({})).toBe('manual')
+  })
+
+  it('is the mode the conversation chose, and never a looser one', () => {
+    for (const approval of APPROVAL_MODES) {
+      expect(approvalOf({ approval }), approval).toBe(approval)
+    }
+  })
+
+  it('comes from that one reading, with no default spelled in the screen', () => {
+    expect(screen).toMatch(
+      /thread: \{\s*id: activeId,\s*entries: stored,\s*history,[\s\S]{0,160}?\bapproval: approvalOf\(active \?\? \{\}\),/,
+    )
+    expect(screen.match(/\bapproval:/g)).toHaveLength(1)
   })
 })

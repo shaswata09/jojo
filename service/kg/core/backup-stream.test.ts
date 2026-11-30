@@ -200,6 +200,44 @@ describe('reading in chunks', () => {
     }
   })
 
+  /**
+   * The verdicts the validator gives, reached through the other parser.
+   *
+   * A file that is JSON and not a backup has no brackets to trip on, so what
+   * the two readers say of it depends on their handing the validator the same
+   * VALUE — a bare `42` or `null` included, which this parser only finishes
+   * reading when the input ends.
+   */
+  it('says what readBackup says of JSON that is not an object or holds half a graph', () => {
+    const withGraph = (graph: unknown) =>
+      JSON.stringify({ format: BACKUP_FORMAT, version: 1, graph, documents: [] })
+    const cases = [
+      'null',
+      '42',
+      '-0.5e1',
+      'true',
+      'false',
+      '"jojo.backup"',
+      '[]',
+      ' [ { } ] ',
+      withGraph({ nodes: [] }),
+      withGraph({ edges: [] }),
+      withGraph({ nodes: [], edges: 'x' }),
+      withGraph({ nodes: 'x', edges: [] }),
+      withGraph([]),
+      withGraph(null),
+      withGraph(7),
+    ]
+    for (const text of cases) {
+      const expected = readBackup(text)
+      expect(expected.ok, text).toBe(false)
+      if (!expected.ok) expect(expected.error.code, text).not.toBe('backup/unreadable')
+      for (const size of [1, 4, 1000]) {
+        expect(readInChunks(text, size), `${text} @${String(size)}`).toEqual(expected)
+      }
+    }
+  })
+
   it('names the damaged document, as readBackup does', () => {
     const text = JSON.stringify({
       format: BACKUP_FORMAT,
@@ -324,5 +362,101 @@ describe('review 3: escapes, literals and large documents', () => {
         if (!got.ok && !expected.ok) expect(got.error.code).toBe(expected.error.code)
       }
     }
+  })
+})
+
+/**
+ * The grammar itself. Each file below is a whole, valid backup with one piece
+ * of JSON structure broken, so a parser that let the break through would not
+ * stumble a little later — it would hand back a backup, and a restore replaces
+ * everything. `JSON.parse` refuses every one of them; this parser has to refuse
+ * them too, and for the reason named, wherever the chunks fall.
+ */
+describe('broken JSON structure', () => {
+  const good = () => JSON.stringify(buildBackup({ ...INPUT, documents: DOCS.slice(1) }))
+  const broken = (from: string, to: string): string => {
+    const text = good()
+    expect(text.split(from)).toHaveLength(2)
+    return text.replace(from, to)
+  }
+  const refusedFor = (text: string, reason: string) => {
+    const expected = readBackup(text)
+    expect(expected.ok, reason).toBe(false)
+    if (!expected.ok) expect(expected.error.code, reason).toBe('backup/unreadable')
+    for (const size of [1, 7, 1000]) {
+      const got = readInChunks(text, size)
+      expect(got.ok, `${reason} @${String(size)}`).toBe(false)
+      if (got.ok) continue
+      expect(got.error.code, `${reason} @${String(size)}`).toBe('backup/unreadable')
+      expect(got.error.message, `@${String(size)}`).toContain(`${reason} at character `)
+    }
+  }
+
+  it('is whole before anything is broken', () => {
+    expect(readBackup(good()).ok).toBe(true)
+    expect(readInChunks(good(), 7)).toEqual(readBackup(good()))
+  })
+
+  it('refuses a list closed as an object, and an object closed as a list', () => {
+    refusedFor(
+      broken('"applications":[{"role":"x"}]', '"applications":[{"role":"x"}}'),
+      'Mismatched bracket',
+    )
+    refusedFor(
+      broken('"applications":[{"role":"x"}]', '"applications":[{"role":"x"]]'),
+      'Mismatched bracket',
+    )
+  })
+
+  it('refuses a key with no colon after it', () => {
+    refusedFor(broken('"version":1,', '"version" 1,'), 'Expected ":"')
+    refusedFor(broken('"version":1,', '"version",1,'), 'Expected ":"')
+  })
+
+  it('refuses anything but a quoted key where a key belongs, a trailing comma included', () => {
+    refusedFor(broken('{"role":"x"}', '{1:"x"}'), 'Expected a key')
+    refusedFor(broken('{"role":"x"}', '{role:"x"}'), 'Expected a key')
+    refusedFor(broken('{"role":"x"}', '{"role":"x",}'), 'Expected a key')
+    refusedFor(broken('{"role":"x"}', '{,"role":"x"}'), 'Expected a key')
+  })
+
+  it('refuses two values with nothing between them', () => {
+    const reason = 'Expected "," or a closing bracket'
+    refusedFor(broken('"version":1,"', '"version":1 "'), reason)
+    refusedFor(broken('[{"role":"x"}]', '[{"role":"x"}{"role":"y"}]'), reason)
+    refusedFor(broken('"version":1,', '"version":1:'), reason)
+  })
+
+  it('refuses a character no value starts with, a trailing comma in a list included', () => {
+    refusedFor(broken('"version":1,', '"version":@,'), 'Unexpected "@"')
+    refusedFor(broken('"version":1,', '"version":True,'), 'Unexpected "T"')
+    refusedFor(broken('[{"role":"x"}]', '[{"role":"x"},]'), 'Unexpected "]"')
+    refusedFor(broken('"edges":[]', '"edges":[}'), 'Unexpected "}"')
+    refusedFor(broken('"version":1,', '"version":,'), 'Unexpected ","')
+  })
+
+  it('refuses a word that is not true, false or null, however long it runs', () => {
+    refusedFor(broken('"version":1,', '"version":nul,'), 'Unexpected token "nul"')
+    refusedFor(
+      broken('"version":1,', `"version":${'n'.repeat(400)},`),
+      `Unexpected token "${'n'.repeat(12)}"`,
+    )
+    // Past the longest token it will hold, it stops collecting rather than
+    // growing a buffer for as long as the file keeps sending letters.
+    refusedFor(broken('"version":1,', `"version":${'n'.repeat(401)},`), 'Token too long')
+    refusedFor('n'.repeat(5000), 'Token too long')
+  })
+
+  it('reads a bare number or word that the end of the file cuts short as JSON.parse does', () => {
+    refusedFor('tru', 'Unexpected token "tru"')
+    refusedFor('-', 'Bad number "-"')
+    refusedFor('1e', 'Bad number "1e"')
+  })
+
+  it('reads a number as long as the longest token it will hold', () => {
+    const text = broken('"version":1,', `"version":1.${'0'.repeat(398)},`)
+    const expected = readBackup(text)
+    expect(expected.ok).toBe(true)
+    for (const size of SIZES) expect(readInChunks(text, size), String(size)).toEqual(expected)
   })
 })

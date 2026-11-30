@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolHost } from '@jojo/service/agent/execute'
-import { mcpAllowed } from '@jojo/service/agent/mcp'
 import { useToolHost } from '@jojo/service/react/use-tool-host'
 import { i18next } from '@/i18n/i18n'
 import { relayToBridge } from '@/lib/capture-bridge'
-import { BRIDGE_ADDRESS, directTransport, mintToken, runElected, runLink } from '@/lib/mcp-link'
+import { directTransport, mintToken, runElected, runLink } from '@/lib/mcp-link'
+import {
+  isServedLocally,
+  linkIsOn,
+  linkOptions,
+  parseLink,
+  withEnabled,
+  withNewToken,
+} from '@/lib/mcp-link-settings'
+import type { StoredLink } from '@/lib/mcp-link-settings'
 import { McpLinkContext } from '@/lib/mcp-link-context'
 import { withdrawOnPageHide } from '@/lib/tab-leader'
 import type { McpLink } from '@/lib/mcp-link-context'
@@ -40,22 +48,13 @@ import { readStored, writeStored } from '@/lib/storage'
 
 const STORAGE_KEY = 'jojo/mcp-link/v1'
 
-type Stored = { enabled: boolean; token: string }
+type Stored = StoredLink
 
-function load(): Stored {
-  try {
-    const parsed = JSON.parse(readStored(STORAGE_KEY) ?? '{}') as Partial<Stored>
-    return {
-      enabled: parsed.enabled === true,
-      token: typeof parsed.token === 'string' ? parsed.token : '',
-    }
-  } catch {
-    return { enabled: false, token: '' }
-  }
-}
+/** Only `enabled === true` is on; see `parseLink`. */
+const load = (): Stored => parseLink(readStored(STORAGE_KEY))
 
 /** Pages served from this machine; only they may call the bridge without the extension. */
-const servedLocally = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+const servedLocally = () => isServedLocally(window.location.hostname)
 
 const throughExtension: LinkTransport = (request, signal) => relayToBridge(request, signal)
 
@@ -96,7 +95,7 @@ export function McpLinkProvider({ children }: { children: ReactNode }) {
     [],
   )
 
-  const on = stored.enabled && stored.token !== ''
+  const on = linkIsOn(stored)
   const local = servedLocally()
   /** Bumped when the page comes back from the back/forward cache, to ask for the lock again. */
   const [shown, setShown] = useState(0)
@@ -108,20 +107,23 @@ export function McpLinkProvider({ children }: { children: ReactNode }) {
     void runElected(
       controller.signal,
       () =>
-        runLink({
-          address: BRIDGE_ADDRESS,
-          token: stored.token,
-          transport: local ? directTransport() : throughExtension,
-          host: live,
-          // Everything except the two tools that cannot be undone. See `mcpAllowed`.
-          allow: mcpAllowed,
-          signal: controller.signal,
-          onStatus: setStatus,
-          onServed: (method) => {
-            setServed((n) => n + 1)
-            setLastMethod(method)
-          },
-        }),
+        runLink(
+          // The address, the token, the road and the tool policy: `linkOptions`.
+          linkOptions(
+            {
+              token: stored.token,
+              local,
+              host: live,
+              signal: controller.signal,
+              onStatus: setStatus,
+              onServed: (method) => {
+                setServed((n) => n + 1)
+                setLastMethod(method)
+              },
+            },
+            { direct: () => directTransport(), extension: throughExtension },
+          ),
+        ),
       () => {
         setStatus({
           state: 'searching',
@@ -173,15 +175,14 @@ export function McpLinkProvider({ children }: { children: ReactNode }) {
 
   const setEnabled = useCallback(
     (enabled: boolean) => {
-      // Minted on first use rather than on every load, so a person who never
-      // turns this on never has a credential sitting in their storage.
-      save({ enabled, token: stored.token === '' ? mintToken() : stored.token })
+      // Minted on first use rather than on every load: `withEnabled`.
+      save(withEnabled(stored.token, enabled, mintToken))
     },
     [save, stored.token],
   )
 
   const regenerate = useCallback(() => {
-    save({ enabled: stored.enabled, token: mintToken() })
+    save(withNewToken(stored.enabled, mintToken))
     setServed(0)
     setLastMethod(null)
   }, [save, stored.enabled])

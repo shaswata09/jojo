@@ -18,6 +18,12 @@
  * does not load), so each assertion is a narrow read of the line that makes
  * the decision, comments removed.
  *
+ * The board and list move is the exception since its handler body moved to
+ * `lib/application-actions.ts` (`moveStage`): that one is RUN, in
+ * `application-actions.test.ts`. What is read here for it is the hand-off —
+ * the hook giving `moveStage` its own `setStage` and the journal's `undoable`
+ * — and the lines in their new home.
+ *
  * The last block is the other half of the same tidy-up: the phone kept its own
  * copy of core's `stageNeedsDetails` (`lib/stage-transition.ts`, the same four
  * stages and the same three lines) and typed the plain move's patch out three
@@ -53,14 +59,21 @@ const JOURNAL_UNDO =
 
 describe('a stage move on the phone undoes through the journal', () => {
   const rowActions = read('screens/applications/use-row-actions.tsx')
+  /** `moveStage`: the body `onMoveStage` had, now a plain function the hook calls. */
+  const moves = read('lib/application-actions.ts')
   const detail = read('screens/ApplicationDetailScreen.tsx')
 
   it('captures the board and list move, and offers the journal entry back', () => {
     expect(rowActions).toMatch(/const undoable = useUndoable\(\)/)
-    expect(rowActions).toMatch(
+    expect(rowActions).toMatch(/moveStage\(a, stage, \{\s*setStage,\s*undoable,\s*toast,/)
+    expect(moves).toMatch(
       /const \{ value: moved, restore \} = undoable\(\(\) => setStage\(a\.id, stage\)\)/,
     )
-    expect(rowActions.match(JOURNAL_UNDO)).toHaveLength(1)
+    // The same button as `JOURNAL_UNDO`, with the label handed in already said.
+    expect(moves).toMatch(
+      /\.\.\.\(restore \? \{ action: \{ label: undo, onPress: \(\) => void restore\(\) \} \} : \{\}\)/,
+    )
+    expect(rowActions).toMatch(/undo: t\('shared\.undo'\),/)
   })
 
   it('captures the stage form’s write together with the timeline row it mints', () => {
@@ -79,13 +92,14 @@ describe('a stage move on the phone undoes through the journal', () => {
 
   it('builds no revert of its own from the record on screen', () => {
     expect(rowActions).not.toMatch(/update\(a\.id, before\)/)
+    expect(moves).not.toMatch(/update\(a\.id, before\)/)
     expect(detail).not.toMatch(/revertOf/)
     // The minted row left through `removeItem` by hand; it leaves with the entry now.
     expect(detail).not.toMatch(/removeItem/)
   })
 
   it('says a refused move was refused instead of announcing it', () => {
-    expect(rowActions).toMatch(/if \(announceRefusal\(moved, toast\)\) return/)
+    expect(moves).toMatch(/if \(announceRefusal\(moved, toast\)\) return/)
     expect(detail).toMatch(/if \(announceRefusal\(moved, toast\)\) return/)
     expect(detail).toMatch(/if \(announceRefusal\(closed, toast\)\) return/)
   })
@@ -113,5 +127,24 @@ describe('the stage rules the phone takes from core', () => {
     expect(
       read('sheets/StageTransitionSheet.tsx').match(/onApply\(plainStageMove\(target\),/g),
     ).toHaveLength(2)
+  })
+})
+
+/*
+ * A delete's Undo. What it brings back is RUN in `application-actions.test.ts`
+ * (`deleteWithUndo`, the record and the links filed under it). What is read
+ * here is that both delete handlers go through it, handing it the store's own
+ * `remove` — a toast raised beside it by hand could again be one with no Undo.
+ */
+describe('a delete on the phone offers the record back', () => {
+  it('deletes through deleteWithUndo from the list and from the detail screen', () => {
+    for (const file of [
+      'screens/applications/use-row-actions.tsx',
+      'screens/ApplicationDetailScreen.tsx',
+    ]) {
+      const source = read(file)
+      expect(source.match(/deleteWithUndo\(\s*a,\s*\{ remove, toast \},/g), file).toHaveLength(1)
+      expect(source, file).not.toMatch(/\bremove\(a\.id\)/)
+    }
   })
 })

@@ -225,6 +225,52 @@ describe('reading a backup, which must refuse rather than repair', () => {
     }
   })
 
+  /**
+   * Half a graph is no graph.
+   *
+   * Everything else about each file below is in order, so the graph's shape is
+   * the only thing between it and the row check — which walks both lists and
+   * would throw on a missing one, in the middle of a restore, where the promise
+   * is a refusal the person can read.
+   */
+  it('refuses a graph that is not a pair of lists, rather than throwing on it', () => {
+    const withGraph = (graph: unknown) =>
+      JSON.stringify({ format: BACKUP_FORMAT, version: 1, graph, documents: [] })
+    expect(readBackup(withGraph({ nodes: [], edges: [] })).ok).toBe(true)
+
+    const halves = [
+      { nodes: [] },
+      { edges: [] },
+      { nodes: [], edges: 'x' },
+      { nodes: 'x', edges: [] },
+      { nodes: [], edges: { length: 0 } },
+      { nodes: null, edges: null },
+      [],
+    ]
+    for (const graph of halves) {
+      const read = readBackup(withGraph(graph))
+      expect(read.ok, JSON.stringify(graph)).toBe(false)
+      if (read.ok) continue
+      expect(read.error.code, JSON.stringify(graph)).toBe('backup/corrupt')
+      expect(read.error.message, JSON.stringify(graph)).toContain('not a pair of lists')
+    }
+
+    for (const graph of [null, 'x', 7]) {
+      const read = readBackup(withGraph(graph))
+      expect(read.ok, JSON.stringify(graph)).toBe(false)
+      if (!read.ok) expect(read.error.code, JSON.stringify(graph)).toBe('backup/corrupt')
+    }
+  })
+
+  // Valid JSON, and nothing a backup could be: the wrong file, picked by hand.
+  it('refuses JSON that is not an object, rather than reading fields off it', () => {
+    for (const text of ['null', '42', 'true', '"jojo.backup"', '[]', '[{}]']) {
+      const read = readBackup(text)
+      expect(read.ok, text).toBe(false)
+      if (!read.ok) expect(read.error.code, text).toBe('backup/not-a-backup')
+    }
+  })
+
   /** A row that passes `validateRows` — the same shape `restore.test.ts` uses. */
   const realNode = (uuid: string): StoredNode =>
     ({

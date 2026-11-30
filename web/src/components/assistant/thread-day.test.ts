@@ -57,10 +57,11 @@ describe('the day a thread row compares against TODAY', () => {
     const TODAY = dayOf(updatedAt)
 
     expect(agoLabel(dayOf(updatedAt), TODAY)).toBe('today')
-    if (offsetMins !== 0) {
-      expect(updatedAt.slice(0, 10)).not.toBe(TODAY)
-      expect(agoLabel(updatedAt.slice(0, 10), TODAY)).not.toBe('today')
-    }
+    // Every suite runs in America/Chicago (Q361), so the offset is never zero
+    // and the slice's mistake is always on show.
+    expect(offsetMins).not.toBe(0)
+    expect(updatedAt.slice(0, 10)).not.toBe(TODAY)
+    expect(agoLabel(updatedAt.slice(0, 10), TODAY)).not.toBe('today')
   })
 })
 

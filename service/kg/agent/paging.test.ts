@@ -70,6 +70,83 @@ describe('reading a document longer than one window', () => {
   })
 })
 
+/*
+ * The rule that a window may only end on a line break in its LAST FIFTH. The
+ * cases above never reach it: one document has no breaks at all and the other
+ * has one every fifty characters, so any rule that takes "the last break" reads
+ * the same. Relaxed to "any break at or after the start", a page that opens on
+ * a line break came back empty and pointing at itself — the note then says
+ * "call vault.file.read again … from 0", for ever.
+ */
+describe('where a window is allowed to end', () => {
+  const BUDGET = 12_000
+  // The first position a break is taken at: past four fifths of the window.
+  const FLOOR = Math.floor(BUDGET * 0.8)
+  /** `chars` of filler with a line break at each of the given positions. */
+  const withBreaksAt = (chars: number, at: readonly number[]) => {
+    const text = [...'x'.repeat(chars)]
+    for (const i of at) text[i] = '\n'
+    return text.join('')
+  }
+
+  it('moves on from a page that starts on a line break', () => {
+    const whole = `\n${'x'.repeat(30_000)}`
+    const page = pageOf(whole, 0, BUDGET)
+    expect(page.text).toHaveLength(BUDGET)
+    expect(page.next).toBe(BUDGET)
+    // And the note sends the model forward, not back to where it is.
+    expect(pageNote(page, 'file:01H')).toContain(`from ${String(BUDGET)}`)
+  })
+
+  it('does not give up most of a window for a heading on the first line', () => {
+    const page = pageOf(`title\n${'x'.repeat(30_000)}`, 0, BUDGET)
+    expect(page.next).toBe(BUDGET)
+    expect(page.text).toHaveLength(BUDGET)
+  })
+
+  it('ignores a break that sits exactly four fifths of the way in', () => {
+    const page = pageOf(withBreaksAt(30_000, [FLOOR]), 0, BUDGET)
+    expect(page.next).toBe(BUDGET)
+  })
+
+  it('takes a break one character past four fifths', () => {
+    const page = pageOf(withBreaksAt(30_000, [FLOOR + 1]), 0, BUDGET)
+    expect(page.next).toBe(FLOOR + 1)
+    expect(page.text).toHaveLength(FLOOR + 1)
+    expect(page.text).not.toContain('\n')
+  })
+
+  it('measures the last fifth from where the window starts, not from the top', () => {
+    const from = 5_000
+    // In the last fifth of the document's first window, and early in this one.
+    const early = pageOf(withBreaksAt(40_000, [FLOOR + 400]), from, BUDGET)
+    expect(early.next).toBe(from + BUDGET)
+    const late = pageOf(withBreaksAt(40_000, [from + FLOOR + 1]), from, BUDGET)
+    expect(late.next).toBe(from + FLOOR + 1)
+  })
+
+  it('always moves forward, wherever the breaks fall', () => {
+    // Breaks at the start of a window, early in one, and in a last fifth.
+    const whole = withBreaksAt(50_000, [0, 5, 11_000, 11_001, 23_000, 30_000, 49_999])
+    let from: number | null = 0
+    let seen = ''
+    const starts: number[] = []
+    while (from !== null) {
+      starts.push(from)
+      const page: ReturnType<typeof pageOf> = pageOf(whole, from, BUDGET)
+      if (page.next !== null) expect(page.next).toBeGreaterThan(from + FLOOR)
+      seen += page.text
+      from = page.next
+      expect(starts.length).toBeLessThan(10)
+    }
+    expect(seen).toBe(whole)
+    // 11,001 is in the first window's last fifth. 23,000 is the last character
+    // the second could hold (it would end at 23,001), so the third window
+    // opens ON a line break — and still moves a whole window on.
+    expect(starts).toEqual([0, 11_001, 23_000, 35_000, 47_000])
+  })
+})
+
 describe('what the model is told about a partial document', () => {
   it('names the exact call that reads the next part', () => {
     const note = pageNote(pageOf('z'.repeat(30_000), 0, 12_000), 'file:01H')

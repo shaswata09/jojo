@@ -150,9 +150,11 @@ describe('the next steps, through the catalog', () => {
       background: s.background ?? 1,
       today: TODAY,
     })
-    for (const r of found) {
-      expect(en.recommendation(r)).toEqual({ headline: r.headline, because: r.because })
-    }
+    // One assertion over the whole list, so the case that finds nothing still
+    // checks something: that nothing was said (`requireAssertions`, Q361).
+    expect(found.map((r) => en.recommendation(r))).toEqual(
+      found.map((r) => ({ headline: r.headline, because: r.because })),
+    )
   })
 
   it('names an arm as written where the language says so', () => {

@@ -29,7 +29,7 @@ import { TODAY } from '@/lib/today'
 // module with no screen in the call stack, so a second copy up here could only
 // ever disagree with the store about what a pasted link means.
 import { draftFromShare, draftFromUrl } from '@jojo/service/core/parse-posting'
-import { sortApplications } from '@/lib/application-sort'
+import { listRows, stageCountsOf } from '@/lib/application-list'
 import type { SortDir, SortKey } from '@/lib/application-sort'
 import { refKey } from '@/lib/ids'
 import { useLabels } from '@/lib/labels-context'
@@ -222,11 +222,7 @@ export function ApplicationsScreen() {
    * Stage counts over the pool, not over everything. They used to be counted
    * before the search ran, so `All 8` sat above four rows.
    */
-  const stageCounts = useMemo(() => {
-    const map: Partial<Record<Stage, number>> = {}
-    for (const a of pool) map[a.stage] = (map[a.stage] ?? 0) + 1
-    return map
-  }, [pool])
+  const stageCounts = useMemo(() => stageCountsOf(pool), [pool])
 
   /*
    * `dir` is in the body AND in the deps, and it was in neither.
@@ -236,12 +232,10 @@ export function ApplicationsScreen() {
    * comparator read it, a memo keyed on `[pool, stageFilter, sort]` alone would
    * have served the old array back and kept the control inert. Two edits, one
    * bug — which is why the ordering itself now lives in `lib/application-sort`
-   * where it can be run without a screen.
+   * where it can be run without a screen. The stage filter in front of it is
+   * `listRows` (`lib/application-list`), for the same reason.
    */
-  const rows = useMemo(() => {
-    const filtered = stageFilter === 'all' ? pool : pool.filter((a) => a.stage === stageFilter)
-    return sortApplications(filtered, sort, dir)
-  }, [pool, stageFilter, sort, dir])
+  const rows = useMemo(() => listRows(pool, stageFilter, sort, dir), [pool, stageFilter, sort, dir])
 
   // A page of rows at a time (`useRowCap`). No arrival to keep: a record found
   // by search opens its detail screen, not a row here.

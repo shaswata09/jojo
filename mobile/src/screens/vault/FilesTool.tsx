@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { i18next } from '@/i18n/i18n'
 import { TODAY } from '@/lib/today'
 import { trashDocument } from '@/lib/documents'
+import { isSharedDocument } from '@/lib/shared-document'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Feather } from '@react-native-vector-icons/feather/static'
 import { ApplicationPickerSheet } from '@/components/common/ApplicationPickerSheet'
@@ -117,7 +118,7 @@ export function FilesTool() {
      * copies `uri` verbatim, so two records can name one file, and trashing it
      * under one of them would take the other's document too.
      */
-    const shared = files.some((other) => other.id !== f.id && other.uri === f.uri)
+    const shared = isSharedDocument(files, f)
     const { restore } = removeFile(f.id)
     // The promise, not the function it resolves to: an Undo pressed before the
     // move finished used to find nothing to call. Every OTHER Undo — Undo last

@@ -205,6 +205,70 @@ describe('destructiveness', () => {
     expect(hint?.destructiveHint).toBe(true)
   })
 
+  /*
+   * The two tools that declare themselves, named. The assertion above is an
+   * upper bound — it passes when neither is destructive — and the count below
+   * it says only "nineteen", with a comment telling the reader to update the
+   * number. A flag lost from the tool that raises the assistant's own
+   * permission would then read as a routine recount.
+   */
+  it('asks about raising its own permission to Auto, whatever the count says', () => {
+    const raise = resolveEntry('assistant.thread.auto.set')
+    // An `update` by effect, so the flag is the only thing that makes it ask.
+    expect(raise?.effect).toBe('update')
+    expect(raise?.destructive).toBe(true)
+    expect(needsConfirming(raise!, { id: 'thread:1', mode: 'auto' }, new MutableSnapshot())).toBe(
+      true,
+    )
+    expect(describeEntry(raise!)).toContain('Confirm with the user before calling it.')
+    expect(
+      mcpSpecs().find((m) => m.name === 'assistant_thread_auto_set')?.annotations.destructiveHint,
+    ).toBe(true)
+  })
+
+  it('asks about clearing an offer package, whatever the count says', () => {
+    const clear = resolveEntry('application.offer.clear')
+    expect(clear?.effect).toBe('update')
+    expect(clear?.destructive).toBe(true)
+    expect(needsConfirming(clear!, { id: 'application:1' }, new MutableSnapshot())).toBe(true)
+    expect(describeEntry(clear!)).toContain('Confirm with the user before calling it.')
+  })
+
+  /*
+   * A rule for one call runs on the model's arguments BEFORE they are checked,
+   * so it can be handed a shape it was never written for and throw. A throw
+   * means "cannot tell", and cannot-tell asks: the other answer lets the call
+   * past the question on the strength of an error.
+   */
+  it('asks when a call’s own rule throws on what it was sent', () => {
+    const update = resolveEntry('vault.person.update')!
+    const rule = (TOOLS['vault.person.update'] as AnyTool).confirms
+    const m = new MutableSnapshot()
+    expect(update.destructive).toBe(false)
+    // Nothing in an empty store to drop, so only a throw can make this ask.
+    expect(needsConfirming(update, { id: 'person:x', applicationIds: [] }, m)).toBe(false)
+    for (const sent of [
+      { applicationIds: 5 },
+      { applicationIds: {} },
+      { applicationIds: true },
+      { briefs: 5 },
+    ]) {
+      const input = { id: 'person:x', ...sent }
+      // The fixture's own claim: this shape really does throw in the rule.
+      expect(() => rule?.when(input as never, m), JSON.stringify(sent)).toThrow()
+      expect(needsConfirming(update, input, m), JSON.stringify(sent)).toBe(true)
+    }
+  })
+
+  it('does not ask on a rule’s behalf about arguments that are not an object', () => {
+    // No fields for the rule to be about; the call is refused a step later.
+    const update = resolveEntry('vault.person.update')!
+    const m = new MutableSnapshot()
+    for (const sent of [null, undefined, 'person:x', 5, true]) {
+      expect(needsConfirming(update, sent, m), String(sent)).toBe(false)
+    }
+  })
+
   it('warns a model in prose as well as in a flag it never sees', () => {
     const del = CATALOG.find((e) => e.name === 'vault.file.delete')
     expect(describeEntry(del!)).toContain('Confirm with the user')

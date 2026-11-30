@@ -135,3 +135,37 @@ export function stateForThrow(now: () => Instant): StoreState {
     firstRun: false,
   }
 }
+
+/**
+ * Whether the demo-or-empty question is still owed, remembered for as long as
+ * the cached boot is (Q360).
+ *
+ * `boot()` keeps its result for the life of the process on purpose — a second
+ * mount must get the SAME session, not open a second one over the same store —
+ * and that result still says `first-run` after the question has been answered.
+ * On a phone the provider mounts again in the same process whenever Android
+ * rebuilds the screen: leave with Back and open jojo again before Android has
+ * reclaimed it, or come back to it after Android dropped the screen in the
+ * background. Each of those asked "How would you like to start?" a second time,
+ * over records the person had already added (found by the device suite, which
+ * rebuilds the screen between tests). Answering it again did not replace those
+ * records, but the question was false.
+ *
+ * So the answer is remembered beside the boot it belongs to: same lifetime,
+ * forgotten with it when the process ends, which is exactly when a stored
+ * first-run result can be fresh again.
+ */
+export function createFirstRunMemory() {
+  let answered = false
+  return {
+    /** Ask on this mount only if the boot was a first run and nobody has answered yet. */
+    shouldAsk: (state: Pick<StoreState, 'firstRun'>) => state.firstRun && !answered,
+    /** The question was answered; no later mount in this process asks it again. */
+    answered: () => {
+      answered = true
+    },
+  }
+}
+
+/** The one the app uses: one process, one boot, one answer. */
+export const firstRunMemory = createFirstRunMemory()

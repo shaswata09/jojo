@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DayCell } from '@/components/calendar/DayCell'
 import { MonthPicker } from '@/components/calendar/MonthPicker'
+import { monthCells } from '@/components/calendar/month-cells'
 import { KIND_LEGEND } from '@/components/calendar/kind-filter'
 import { ChartLegend } from '@/components/charts/ChartLegend'
 import { Panel } from '@/components/common/Panel'
@@ -70,17 +71,8 @@ export function MonthGrid({
   const monthOfDay = domain.monthOfDay(month.month)
   const todayISO = isoOf(TODAY_PARTS.year, TODAY_PARTS.month, TODAY_PARTS.day)
 
-  // Leading blanks so the 1st lands on its weekday, the days, then enough
-  // trailing blanks to finish the week. Both ends render as real (empty) cells:
-  // October 2026 starts on a Thursday and ends on a Saturday, and with nothing
-  // drawn in those slots the grid lost its top-left and bottom-right corners —
-  // MON/TUE/WED headed thin air and the frame read as a rendering fault.
-  const trailing = (7 - ((month.startsOn + month.days) % 7)) % 7
-  const cells = [
-    ...Array.from({ length: month.startsOn }, () => null),
-    ...Array.from({ length: month.days }, (_, i) => i + 1),
-    ...Array.from({ length: trailing }, () => null),
-  ]
+  // Leading blanks, the days, trailing blanks to finish the week: `monthCells`.
+  const cells = monthCells(month)
 
   /**
    * The date key under the grid, built from what the grid actually draws.

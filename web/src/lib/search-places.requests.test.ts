@@ -23,6 +23,7 @@ import {
   focusFallback,
 } from '@/lib/search-places'
 import paletteSource from '@/components/layout/SpotlightSearch.tsx?raw'
+import rowsSource from '@/components/layout/search-rows.ts?raw'
 
 /** Comments out, so an explanation that mentions `<SettingRow` is not one. */
 const strip = (src: string) =>
@@ -260,8 +261,13 @@ describe('the search registry (Q333)', () => {
     expect(palette).toContain('placeRows(SETTINGS_PLACES, tAny)')
     expect(palette).toContain('placeRows(PROFILE_PLACES, tAny)')
     expect(palette).toContain('placeRows(OTHER_PLACES, tAny)')
-    expect(palette).toMatch(/vaultPath\(\{ tool: 'links', focus: l\.id \}\)/)
-    expect(palette).toMatch(/scoutPath\(\{ focus: \{ kind: 'pipeline', id: p\.id \} \}\)/)
+    // The record rows are built in `search-rows.ts` (run in its own test); the
+    // palette lists what those builders return.
+    expect(palette).toContain('vaultResults({ links, files, snippets, people }, tab)')
+    expect(palette).toContain('scoutResults({ pipelines, matches, postings }, tAny)')
+    const rows = strip(rowsSource)
+    expect(rows).toMatch(/vaultPath\(\{ tool: 'links', focus: l\.id \}\)/)
+    expect(rows).toMatch(/scoutPath\(\{ focus: \{ kind: 'pipeline', id: p\.id \} \}\)/)
     // Actions stay first; the long lists come after the pages.
     const order = [
       "t('spotlight.actions')",

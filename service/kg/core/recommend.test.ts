@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Application, TimelineItem } from './model'
 import { recommendationsFor } from './recommend'
+import { searchHealthFor } from './statistics'
 
 const TODAY = '2026-09-14'
 
@@ -163,6 +164,89 @@ describe('what it counts', () => {
     ]
     const done = app({ appliedOn: '2026-01-01', stage: 'closed', outcome: 'rejected' })
     expect(ids(run([...replied, done]))).not.toContain('silent:past-median')
+  })
+
+  /**
+   * "Passed" is the word the line uses, so the day a reply usually arrives on
+   * is not yet late. Counting it would chase an application a day early, on a
+   * figure the copy says has been exceeded.
+   */
+  it('does not chase an application on the very day a reply usually takes', () => {
+    const replied = [
+      app({ appliedOn: '2026-08-01', firstReplyOn: '2026-08-06' }),
+      app({ appliedOn: '2026-08-01', firstReplyOn: '2026-08-06' }),
+    ]
+    // Median is 5 days, and this went out exactly 5 days before TODAY.
+    const waiting = app({ appliedOn: '2026-09-09' })
+    const applications = [...replied, waiting]
+    expect(ids(run(applications))).not.toContain('silent:past-median')
+
+    // The next morning it has passed the median, and is chased.
+    const dayAfter = recommendationsFor({
+      applications,
+      timeline: [],
+      background: 1,
+      today: '2026-09-15',
+    })
+    const chase = dayAfter.find((r) => r.id === 'silent:past-median')
+    expect(chase?.facts).toEqual({ kind: 'silent', count: 1, median: 5 })
+  })
+
+  it('counts only the applications past the median, not the one sitting on it', () => {
+    const replied = [
+      app({ appliedOn: '2026-08-01', firstReplyOn: '2026-08-06' }),
+      app({ appliedOn: '2026-08-01', firstReplyOn: '2026-08-06' }),
+    ]
+    // 5 days out and 6 days out, against a median of 5.
+    const onIt = app({ appliedOn: '2026-09-09' })
+    const pastIt = app({ appliedOn: '2026-09-08' })
+    const chase = run([...replied, onIt, pastIt]).find((r) => r.id === 'silent:past-median')
+    expect(chase?.headline).toBe('Chase 1 application that has gone quiet.')
+  })
+
+  it('asks for a record of what happened once a live application has sat a fortnight', () => {
+    const found = run([app({ daysAgo: 20 })])
+    const stale = found.find((r) => r.id === 'live:stale')
+    expect(stale?.headline).toBe('Record what happened on 1 application.')
+    expect(stale?.because).toContain('It has had nothing written against it in a fortnight.')
+    expect(stale?.facts).toEqual({ kind: 'stale', count: 1 })
+  })
+
+  /** Fourteen days is the boundary, and the boundary itself is not stale. */
+  it('does not call an application touched exactly a fortnight ago stale', () => {
+    const at = (daysAgo: number) => ids(run([app({ daysAgo })]))
+    expect(at(14)).not.toContain('live:stale')
+    expect(at(15)).toContain('live:stale')
+  })
+
+  it('counts only the applications past the fortnight in the stale line', () => {
+    const found = run([app({ daysAgo: 14 }), app({ daysAgo: 15 }), app({ daysAgo: 40 })])
+    const stale = found.find((r) => r.id === 'live:stale')
+    expect(stale?.headline).toBe('Record what happened on 2 applications.')
+    expect(stale?.because).toContain('They have had nothing written against them in a fortnight.')
+  })
+
+  it('does not call a closed application or a draft stale', () => {
+    const found = run([
+      app({ stage: 'closed', outcome: 'rejected', daysAgo: 400 }),
+      app({ stage: 'draft', appliedOn: undefined, daysAgo: 400 }),
+    ])
+    expect(ids(found)).not.toContain('live:stale')
+  })
+
+  /**
+   * The fortnight is written down twice — once here and once in `statistics.ts`
+   * for the health panel's "Kept moving" axis — and the two are drawn on the
+   * same screen. If one moved without the other, the panel would call an
+   * application still moving while this list asked what had happened to it.
+   */
+  it('goes stale on the same day the health panel says it stopped moving', () => {
+    for (const daysAgo of [0, 13, 14, 15, 16, 30]) {
+      const applications = [app({ daysAgo })]
+      const [axis] = searchHealthFor({ applications, timeline: [], today: TODAY })
+      const advised = ids(run(applications)).includes('live:stale')
+      expect(advised, `${String(daysAgo)} days`).toBe(axis?.facts.stale === 1)
+    }
   })
 
   it('names the oldest draft rather than only counting them', () => {

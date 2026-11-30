@@ -196,6 +196,22 @@ export function deadlineWrite(
 }
 
 /**
+ * What a save sends beside the record's own fields: the keyword set, always,
+ * and the deadline only when `deadlineWrite` says it changed.
+ *
+ * `null` is a write here — "delete the deadline" — and has to reach the tool;
+ * only `undefined` means "leave the date alone" and is left out. Treating the
+ * two alike kept the deadline on the calendar, still reminding, under a toast
+ * that said it had been removed.
+ */
+export function saveWrites(
+  keywords: string[],
+  deadline: string | null | undefined,
+): { keywords: string[]; deadline?: string | null } {
+  return { keywords, ...(deadline === undefined ? {} : { deadline }) }
+}
+
+/**
  * A refusal from the tool, put where the person will see it.
  *
  * The form validates first, but the tool is the authority — a schema can refuse

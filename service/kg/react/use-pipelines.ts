@@ -46,11 +46,11 @@ import type { Cancellation } from '../agent/loop'
 import type { LlmTurnFn } from '../agent/loop'
 import type { ToolHost } from '../agent/execute'
 import { WORKING_GAP_MS, isDue, shouldOfferShutdown } from '../core/pipeline-schedule'
-import type { Pipeline, Proposal } from '../core/model'
-import type { ToolResult } from '../tools/runtime'
+import type { Instant, Pipeline, Proposal } from '../core/model'
+import type { ToolResult, ToolRuntime } from '../tools/runtime'
 import { useGraph, useKg } from './kg-context'
 import { abortInFlight, kindOf, runPipelineRound } from './pipeline-round'
-import type { PipelineLogEntry, RoundStop } from './pipeline-round'
+import type { PipelineLogEntry, RoundDeps, RoundStop } from './pipeline-round'
 import { useRun } from './use-tool'
 import { useToolHost } from './use-tool-host'
 
@@ -136,6 +136,146 @@ export function shutdownCandidate(
         ),
     ) ?? null
   )
+}
+
+/*
+ * The decisions below this line were lines inside the hook's effect and
+ * callbacks, where nothing could run them (D20: no component is ever mounted).
+ * Each takes what it needs as arguments — the pipelines, the instant, the tool
+ * call — and the hook is the thin call around it. `use-pipelines.test.ts` runs
+ * them against a real repository.
+ */
+
+/**
+ * The pipelines whose next round is due at `at`: switched ON, and past the gap
+ * `isDue` asks for.
+ *
+ * Both halves, every time. `isDue` knows nothing about the switch — it answers
+ * for a cadence — so a pipeline the person turned off stays overdue for ever,
+ * and without `enabled` here it would go on reading job boards and spending
+ * model calls on its schedule.
+ */
+export function dueAt(pipelines: readonly Pipeline[], at: Instant): Pipeline[] {
+  return pipelines.filter((p) => p.enabled && isDue(p.schedule, p.lastRunAt, at, p.idleRounds ?? 0))
+}
+
+/**
+ * The one pipeline the scheduler starts on this tick, or undefined.
+ *
+ * Longest-waiting first, not first-in-the-list.
+ *
+ * `find` was wrong here and the way it was wrong is worth keeping: only
+ * one pipeline runs at a time, so taking the first due one every tick
+ * meant the first pipeline in the list ran every round and every other
+ * one starved forever. With three switched on, two of them never ran at
+ * all — which looked exactly like the feature not working, rather than
+ * like a scheduler picking badly. A pipeline that has never run sorts
+ * first, so a newly created one goes next rather than last.
+ */
+export function nextDue(
+  pipelines: readonly Pipeline[],
+  at: Instant,
+  documentsReady: boolean,
+): Pipeline | undefined {
+  return (
+    dueAt(pipelines, at)
+      // A twin waits for the document index, and is skipped rather than
+      // picked: picked, it would win every tick and starve the rest.
+      .filter((p) => kindOf(p) !== 'twin' || documentsReady)
+      .sort((a, b) => (a.lastRunAt ?? '').localeCompare(b.lastRunAt ?? ''))[0]
+  )
+}
+
+/** The log with one more line on it, the oldest dropped once it is full. */
+export function appendLog(
+  log: readonly PipelineLogEntry[],
+  entry: PipelineLogEntry,
+): readonly PipelineLogEntry[] {
+  return log.length >= LOG_CAP ? [...log.slice(1), entry] : [...log, entry]
+}
+
+/**
+ * The suggestions of ONE pipeline that are still waiting for an answer.
+ *
+ * What `pendingFor` lists and what Approve all covers — and the web's own
+ * Approve all (`web/src/components/scout/use-proposal-actions.ts`) filters the
+ * same way, so it can name this instead of spelling it again. Both conditions
+ * are the point: without the pipeline, one click approves suggestions the
+ * person was not looking at; without the status, it re-answers cards.
+ */
+export function pendingOf<P extends Pick<Proposal, 'pipelineId' | 'status'>>(
+  proposals: readonly P[],
+  pipelineId: string,
+): P[] {
+  return proposals.filter((p) => p.pipelineId === pipelineId && p.status === 'pending')
+}
+
+/**
+ * Answers yes to one suggestion. The id of the record it made, or null.
+ *
+ * The failure path writes the reason onto the card in a second commit —
+ * see `pipeline.proposal.fail`. It has to be a second one: the approval
+ * that failed rolled its own transaction back.
+ */
+export function approveWith(run: ToolRuntime['run'], id: string): string | null {
+  const result = run('pipeline.proposal.approve', { id })
+  if (!result.ok) {
+    run('pipeline.proposal.fail', {
+      id,
+      error: result.errors.map((e) => e.message).join('; '),
+    })
+    return null
+  }
+  return result.output
+}
+
+/**
+ * Answers yes to every waiting suggestion of one pipeline.
+ *
+ * One at a time, not one transaction. They are independent decisions that
+ * happen to have been made together, and a batch that rolls back because
+ * the fourth card's application was deleted would discard three
+ * approvals the user meant. Each is its own journal row and its own undo.
+ */
+export function approveAllWith(
+  run: ToolRuntime['run'],
+  proposals: readonly Pick<Proposal, 'id' | 'pipelineId' | 'status'>[],
+  pipelineId: string,
+): void {
+  for (const p of pendingOf(proposals, pipelineId)) approveWith(run, p.id)
+}
+
+/**
+ * Switches a pipeline on or off, and stops its round when it is the one running.
+ *
+ * Switching one off mid-round stops the round too; the derived offer
+ * falls away on its own, because a disabled pipeline is not a candidate.
+ * Only a switch that landed: a refused one left the pipeline running.
+ */
+export function setEnabledWith(
+  deps: { run: ToolRuntime['run']; running: string | null; cancel: RoundDeps['cancel'] },
+  pipeline: Pipeline,
+  enabled: boolean,
+): ToolResult<unknown> {
+  const result = deps.run('scout.pipeline.enable.set', { id: pipeline.id, enabled })
+  if (result.ok && !enabled && deps.running === pipeline.id) abortInFlight(deps.cancel)
+  return result
+}
+
+/**
+ * "Not yet" to the shutdown question.
+ *
+ * Dismissing resets the counter, so the same question is not asked again on
+ * the very next round. "Not yet" has to mean something for at least one more
+ * cycle, or the modal becomes a thing the user learns to click through.
+ * `raised: 1` is what resets it: `pipeline.run.record` zeroes the idle count
+ * for a round that raised something and adds one for a round that did not.
+ */
+export function dismissShutdownWith(
+  runtime: Pick<ToolRuntime, 'run'>,
+  offer: Pipeline | null,
+): void {
+  if (offer) runtime.run('pipeline.run.record', { id: offer.id, raised: 1 })
 }
 
 export function usePipelines({
@@ -244,7 +384,7 @@ export function usePipelines({
         text,
         tone,
       }
-      setLog((prev) => (prev.length >= LOG_CAP ? [...prev.slice(1), entry] : [...prev, entry]))
+      setLog((prev) => appendLog(prev, entry))
     },
     [now],
   )
@@ -303,24 +443,8 @@ export function usePipelines({
     if (!llm || !schedule) return
     const tick = () => {
       if (busy.current) return
-      const at = now()
-      /*
-       * Longest-waiting first, not first-in-the-list.
-       *
-       * `find` was wrong here and the way it was wrong is worth keeping: only
-       * one pipeline runs at a time, so taking the first due one every tick
-       * meant the first pipeline in the list ran every round and every other
-       * one starved forever. With three switched on, two of them never ran at
-       * all — which looked exactly like the feature not working, rather than
-       * like a scheduler picking badly. A pipeline that has never run sorts
-       * first, so a newly created one goes next rather than last.
-       */
-      const due = state.current.pipelines
-        .filter((p) => p.enabled && isDue(p.schedule, p.lastRunAt, at, p.idleRounds ?? 0))
-        // A twin waits for the document index, and is skipped rather than
-        // picked: picked, it would win every tick and starve the rest.
-        .filter((p) => kindOf(p) !== 'twin' || state.current.documentsReady)
-        .sort((a, b) => (a.lastRunAt ?? '').localeCompare(b.lastRunAt ?? ''))[0]
+      // Which one, if any, is `nextDue` — switched on, due, longest-waiting.
+      const due = nextDue(state.current.pipelines, now(), state.current.documentsReady)
       if (due) void runRoundRef.current(due)
     }
     // Once immediately, so switching a pipeline on does something visible
@@ -344,39 +468,18 @@ export function usePipelines({
 
   /* -------------------------------- answering ----------------------------- */
 
-  const approve = useCallback(
-    (id: string) => {
-      const result = run('pipeline.proposal.approve', { id })
-      // The failure path writes the reason onto the card in a second commit —
-      // see `pipeline.proposal.fail`. It has to be a second one: the approval
-      // that failed rolled its own transaction back.
-      if (!result.ok) {
-        runtime.run('pipeline.proposal.fail', {
-          id,
-          error: result.errors.map((e) => e.message).join('; '),
-        })
-        return null
-      }
-      return result.output
-    },
-    [run, runtime],
-  )
+  // The fail-mark on a refused approval is `approveWith`.
+  const approve = useCallback((id: string) => approveWith(run, id), [run])
 
   const discard = useCallback((id: string) => void run('pipeline.proposal.discard', { id }), [run])
 
+  // This pipeline's waiting suggestions only, each its own approval:
+  // `approveAllWith`.
   const approveAll = useCallback(
     (pipelineId: string) => {
-      /*
-       * One at a time, not one transaction. They are independent decisions that
-       * happen to have been made together, and a batch that rolls back because
-       * the fourth card's application was deleted would discard three
-       * approvals the user meant. Each is its own journal row and its own undo.
-       */
-      for (const p of state.current.proposals) {
-        if (p.pipelineId === pipelineId && p.status === 'pending') approve(p.id)
-      }
+      approveAllWith(run, state.current.proposals, pipelineId)
     },
-    [approve],
+    [run],
   )
 
   const sweep = useCallback(
@@ -394,14 +497,9 @@ export function usePipelines({
   /* -------------------------------- the toggle ---------------------------- */
 
   const setEnabled = useCallback(
-    (pipeline: Pipeline, enabled: boolean) => {
-      const result = run('scout.pipeline.enable.set', { id: pipeline.id, enabled })
-      // Switching one off mid-round stops the round too; the derived offer
-      // falls away on its own, because a disabled pipeline is not a candidate.
-      // Only a switch that landed: a refused one left the pipeline running.
-      if (result.ok && !enabled && running === pipeline.id) abortInFlight(cancel)
-      return result
-    },
+    // Switching the running one off stops its round too: `setEnabledWith`.
+    (pipeline: Pipeline, enabled: boolean) =>
+      setEnabledWith({ run, running, cancel }, pipeline, enabled),
     [run, running],
   )
 
@@ -416,8 +514,7 @@ export function usePipelines({
   }, [])
 
   const pendingFor = useCallback(
-    (pipelineId: string) =>
-      proposals.filter((p) => p.pipelineId === pipelineId && p.status === 'pending'),
+    (pipelineId: string) => pendingOf(proposals, pipelineId),
     [proposals],
   )
 
@@ -447,13 +544,9 @@ export function usePipelines({
     if (shutdownOffer) run('scout.pipeline.enable.set', { id: shutdownOffer.id, enabled: false })
   }, [run, shutdownOffer])
 
-  /**
-   * Dismissing resets the counter, so the same question is not asked again on
-   * the very next round. "Not yet" has to mean something for at least one more
-   * cycle, or the modal becomes a thing the user learns to click through.
-   */
+  /** Dismissing resets the idle counter — see `dismissShutdownWith`. */
   const dismissShutdown = useCallback(() => {
-    if (shutdownOffer) runtime.run('pipeline.run.record', { id: shutdownOffer.id, raised: 1 })
+    dismissShutdownWith(runtime, shutdownOffer)
   }, [runtime, shutdownOffer])
 
   // One object per change rather than per render: it is a context value, and a

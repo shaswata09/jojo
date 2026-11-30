@@ -34,6 +34,7 @@ import { TODAY } from '@/lib/today'
 import { useUndoable } from '@/lib/undo'
 import { revokeLater } from '@/lib/save-file'
 import { announceRefusal } from '@/components/common/write-result'
+import { saveFileNote } from '@/components/vault/file-note'
 import {
   isPdfHeader,
   noPreviewText,
@@ -126,9 +127,8 @@ export function FileViewer({
    */
   const saveNote = () => {
     const { value, restore } = undoable(() =>
-      // '' rather than omitted: absent means "keep the formatting that is
-      // stored", and clearing every mark off a note has to be savable.
-      updateFile(file.id, { note: noteText || undefined }, noteFormat ?? ''),
+      // The note's formatting always goes with its text; see `saveFileNote`.
+      saveFileNote(updateFile, file.id, noteText, noteFormat),
     )
     // A refused write says so in the tool's words, and the editor stays dirty —
     // "Note saved" over a refusal was the screen claiming a write that never was.

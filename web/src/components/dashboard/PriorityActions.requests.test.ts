@@ -34,8 +34,11 @@ const hookSources = import.meta.glob('../../../../service/kg/react/use-priority.
 }) as Record<string, string>
 const hookSource = Object.values(hookSources)[0] ?? ''
 
-/** The body of `usePriorityActions`, the hook that builds the deck. */
-const hook = /export function usePriorityActions\([\s\S]*$/.exec(hookSource)?.[0] ?? ''
+/**
+ * The body of `priorityActionsOn`, which builds the deck, and of the hook
+ * after it, `usePriorityActions`, which is the call around it.
+ */
+const hook = /export function priorityActionsOn\([\s\S]*$/.exec(hookSource)?.[0] ?? ''
 
 /** The body of `DecisionCard`. */
 const card = /function DecisionCard\([\s\S]*?\n\}\n/.exec(source)?.[0] ?? ''

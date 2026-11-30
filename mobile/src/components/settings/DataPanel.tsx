@@ -22,11 +22,14 @@ import { report } from '@/lib/analytics'
 import { copyExport } from '@/lib/clipboard-export'
 import { forgetDocuments } from '@/lib/documents'
 import {
+  confirmOfferedImport,
   importOutcomeToast,
+  offerPlannedImport,
   pathOfUri,
   pickFailure,
   planImport,
   planImportBase64,
+  type ImportDoors,
   type ImportPlan,
 } from '@/lib/import-backup'
 import { buildPhoneBackup } from '@/lib/phone-backup'
@@ -153,13 +156,19 @@ export function DataPanel() {
   const refuseImport = (description: string) =>
     toast({ title: t('settings.import.refused'), description, tone: 'danger' })
 
-  const offerImport = (planned: ImportPlan) => {
-    if (!planned.ok) {
-      refuseImport(planned.message)
-      return
-    }
-    setImporting(planned.plan)
-  }
+  /*
+   * The panel's three doors, and nothing about which one a plan goes through:
+   * `lib/import-backup.ts` decides that, where a test runs it. A plan that has
+   * only been read is asked about; `apply` is reached from the sheet's confirm
+   * button and nowhere else.
+   */
+  const importDoors = (): ImportDoors => ({
+    refuse: refuseImport,
+    ask: setImporting,
+    apply: applyImport,
+  })
+
+  const offerImport = (planned: ImportPlan) => offerPlannedImport(planned, importDoors())
 
   const onImportFile = async () => {
     try {
@@ -419,9 +428,7 @@ export function DataPanel() {
         }
         confirmLabel={t('settings.import.replace')}
         tone="danger"
-        onConfirm={() => {
-          if (importing !== null) applyImport(importing)
-        }}
+        onConfirm={() => confirmOfferedImport(importing, importDoors())}
       />
     </Panel>
   )

@@ -396,4 +396,47 @@ describe('clone', () => {
     expect(g.degree(app.id)).toBe(0)
     expect(draft.node(org.id)).toBeUndefined()
   })
+
+  /**
+   * The same promise for a store that already HAS links, which is every store
+   * a tool ever runs against. The link indexes are sets inside maps inside
+   * maps; a copy of the outer map alone leaves both snapshots writing to one
+   * set, and a link the draft removed would vanish from the parent's reads
+   * while still sitting in its records.
+   */
+  it('carries every link its parent has, and shares none of them', () => {
+    const app = application('rice')
+    const org = organisation('rice')
+    const read = keyword('read')
+    const research = keyword('research')
+    const g = MutableSnapshot.from(
+      [app, org, read, research],
+      [link(app, 'AT', org), link(read, 'TAGS', app), link(research, 'TAGS', app)],
+    )
+
+    const draft = g.clone()
+    expect(draft.out(app.id)).toEqual(g.out(app.id))
+    expect(draft.in(app.id)).toEqual(g.in(app.id))
+    expect(draft.one(app.id, 'AT', 'organisation')?.id).toBe(org.id)
+    expect(draft.many(app.id, 'TAGS', 'in', 'keyword').map((n) => n.props.name)).toEqual([
+      'read',
+      'research',
+    ])
+    expect(draft.degree(app.id)).toBe(3)
+
+    draft.removeEdge(edgeId(read.id, 'TAGS', app.id))
+    draft.removeEdge(edgeId(app.id, 'AT', org.id))
+    expect(draft.in(app.id).map((e) => e.from)).toEqual([research.id])
+    expect(draft.out(app.id)).toEqual([])
+
+    expect(g.in(app.id).map((e) => e.from)).toEqual([read.id, research.id])
+    expect(g.out(app.id).map((e) => e.rel)).toEqual(['AT'])
+    expect(g.out(read.id).map((e) => e.to)).toEqual([app.id])
+    expect(g.degree(app.id)).toBe(3)
+
+    // And the other way: what the parent does next is not the draft's business.
+    g.removeEdge(edgeId(research.id, 'TAGS', app.id))
+    expect(draft.in(app.id).map((e) => e.from)).toEqual([research.id])
+    expect(draft.out(research.id).map((e) => e.to)).toEqual([app.id])
+  })
 })

@@ -35,7 +35,11 @@ describe('dayOf', () => {
       // on the next Date operation, so leaving it set would make every other
       // test in the package answer in whichever zone happened to be set last —
       // an order dependency that only shows up on someone else's machine.
-      process.env['TZ'] = previous
+      // An unset TZ must go back to unset: assigning `undefined` to an
+      // environment variable stores the string "undefined", which Node then
+      // reads as a zone name it does not know, and answers in UTC.
+      if (previous === undefined) delete process.env['TZ']
+      else process.env['TZ'] = previous
     }
   }
 

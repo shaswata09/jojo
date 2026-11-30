@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DEVICE_LOCALE, LOCALES, localeInfo } from '@jojo/service/core/locale'
+import { DEVICE_LOCALE, localeInfo } from '@jojo/service/core/locale'
 import { SettingRow } from '@/components/ui/Field'
 import { MenuSheet } from '@/components/ui/Menu'
 import { useLocale } from '@/i18n/locale-context'
+import { languageActions } from '@/lib/language-menu'
 
 /**
  * The language picker, as a row that opens a sheet. Each language is named in
@@ -40,21 +41,13 @@ export function LanguageRow() {
         open={open}
         onClose={() => setOpen(false)}
         title={t('language.label')}
-        actions={[
-          {
-            id: DEVICE_LOCALE,
-            label: t('language.system', { name: localeInfo(device).native }),
-            checked: choice === DEVICE_LOCALE,
-            onPress: () => setChoice(DEVICE_LOCALE),
-          },
-          ...LOCALES.map((l) => ({
-            id: l.code,
-            label: l.native,
-            hint: l.english,
-            checked: choice === l.code,
-            onPress: () => setChoice(l.code),
-          })),
-        ]}
+        // Which language a row chooses is `languageActions`' to say, where a
+        // test runs it.
+        actions={languageActions(
+          choice,
+          t('language.system', { name: localeInfo(device).native }),
+          setChoice,
+        )}
       />
     </>
   )

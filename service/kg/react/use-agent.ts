@@ -37,7 +37,7 @@ import type { ChatMessage } from '../core/model-server'
 import type { ApprovalMode, NodeId } from '../core/model'
 import { approvalOf } from '../core/model'
 import { useAgentRun, useAgentRuns } from './agent-runs-context'
-import type { AgentEntry, RunSignal } from './agent-runs'
+import type { AgentEntry, RunSignal, StartOptions } from './agent-runs'
 import { useToolHost } from './use-tool-host'
 
 export type { AgentEntry } from './agent-runs'
@@ -202,42 +202,23 @@ export function useAgent({
       if (id === null) return
 
       runs.start({
-        threadId: id,
+        // What the conversation itself decides — its transcript, its approval
+        // gate, what it is about. Field by field, so `send` keeps depending on
+        // the fields and not on the object the caller built this render.
+        ...threadRunOptions(host, id, {
+          history: thread.history,
+          entries: thread.entries,
+          approval: thread.approval,
+          context: thread.context,
+          focus: thread.focus,
+        }),
         prompt: clean,
-        // The stored transcript, because an exchange only starts once the last
-        // one settled and saved. One run per conversation is what makes that
-        // true rather than hopeful.
-        history: thread.history,
-        /*
-         * The same conversation as ENTRIES, for the registry to start from when
-         * it has never seen this thread. `history` is what the model reads and
-         * was always right; `entries` is what gets written back, and without
-         * this it started empty after a reload and replaced the stored turns
-         * with only the new one. See `agent-runs.ts` `start`.
-         */
-        entries: thread.entries,
         llm,
-        host,
         ...(tools === undefined ? {} : { tools }),
         ...(maxSteps === undefined ? {} : { maxSteps }),
         ...(window === undefined ? {} : { window }),
         ...(chooser === undefined ? {} : { chooser }),
         ...(summariser === undefined ? {} : { summariser }),
-        /*
-         * The conversation's own setting, mapped to what the loop understands.
-         * `manual` is the default a thread gets without choosing, so a person
-         * who never touches this is asked about every write.
-         *
-         * Read from the graph before every call rather than captured here: the
-         * setting can be changed while the run is going — it is the control a
-         * person reaches for to stop an Auto run writing — and it showed the
-         * new mode at once while the run kept the old one to the end
-         * (review 2026-11-17). The mode at send stands in only if the thread
-         * cannot be read.
-         */
-        gate: liveGate(host, id, thread.approval ?? 'manual'),
-        ...(thread.context === undefined ? {} : { context: thread.context }),
-        ...(thread.focus === undefined ? {} : { focus: thread.focus }),
         ...(onCompacted === undefined ? {} : { onCompacted }),
         ...(onSettled ? { onSettled } : {}),
       })
@@ -296,6 +277,69 @@ export function useAgent({
   )
 
   return { entries, busy: run?.busy ?? false, send, stop, clear, undoable }
+}
+
+/**
+ * The conversation as `threadRunOptions` takes it: the five fields of
+ * `UseAgentOptions['thread']` a run is built from. Each is required, and
+ * `undefined` is spelled out, so the hook cannot leave one behind without the
+ * compiler saying so.
+ */
+export type RunThread = {
+  history: readonly ChatMessage[]
+  entries: readonly AgentEntry[]
+  approval: ApprovalMode | undefined
+  context: string | undefined
+  focus: string | undefined
+}
+
+/**
+ * What a run is told about the conversation it belongs to.
+ *
+ * Out of `useAgent`'s `send` so a test can run it. The line that hands the
+ * LIVE approval setting to the loop sat inside that `useCallback`, which
+ * nothing executes (D20): it could be replaced by the mode captured at send —
+ * the 2026-11-17 bug, an Auto run that keeps writing after the person
+ * switches to Manual — with `liveGate` and the loop each still passing their
+ * own tests. `use-agent.test.ts` builds these options against a real
+ * repository and drives a real run through the registry with them.
+ */
+export function threadRunOptions(
+  host: ToolHost,
+  id: NodeId,
+  thread: RunThread,
+): Pick<StartOptions, 'threadId' | 'history' | 'entries' | 'host' | 'gate' | 'context' | 'focus'> {
+  return {
+    threadId: id,
+    // The stored transcript, because an exchange only starts once the last
+    // one settled and saved. One run per conversation is what makes that
+    // true rather than hopeful.
+    history: thread.history,
+    /*
+     * The same conversation as ENTRIES, for the registry to start from when
+     * it has never seen this thread. `history` is what the model reads and
+     * was always right; `entries` is what gets written back, and without
+     * this it started empty after a reload and replaced the stored turns
+     * with only the new one. See `agent-runs.ts` `start`.
+     */
+    entries: thread.entries,
+    host,
+    /*
+     * The conversation's own setting, mapped to what the loop understands.
+     * `manual` is the default a thread gets without choosing, so a person
+     * who never touches this is asked about every write.
+     *
+     * Read from the graph before every call rather than captured here: the
+     * setting can be changed while the run is going — it is the control a
+     * person reaches for to stop an Auto run writing — and it showed the
+     * new mode at once while the run kept the old one to the end
+     * (review 2026-11-17). The mode at send stands in only if the thread
+     * cannot be read.
+     */
+    gate: liveGate(host, id, thread.approval ?? 'manual'),
+    ...(thread.context === undefined ? {} : { context: thread.context }),
+    ...(thread.focus === undefined ? {} : { focus: thread.focus }),
+  }
 }
 
 /**

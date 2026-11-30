@@ -11,7 +11,7 @@ import { report } from '@/lib/analytics'
 import { postingPreview, scoutReading } from '@jojo/service/core/proposal'
 import type { ApprovedJob } from '@jojo/service/core/proposal'
 import { announceRefusal } from '@/components/common/write-result'
-import { approveAllToast, approvedDescription, identityOf } from './scout-approval'
+import { approveAllToast, approvedDescription, identityOf, pendingIdsFor } from './scout-approval'
 import { useAlreadyHave } from './use-already-have'
 import type { FillDraft } from './use-fill-draft'
 import type { PostingPages } from './use-posting-pages'
@@ -99,9 +99,7 @@ export function useProposalActions(
    * once would be a dozen tabs.
    */
   const onApproveAll = (pipelineId: string) => {
-    const ids = engine.proposals
-      .filter((p) => p.pipelineId === pipelineId && p.status === 'pending')
-      .map((p) => p.id)
+    const ids = pendingIdsFor(engine.proposals, pipelineId)
     const results = ids.flatMap((id) => {
       const one = approveOne(id)
       return one ? [one] : []

@@ -469,6 +469,42 @@ describe('null on an optional field', () => {
     const out = repairArgs(schemaOf('keyword.rename'), { id: KW1, name: null })
     expect(out.ok && out.args['name']).toBeNull()
   })
+
+  /*
+   * THE SAME CLEARING NULL, ARRIVING AS TEXT (Q356).
+   *
+   * Arguments that came as a string are decoded and the decode is kept only if
+   * the schema would take it. That check judged the null against the field's
+   * type, so `{"deadline": null} </tool_call>` — valid JSON with a tag after it —
+   * was thrown away whole and the model was told its arguments were "not valid
+   * JSON", while the same object sent parsed was accepted untouched. It failed
+   * closed (nothing written, nobody asked) and cost a round. The check must
+   * never be stricter than the parser it stands in for.
+   */
+  it('still repairs unparsed arguments that carry a clearing null', () => {
+    const tagged = repairArgs(
+      schemaOf('application.update'),
+      `{"id":"${APP}","deadline":null} </tool_call>`,
+    )
+    expect(tagged.ok && tagged.args).toEqual({ id: APP, deadline: null })
+    expect(tagged.repairs.map((r) => r.kind)).toEqual(['trimmed-garbage'])
+
+    const twice = repairArgs(
+      schemaOf('application.update'),
+      JSON.stringify(JSON.stringify({ id: APP, source: null })),
+    )
+    expect(twice.ok && twice.args).toEqual({ id: APP, source: null })
+  })
+
+  it('still drops a null that only means "not sent" when the arguments came as text', () => {
+    // The control for the case above: the two kinds of null stay different.
+    const out = repairArgs(
+      schemaOf('application.update'),
+      `{"id":"${APP}","location":null} </tool_call>`,
+    )
+    expect(out.ok && out.args).toEqual({ id: APP })
+    expect(out.repairs.map((r) => r.kind)).toEqual(['trimmed-garbage', 'dropped-null'])
+  })
 })
 
 describe('enum members', () => {

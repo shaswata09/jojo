@@ -53,4 +53,16 @@ describe('the application detail route', () => {
       /navigate\(\{\s*pathname: applicationsPath\(\),\s*search(\s*:\s*[A-Za-z_$][\w$]*\.search)?\s*,?\s*\}\)/,
     )
   })
+
+  /*
+   * Read as source for the reason above, and for a binding that is nothing but
+   * a literal: with `mode: 'create'` here, Edit on a record opened "New
+   * application" prefilled — saving could not change the record, and "Add
+   * anyway" made a second copy. A text pin, not an executed test.
+   */
+  it('opens the edit form, for the record it is showing, when Edit is pressed', () => {
+    expect(renderSite).toMatch(
+      /onEdit=\{\(id\) =>\s*open\('application', \{\s*mode: 'edit',\s*id,?\s*\}\)\s*\}/,
+    )
+  })
 })

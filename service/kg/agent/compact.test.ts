@@ -220,7 +220,11 @@ describe('compactionMessages — what the summariser is shown', () => {
     // The type is the contract. A caller has to go through `summarisable` (or
     // build assistant messages by hand) to reach this function at all.
     // @ts-expect-error — a user message is not Summarisable
-    compactionMessages([user('hi')])
+    const refused = () => compactionMessages([user('hi')])
+    // The assertion is the line above, and the type-check makes it: if a user
+    // message became acceptable, `@ts-expect-error` would itself be the error.
+    // This only marks the test as asserting something (`requireAssertions`).
+    expect(refused).toBeTypeOf('function')
   })
 
   it('asks for the four slots, by name and in order', () => {

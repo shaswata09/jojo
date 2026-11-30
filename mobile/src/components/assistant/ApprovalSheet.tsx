@@ -8,6 +8,7 @@ import { useAgentRuns, useWaitingRuns } from '@jojo/service/react/agent-runs-con
 import { useThreads } from '@jojo/service/react/use-threads'
 import { space } from '@/theme/tokens'
 import { report } from '@/lib/analytics'
+import { approvalHandlers } from '@/lib/approval-answer'
 
 /**
  * Answers a destructive step from wherever the person happens to be.
@@ -45,12 +46,16 @@ export function ApprovalSheet() {
    */
   const detail = step === undefined ? null : proposalDetail(JSON.stringify(step.args ?? {}))
 
+  /*
+   * Which exit answers what is `approvalHandlers`' to say, where a test runs
+   * it: closing the sheet — a swipe, the backdrop, Back — is a no.
+   */
+  const answer = approvalHandlers(runs, run, step?.destructive === true, report)
+
   return (
     <Sheet
       open={run !== undefined && step !== undefined}
-      onClose={() => {
-        if (run) runs.decide(run.threadId, false)
-      }}
+      onClose={answer.onDismiss}
       title={step?.title ?? ''}
       description={
         named?.title === undefined
@@ -59,29 +64,8 @@ export function ApprovalSheet() {
       }
       footer={
         <>
-          <Button
-            label={t('trace.dont')}
-            variant="ghost"
-            size="md"
-            onPress={() => {
-              if (run) runs.decide(run.threadId, false)
-              void report('assistant_tool_decided', {
-                decision: 'declined',
-                destructive: step?.destructive === true,
-              })
-            }}
-          />
-          <Button
-            label={t('trace.allow')}
-            size="md"
-            onPress={() => {
-              if (run) runs.decide(run.threadId, true)
-              void report('assistant_tool_decided', {
-                decision: 'approved',
-                destructive: step?.destructive === true,
-              })
-            }}
-          />
+          <Button label={t('trace.dont')} variant="ghost" size="md" onPress={answer.onDecline} />
+          <Button label={t('trace.allow')} size="md" onPress={answer.onAllow} />
         </>
       }
     >

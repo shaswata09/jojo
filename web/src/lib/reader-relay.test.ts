@@ -580,6 +580,133 @@ describe('which loopback server each relay may reach', () => {
 })
 
 /**
+ * The same two pins, by RUNNING the handlers rather than reading them.
+ *
+ * The tests above find `sameLoopbackServer(…)` in each handler's text, which a
+ * handler that calls it and then ignores the answer — or joins it to the
+ * loopback check with the wrong operator — still satisfies. Here the real
+ * `onMcpLink` and `onReadDocument` are called with a `fetch` that would answer
+ * anything, and what matters is whether it was ever asked.
+ */
+describe('what each loopback relay actually fetches', () => {
+  type Answer = { ok: boolean; status: number; text: string; reason?: string }
+  type Verb = (message: unknown, sendResponse: (answer: Answer) => void) => Promise<void>
+
+  /** One call of a real verb. `saved` is the popup's routing, as stored. */
+  async function ask(verb: unknown, request: unknown, saved?: unknown) {
+    const fetched: string[] = []
+    vi.stubGlobal('chrome', {
+      storage: { local: { get: async () => ({ 'jojo.routing': saved }) } },
+    })
+    vi.stubGlobal('fetch', async (input: string) => {
+      fetched.push(input)
+      return { ok: true, status: 200, text: async () => 'answered' }
+    })
+    const answers: Answer[] = []
+    await (verb as Verb)({ request }, (answer) => answers.push(answer))
+    expect(answers).toHaveLength(1)
+    return { fetched, answer: answers[0] as Answer }
+  }
+
+  const get = (url: string) => ({ url, method: 'GET', headers: {} })
+  const ANSWERED = { ok: true, status: 200, text: 'answered' }
+
+  it('relays the link to jojo-bridge’s port, in any loopback spelling', async () => {
+    for (const url of [
+      'http://127.0.0.1:3002/tab/hello',
+      'http://localhost:3002/tab/next',
+      'http://[::1]:3002/tab/reply',
+    ]) {
+      const { fetched, answer } = await ask(onMcpLink, get(url))
+      expect(fetched, url).toEqual([url])
+      expect(answer, url).toEqual(ANSWERED)
+    }
+  })
+
+  it('relays the link to no other port on this machine', async () => {
+    for (const url of [
+      // A dev server, a database console, the document reader, port 80.
+      'http://127.0.0.1:8080/x',
+      'http://localhost:5432/',
+      'http://127.0.0.1:3001/mcp',
+      'http://127.0.0.1/tab/hello',
+      'http://localhost:30020/tab/hello',
+    ]) {
+      const { fetched, answer } = await ask(onMcpLink, get(url))
+      expect(fetched, url).toEqual([])
+      expect(answer.ok, url).toBe(false)
+      expect(answer.reason, url).toContain(JOJO_BRIDGE_ADDRESS as string)
+    }
+  })
+
+  it('relays the link to nothing that is not this machine, whatever the port', async () => {
+    for (const url of [
+      'http://evil.example:3002/tab/next',
+      'http://127.0.0.1.evil.example:3002/tab/next',
+      'http://192.168.1.20:3002/tab/next',
+      'https://127.0.0.1:3002/tab/next',
+      'https://example.com/',
+      'not an address',
+      '',
+    ]) {
+      const { fetched, answer } = await ask(onMcpLink, get(url))
+      expect(fetched, url).toEqual([])
+      expect(answer.ok, url).toBe(false)
+    }
+    // A message with no request at all, or an address that is not a string.
+    expect((await ask(onMcpLink, undefined)).fetched).toEqual([])
+    expect((await ask(onMcpLink, { url: 3002 })).fetched).toEqual([])
+  })
+
+  it('relays a read to the reader address saved in the extension, and the default when none is', async () => {
+    const byDefault = await ask(onReadDocument, get('http://localhost:3001/mcp'))
+    expect(byDefault.fetched).toEqual(['http://localhost:3001/mcp'])
+    expect(byDefault.answer).toEqual(ANSWERED)
+
+    const moved = { reader: { endpoint: 'http://127.0.0.1:4100/mcp' } }
+    const saved = await ask(onReadDocument, get('http://localhost:4100/mcp'), moved)
+    expect(saved.fetched).toEqual(['http://localhost:4100/mcp'])
+    // …and the default port is then just another port on this machine.
+    const old = await ask(onReadDocument, get('http://127.0.0.1:3001/mcp'), moved)
+    expect(old.fetched).toEqual([])
+    expect(old.answer.reason).toContain('http://127.0.0.1:4100/mcp')
+  })
+
+  it('relays a read to no other port on this machine, and nowhere off it', async () => {
+    for (const url of [
+      'http://127.0.0.1:3002/mcp',
+      'http://localhost:8080/admin',
+      'http://127.0.0.1:5432/',
+    ]) {
+      const { fetched, answer } = await ask(onReadDocument, get(url))
+      expect(fetched, url).toEqual([])
+      expect(answer.ok, url).toBe(false)
+      expect(answer.reason, url).toContain('reader address saved in it')
+    }
+    for (const url of ['http://evil.example:3001/mcp', 'https://127.0.0.1:3001/mcp', '']) {
+      const { fetched, answer } = await ask(onReadDocument, get(url))
+      expect(fetched, url).toEqual([])
+      expect(answer.reason, url).toContain('has to be on this machine')
+    }
+  })
+
+  it('relays no read at all once the document reader is switched off', async () => {
+    const { fetched, answer } = await ask(onReadDocument, get('http://127.0.0.1:3001/mcp'), {
+      reader: { enabled: false },
+    })
+    expect(fetched).toEqual([])
+    expect(answer.reason).toContain('switched off')
+  })
+
+  it('keeps the link working with the document reader switched off', async () => {
+    const { fetched } = await ask(onMcpLink, get('http://127.0.0.1:3002/tab/hello'), {
+      reader: { enabled: false },
+    })
+    expect(fetched).toEqual(['http://127.0.0.1:3002/tab/hello'])
+  })
+})
+
+/**
  * The scan's budget, derived from the worker's worst case rather than guessed.
  *
  * The page gave a scan 40 s while the worker could spend 25 s loading, 2.5 s

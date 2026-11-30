@@ -30,7 +30,8 @@ import type {
 import { SOURCES, STAGE_LABEL, STAGE_VALUES } from '../core/model'
 import { useGraph, useKg } from './kg-context'
 import { useRun } from './use-tool'
-import { asNull, asText, nothingToRestore, present } from './patch'
+import { asNull, asText, present } from './patch'
+import { restoreOf } from './use-vault'
 
 /**
  * `lastAction` and `daysAgo` are stamped by `add`, so a caller never has to.
@@ -366,7 +367,7 @@ export function useApplications() {
   const remove = useCallback(
     (id: string) => {
       const result = run('application.delete', { id })
-      return { restore: (result.ok && result.undo) || nothingToRestore }
+      return { restore: restoreOf(result) }
     },
     [run],
   )

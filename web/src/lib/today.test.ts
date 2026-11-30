@@ -179,16 +179,12 @@ describe('the pinned day', () => {
      * is no event to correct it. (The 23-hour day is only an hour late, which is
      * untidy rather than wrong.)
      */
+    // Every suite runs in America/Chicago (Q361), which has a 25-hour day in
+    // 2026. In UTC there is none and this test used to return early, so CI —
+    // which runs in UTC — never once ran what follows.
     const start = longDayIn(2026)
-    if (start === null) {
-      // UTC, Tokyo, Kiritimati: every day is twenty-four hours and nothing here
-      // can tell the two schedulings apart. Said out loud rather than passing
-      // silently — this test is real only where the zone makes it real.
-      expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(
-        new Date(2026, 6, 1).getTimezoneOffset(),
-      )
-      return
-    }
+    expect(start).not.toBeNull()
+    if (start === null) return
 
     vi.useFakeTimers()
     vi.setSystemTime(start)

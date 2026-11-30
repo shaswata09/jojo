@@ -12,22 +12,17 @@ import {
   CircleHelp,
   ClipboardList,
   CornerDownLeft,
-  ExternalLink,
   FileText,
   LayoutDashboard,
-  Link2,
   Pencil,
   Plus,
   Radar,
-  Radio,
   Settings,
   Share2,
   SlidersHorizontal,
   Tag,
-  TextQuote,
   Trash2,
   UserRound,
-  Users,
   Waypoints,
   Wrench,
 } from 'lucide-react'
@@ -80,16 +75,8 @@ import { useLabels } from '@/lib/labels-context'
 import { PROFILE_PLACES, SEARCH_PLACES, SETTINGS_PLACES, placeById } from '@/lib/search-places'
 import type { Place, PlaceGroup } from '@/lib/search-places'
 import { useDomain } from '@/i18n/domain'
-
-type Result = {
-  id: string
-  label: string
-  detail?: string
-  icon: LucideIcon
-  to: string
-  /** Extra text matched against but not displayed. */
-  keywords?: string
-}
+import { scoutResults, vaultResults } from '@/components/layout/search-rows'
+import type { Result } from '@/components/layout/search-rows'
 
 /** What someone types when they want a guide page but do not know its name. */
 const GUIDE_KEYWORDS: Record<GuidePage, string> = {
@@ -564,42 +551,7 @@ function PaletteBody({
   const vaultRows: Result[] = useMemo(() => {
     void language
     const tab = (tool: string) => tAny(`pages:vault.tools.${tool}`)
-    return [
-      ...links.map((l) => ({
-        id: `vl-${l.id}`,
-        label: l.title,
-        detail: `${tab('links')} · ${l.url}`,
-        icon: Link2,
-        to: vaultPath({ tool: 'links', focus: l.id }),
-        keywords: `${l.category} ${l.note ?? ''}`,
-      })),
-      ...files.map((f) => ({
-        id: `vf-${f.id}`,
-        label: f.name,
-        detail: `${tab('files')} · ${f.bucket} · ${f.size}`,
-        icon: FileText,
-        to: vaultPath({ tool: 'files', focus: f.id }),
-        keywords: `${f.kind} ${f.note ?? ''}`,
-      })),
-      ...snippets.map((s) => ({
-        id: `vs-${s.id}`,
-        label: s.title,
-        detail: `${tab('snippets')} · ${s.tag}`,
-        icon: TextQuote,
-        to: vaultPath({ tool: 'snippets', focus: s.id }),
-        // The body, capped: a snippet is found by a phrase in it, and a
-        // ten-paragraph statement is not worth matching every keystroke against.
-        keywords: s.body.slice(0, 400),
-      })),
-      ...people.map((p) => ({
-        id: `vp-${p.id}`,
-        label: p.name,
-        detail: [tab('people'), p.role, p.affiliation].filter(Boolean).join(' · '),
-        icon: Users,
-        to: vaultPath({ tool: 'people', focus: p.id }),
-        keywords: `${p.email ?? ''} ${p.note ?? ''}`,
-      })),
-    ]
+    return vaultResults({ links, files, snippets, people }, tab)
   }, [links, files, snippets, people, tAny, language])
 
   /*
@@ -609,31 +561,7 @@ function PaletteBody({
   const { pipelines, matches, postings } = scout
   const scoutRows: Result[] = useMemo(() => {
     void language
-    return [
-      ...pipelines.map((p) => ({
-        id: `sp-${p.id}`,
-        label: p.name,
-        detail: `${tAny('scout:pipelines.title')} · ${p.source}`,
-        icon: Radio,
-        to: scoutPath({ focus: { kind: 'pipeline', id: p.id } }),
-        keywords: `${p.filter} ${p.schedule}`,
-      })),
-      ...matches.map((m) => ({
-        id: `sm-${m.id}`,
-        label: m.role,
-        detail: `${tAny('scout:matches.title')} · ${m.detail}`,
-        icon: Radar,
-        to: scoutPath({ focus: { kind: 'match', id: m.id } }),
-      })),
-      ...postings.map((p) => ({
-        id: `sv-${p.id}`,
-        label: p.title,
-        detail: [p.org, p.location, p.url].filter(Boolean).join(' · '),
-        icon: ExternalLink,
-        to: scoutPath({ focus: { kind: 'posting', id: p.id } }),
-        keywords: p.summary?.slice(0, 400) ?? '',
-      })),
-    ]
+    return scoutResults({ pipelines, matches, postings }, tAny)
   }, [pipelines, matches, postings, tAny, language])
 
   /*

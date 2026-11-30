@@ -151,8 +151,9 @@ describe('a snippet toast fired while the editor is elsewhere (webui-2)', () => 
   it('moves the editor’s baseline with a move and its Undo, so neither reads as unsaved', () => {
     const move = code.slice(code.indexOf('const onMove'), code.indexOf('const onDelete'))
     expect(move).toMatch(/setClean\(\(prev\) => \(prev \? \{ \.\.\.prev, tag \} : prev\)\)/)
-    expect(move).toMatch(/refile\(next\)/)
-    expect(move).toMatch(/refile\(before\)/)
+    // The two calls, after the move and after its Undo, are `moveSnippet`'s and
+    // are executed in `snippet-move.test.ts`; the tool hands its refile over.
+    expect(move).toMatch(/moveSnippet\(\s*\{[\s\S]*?refile: \(tag\) => \{/)
   })
 })
 

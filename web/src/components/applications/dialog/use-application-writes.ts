@@ -4,7 +4,7 @@ import type {
   Errors,
   FormState,
 } from '@/components/applications/dialog/form-state'
-import { deadlineWrite, refusalOf } from '@/components/applications/dialog/form-state'
+import { deadlineWrite, refusalOf, saveWrites } from '@/components/applications/dialog/form-state'
 import { STAGE_LABEL, displayName } from '@jojo/service/core/model'
 import type { Application, RoleTag } from '@jojo/service/core/model'
 import { useApplications } from '@jojo/service/react/use-applications'
@@ -237,11 +237,7 @@ export function useApplicationWrites({
     // now resolve to the same node (D14), so that call cleared the keywords
     // this one had just set.
     const { value: result, restore } = undoable(() =>
-      applications.update(
-        current.id,
-        { ...fields, lastAction },
-        { keywords, ...(deadline === undefined ? {} : { deadline }) },
-      ),
+      applications.update(current.id, { ...fields, lastAction }, saveWrites(keywords, deadline)),
     )
     // The tool's answer decides the toast. It used to be thrown away, so a
     // refused edit ("Cannot be blank.") closed the dialog under "Changes saved".

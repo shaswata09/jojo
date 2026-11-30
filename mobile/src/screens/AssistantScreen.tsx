@@ -17,6 +17,7 @@ import {
   useThreads,
 } from '@jojo/service/react/use-threads'
 import { useApplications } from '@/lib/store-context'
+import { approvalOf } from '@jojo/service/core/model'
 import type { NodeId } from '@jojo/service/core/model'
 import { ThreadBar } from '@/components/assistant/ThreadBar'
 import { ThreadListSheet } from '@/components/assistant/ThreadListSheet'
@@ -319,7 +320,13 @@ function AgentScreen() {
       entries: stored,
       history,
       ...(active?.context === undefined ? {} : { context: active.context }),
-      approval: active?.approval ?? 'manual',
+      /*
+       * The mode this turn is sent under, by the service's one reading of a
+       * conversation's mode (`approvalOf`): no conversation yet, or one that
+       * never chose, is Manual — asked before every write. No default is
+       * spelled here, so the phone cannot come to disagree with it.
+       */
+      approval: approvalOf(active ?? {}),
       ...(focus === undefined ? {} : { focus }),
     },
   })

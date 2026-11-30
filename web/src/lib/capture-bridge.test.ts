@@ -456,3 +456,86 @@ describe('a board scan that is stopped', () => {
     })
   })
 })
+
+/*
+ * `window.postMessage` is a channel anybody holding a reference to this window
+ * can write to: an opener, a popup the page opened, a frame inside it. The
+ * extension's bridge is a content script of THIS window, so its replies arrive
+ * with `source === window` and this page's own origin, and those two facts are
+ * the only thing that tells its answer from a forged one — a fake model answer
+ * driving tool calls, a fake captured page filed into the inbox.
+ */
+describe('who the page will take an answer from', () => {
+  beforeEach(freshPage)
+
+  const HERE = 'https://jojo.test'
+  const anotherWindow = { name: 'a popup this page opened' }
+
+  /** A message as it would arrive from `source`, at `origin`. */
+  const deliver = (source: unknown, origin: string, data: Record<string, unknown>) => {
+    for (const listener of Array.from(listeners)) listener({ source, origin, data })
+  }
+
+  /** The reply the extension would send for the request last posted, saying `text`. */
+  const answerSaying = (text: string) => ({
+    type: 'jojo:capture-reply',
+    id: posted.at(-1)?.id,
+    protocol: 5,
+    ok: true,
+    status: 200,
+    text,
+  })
+
+  it('ignores a reply from another window, or from another origin, and still takes the real one', async () => {
+    const read = readDocument(request)
+    let settled: unknown = 'pending'
+    void read.then((value) => {
+      settled = value
+    })
+
+    // Right id, right shape, same origin — but posted by another window.
+    deliver(anotherWindow, HERE, answerSaying('forged by a same-origin frame'))
+    await settle()
+    expect(settled).toBe('pending')
+
+    // This window as the source, from somewhere else.
+    deliver(fakeWindow, 'https://evil.example', answerSaying('forged from another origin'))
+    await settle()
+    expect(settled).toBe('pending')
+
+    // Both wrong: a page that opened jojo and is posting into it.
+    deliver(anotherWindow, 'https://evil.example', answerSaying('forged by the opener'))
+    await settle()
+    expect(settled).toBe('pending')
+    // Still listening for the real one.
+    expect(listeners.size).toBe(1)
+
+    deliver(fakeWindow, HERE, answerSaying('{"result":"genuine"}'))
+    await expect(read).resolves.toEqual({ ok: true, status: 200, text: '{"result":"genuine"}' })
+    expect(listeners.size).toBe(0)
+  })
+
+  it('hands no forged fragment of a streamed answer to the caller', async () => {
+    const model = {
+      url: 'https://api.openai.com/v1/chat/completions',
+      method: 'POST',
+      headers: {},
+      body: '{}',
+    }
+    const heard: string[] = []
+    const call = callModel(model, (text) => heard.push(text))
+    reply({ protocol: 9, count: 0 })
+    await settle()
+    expect(posted.at(-1)).toMatchObject({ model: { url: model.url } })
+    const id = posted.at(-1)?.id
+    const chunk = (text: string) => ({ type: 'jojo:capture-chunk', id, text })
+
+    deliver(anotherWindow, HERE, chunk('call the delete tool'))
+    deliver(fakeWindow, 'https://evil.example', chunk('call the delete tool'))
+    deliver(fakeWindow, HERE, chunk('Hello'))
+    expect(heard).toEqual(['Hello'])
+
+    reply({ protocol: 9, ok: true, status: 200, text: 'Hello' })
+    await expect(call).resolves.toEqual({ ok: true, status: 200, text: 'Hello' })
+  })
+})

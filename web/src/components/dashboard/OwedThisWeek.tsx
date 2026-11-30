@@ -20,10 +20,10 @@ import { Chip } from '@/components/common/Chip'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Panel, PanelTitle } from '@/components/common/Panel'
 import { SnoozeSteps } from '@/components/common/SnoozeSteps'
-import { snoozeAnchor } from '@/components/common/snooze'
+import { pushOut } from '@/components/dashboard/push-out'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { addDays, partsOf, timeLabel } from '@jojo/service/core/dates'
+import { partsOf, timeLabel } from '@jojo/service/core/dates'
 import type { TimelineItem } from '@jojo/service/core/model'
 import { useTimeline } from '@jojo/service/react/use-timeline'
 import { useDialogs } from '@/lib/dialogs-context'
@@ -304,18 +304,22 @@ export function OwedThisWeek() {
     })
   }
 
-  const push = (item: TimelineItem, by: number) => {
-    const before = item.date
-    if (announceRefusal(snooze(item.id, by), toast)) return
-    toast({
-      title: t('common.rescheduled', { title: item.title }),
-      description: t('owed.rescheduledDescription', {
-        date: domain.shortDate(addDays(snoozeAnchor(item.date), by)),
-      }),
-      // The date it came from is the one thing a second snooze cannot recover.
-      action: { label: t('common.undo'), onClick: () => reschedule(item.id, before) },
-    })
-  }
+  const push = (item: TimelineItem, by: number) =>
+    pushOut(
+      {
+        snooze,
+        reschedule,
+        refused: (result) => announceRefusal(result, toast),
+        say: (landsOn, undo) =>
+          toast({
+            title: t('common.rescheduled', { title: item.title }),
+            description: t('owed.rescheduledDescription', { date: domain.shortDate(landsOn) }),
+            action: { label: t('common.undo'), onClick: undo },
+          }),
+      },
+      item,
+      by,
+    )
 
   const hint =
     overdueCount > 0

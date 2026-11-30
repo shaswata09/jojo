@@ -30,6 +30,8 @@ const fake = vi.hoisted(() => ({
   writeDelay: 0,
   /** When set, `list` answers this instead of asking the store. */
   listAnswer: null as unknown,
+  /** Told each path as it is about to be trashed: a place for a test to interleave. */
+  onTrash: null as ((path: string) => void) | null,
 }))
 
 vi.mock('@/lib/report-error', () => ({ reportError: () => {} }))
@@ -55,7 +57,10 @@ vi.mock('@/kg/storage/idb-file-store', async () => ({
       await new Promise((resolve) => setTimeout(resolve, fake.writeDelay))
       return fake.store.write(path, data)
     },
-    trash: (path: string) => fake.store.trash(path),
+    trash: (path: string) => {
+      fake.onTrash?.(path)
+      return fake.store.trash(path)
+    },
   }),
 }))
 
@@ -67,6 +72,7 @@ beforeEach(() => {
   fake.trashDelay = 0
   fake.writeDelay = 0
   fake.listAnswer = null
+  fake.onTrash = null
 })
 
 async function load(files: Record<string, Uint8Array> = {}, trash: readonly string[] = []) {
@@ -214,5 +220,59 @@ describe('a document listing that failed (races-2)', () => {
     expect(await mod.vaultBlobStore.get('f1')).not.toBeNull()
     expect(mod.blobIndex.getSnapshot()).toMatchObject({ failed: false, blocked: false })
     expect(mod.vaultBlobStore.has('f1')).toBe(true)
+  })
+})
+
+/*
+ * The sweep decides from a listing and then awaits its way through it — a stat
+ * and a move per document. A record committed during those awaits (an upload
+ * finishing, another tab's write landing) names a document the plan still has
+ * down as an orphan, so each one is asked about again at the moment it would
+ * be moved.
+ */
+describe('a record that arrives while the sweep is running', () => {
+  it('leaves a document alone once a record names it, though the plan had it as an orphan', async () => {
+    const paths = { A: blobPath('A', 'old.pdf'), B: blobPath('B', 'cv.pdf') }
+    const mod = await load({ [paths.A]: bytes('a'), [paths.B]: bytes('cv') })
+    const store = records([])
+
+    // Whichever orphan the sweep moves first, the OTHER one's record commits
+    // at that moment — after the plan, before the sweep reaches it.
+    const moved: string[] = []
+    let arrived: 'A' | 'B' | null = null
+    fake.onTrash = (path) => {
+      moved.push(path)
+      if (arrived !== null) return
+      arrived = path === paths.A ? 'B' : 'A'
+      store.commit([arrived])
+    }
+
+    mod.bindRecords(store, true)
+    await vi.waitFor(() => expect(moved.length).toBeGreaterThan(0))
+    // Long enough for the sweep to have finished with both.
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 2))
+
+    const kept = arrived ?? 'A'
+    const gone = kept === 'A' ? 'B' : 'A'
+    expect(moved).toEqual([paths[gone]])
+    expect(mod.vaultBlobStore.has(kept)).toBe(true)
+    expect(mod.vaultBlobStore.has(gone)).toBe(false)
+    expect(Object.keys(fake.store.snapshot())).toContain(paths[kept])
+    const file = await mod.vaultBlobStore.get(kept)
+    expect(file === null ? null : text(new Uint8Array(await file.arrayBuffer()))).toBe(
+      kept === 'A' ? 'a' : 'cv',
+    )
+  })
+
+  it('does move both when no record arrives for either', async () => {
+    const paths = [blobPath('A', 'old.pdf'), blobPath('B', 'cv.pdf')]
+    const mod = await load({ [paths[0] ?? '']: bytes('a'), [paths[1] ?? '']: bytes('cv') })
+    const moved: string[] = []
+    fake.onTrash = (path) => moved.push(path)
+    mod.bindRecords(records([]), true)
+    await vi.waitFor(() => expect(moved.length).toBe(2))
+    expect([...moved].sort()).toEqual([...paths].sort())
+    await vi.waitFor(() => expect(mod.vaultBlobStore.has('B')).toBe(false))
+    expect(mod.vaultBlobStore.has('A')).toBe(false)
   })
 })

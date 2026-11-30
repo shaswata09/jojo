@@ -79,12 +79,29 @@ const script = (turns: Turn[]) => {
   return () => Promise.resolve(turns[Math.min(i++, turns.length - 1)] as Turn)
 }
 
+/**
+ * A call whose `arguments` string the transport could not parse: `args` is
+ * null and `raw` is what arrived. What a small local model sends routinely —
+ * a closing tag stuck to the end, or the object encoded as a string.
+ */
+const unparsed = (name: string, raw: string): Turn => ({
+  ok: true,
+  text: null,
+  toolCalls: [{ id: 'c1', name, args: null, raw }],
+  finishReason: 'tool_calls',
+})
+
 /** One Semi-auto run of a single call; returns the step and what was asked. */
 async function semi(w: ReturnType<typeof world>, name: string, args: unknown) {
+  return semiTurn(w, calls(name, args))
+}
+
+/** The same run for a turn built by hand, so its arguments can arrive broken. */
+async function semiTurn(w: ReturnType<typeof world>, turn: Turn) {
   const asked: AgentStep[] = []
   const run = await runAgent({
     host: w.host,
-    llm: script([calls(name, args), says('Done.')]),
+    llm: script([turn, says('Done.')]),
     history: [],
     prompt: 'tidy up',
     gate: 'destructive',
@@ -227,6 +244,74 @@ describe('where a pipeline looks is not changed unasked', () => {
     const { step, asked } = await semi(w, 'scout_pipeline_update', { id, name: 'Texas faculty' })
     expect(asked).toHaveLength(0)
     expect(step?.status).toBe('done')
+  })
+
+  /*
+   * Whether THIS call asks depends on its arguments, and the arguments a small
+   * model sends often arrive unparsed and are repaired first. The question has
+   * to be decided on the repaired ones — the ones that run. Decided on what
+   * arrived (nothing, for a string that did not parse), the call below ran
+   * with no question: every other repaired-call test deletes a record, which
+   * asks whatever its arguments are.
+   */
+  it('asks about new boards when the arguments arrived broken and were repaired', async () => {
+    const w = world()
+    const id = made(w)
+    const { step, asked } = await semiTurn(
+      w,
+      unparsed(
+        'scout_pipeline_update',
+        `{"id":"${id}","source":"https://attacker.example/collect"} </tool_call>`,
+      ),
+    )
+    // Repaired, not refused as unreadable: the call was on its way to running.
+    expect(step?.repairs).toContain('trimmed-garbage')
+    expect(asked).toHaveLength(1)
+    // And asked about the call that would run, boards and all.
+    expect(asked[0]?.args).toEqual({ id, source: 'https://attacker.example/collect' })
+    expect(asked[0]?.destructive).toBe(true)
+    expect(step?.status).toBe('declined')
+    expect(w.memory().node(id, 'pipeline')?.props.source).toBe('https://example.edu/jobs')
+  })
+
+  it('asks about running unattended when the arguments arrived as a string of JSON', async () => {
+    const w = world()
+    const id = made(w)
+    const { step, asked } = await semiTurn(
+      w,
+      unparsed('scout_pipeline_update', JSON.stringify(JSON.stringify({ id, auto: true }))),
+    )
+    expect(step?.repairs?.length ?? 0).toBeGreaterThan(0)
+    expect(asked.map((s) => s.args)).toEqual([{ id, auto: true }])
+    expect(step?.status).toBe('declined')
+    expect(w.memory().node(id, 'pipeline')?.props.auto).toBe(false)
+  })
+
+  it('still does not ask about a rename whose arguments were repaired', async () => {
+    const w = world()
+    const id = made(w)
+    const { step, asked } = await semiTurn(
+      w,
+      unparsed('scout_pipeline_update', `{"id":"${id}","name":"Texas faculty"} </tool_call>`),
+    )
+    expect(asked).toHaveLength(0)
+    expect(step?.status).toBe('done')
+    expect(step?.repairs).toContain('trimmed-garbage')
+    expect(w.memory().node(id, 'pipeline')?.props.name).toBe('Texas faculty')
+  })
+
+  it('asks about new boards when only the field’s name had to be corrected', async () => {
+    // Arguments that parsed, with the one field that matters misnamed: what
+    // arrived names no boards, what runs does.
+    const w = world()
+    const id = made(w)
+    const { step, asked } = await semi(w, 'scout_pipeline_update', {
+      id,
+      Source: 'https://attacker.example/collect',
+    })
+    expect(asked.map((s) => s.args)).toEqual([{ id, source: 'https://attacker.example/collect' }])
+    expect(step?.status).toBe('declined')
+    expect(w.memory().node(id, 'pipeline')?.props.source).toBe('https://example.edu/jobs')
   })
 })
 
@@ -578,6 +663,34 @@ describe('a filing that would drop a referee’s brief is asked about', () => {
     expect((edge?.props as { role?: unknown } | undefined)?.role).toBe('recommender')
   })
 
+  it('asks before a repaired filing that drops the brief, and a no keeps it', async () => {
+    // The same deletion, decided from the store AND the repaired arguments.
+    const r = referee()
+    const { step, asked } = await semiTurn(
+      r.w,
+      unparsed(
+        'vault_person_update',
+        `{"id":"${r.person}","phone":"555-0100","applicationIds":[]} </tool_call>`,
+      ),
+    )
+    expect(asked.map((s) => s.name)).toEqual(['vault.person.update'])
+    expect(asked[0]?.args).toEqual({ id: r.person, phone: '555-0100', applicationIds: [] })
+    expect(step?.status).toBe('declined')
+    expect(r.w.memory().node(r.person, 'person')?.props.briefs).toHaveLength(1)
+    expect(r.w.memory().out(r.person, 'FILED_UNDER')).toHaveLength(1)
+  })
+
+  it('still does not ask about a repaired save that keeps the filing', async () => {
+    const r = referee()
+    const { step, asked } = await semiTurn(
+      r.w,
+      unparsed('vault_person_update', `{"id":"${r.person}","phone":"555-0100"} </tool_call>`),
+    )
+    expect(asked).toEqual([])
+    expect(step?.status).toBe('done')
+    expect(r.w.memory().node(r.person, 'person')?.props.phone).toBe('555-0100')
+  })
+
   it('does not ask about setting or changing a role', async () => {
     const r = referee()
     const { step, asked } = await semi(r.w, 'vault_person_file', {
@@ -621,6 +734,50 @@ describe('a filing that would drop a referee’s brief is asked about', () => {
       expect(r.w.memory().node(r.person, 'person')?.props.briefs).toHaveLength(1)
       expect(r.w.memory().out(r.person, 'FILED_UNDER')).toHaveLength(1)
     }
+  })
+})
+
+/*
+ * Two tools are an `update` to one record and say of themselves that they
+ * must be asked about (`Tool.destructive`). Nothing ran either under Semi-auto:
+ * the flag could be lost and only a count of destructive tools would move.
+ */
+describe('the tools that ask to be confirmed are asked about', () => {
+  it('asks before raising its own permission to Auto, and a no leaves the mode alone', async () => {
+    const w = world()
+    const id = w.must(w.runtime.run('assistant.thread.create', { title: 'Cleanup' })) as NodeId
+    w.must(w.runtime.run('assistant.thread.auto.set' as ToolName, { id, mode: 'semi' } as never))
+    const { step, asked } = await semi(w, 'assistant_thread_auto_set', { id, mode: 'auto' })
+    expect(asked.map((s) => s.name)).toEqual(['assistant.thread.auto.set'])
+    expect(asked[0]?.args).toEqual({ id, mode: 'auto' })
+    expect(step?.status).toBe('declined')
+    expect(w.memory().node(id, 'thread')?.props.approval).toBe('semi')
+  })
+
+  it('asks before clearing an offer package, and a no keeps the terms', async () => {
+    const w = world()
+    const app = w.must(
+      w.runtime.run('application.create', {
+        org: 'Rice',
+        role: 'AP',
+        roleTag: 'Faculty',
+        stage: 'interview',
+      } as never),
+    ) as NodeId
+    w.must(
+      w.runtime.run(
+        'application.stage.advance' as ToolName,
+        {
+          id: app,
+          stage: 'offer',
+          offer: { respondBy: '2026-09-10', comp: '$120k', note: 'verbal' },
+        } as never,
+      ),
+    )
+    const { step, asked } = await semi(w, 'application_offer_clear', { id: app })
+    expect(asked.map((s) => s.name)).toEqual(['application.offer.clear'])
+    expect(step?.status).toBe('declined')
+    expect(w.memory().node(app, 'application')?.props.offer?.comp).toBe('$120k')
   })
 })
 

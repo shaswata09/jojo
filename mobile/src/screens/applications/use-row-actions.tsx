@@ -8,7 +8,7 @@ import { useSheets } from '@/lib/sheets-context'
 import { useApplications } from '@/lib/store-context'
 import { useToast } from '@/lib/toast-context'
 import { useUndoable } from '@jojo/service/react/undo'
-import { announceRefusal } from '@/lib/write-result'
+import { deleteWithUndo, moveStage } from '@/lib/application-actions'
 import { report } from '@/lib/analytics'
 import { useDomain } from '@/i18n/domain'
 
@@ -57,50 +57,43 @@ export function useRowActions() {
     [update],
   )
 
-  /** The single path a stage change takes — board pill and list chip alike. */
+  /**
+   * The single path a stage change takes — board pill and list chip alike.
+   * The decision (a same-stage move writes nothing; the journal's Undo; a
+   * refusal said as one) is `moveStage`, where a test runs it.
+   */
   const onMoveStage = useCallback(
-    (a: Application, stage: Stage) => {
-      if (a.stage === stage) return
-      // The journal's Undo, not a hand-built patch — as on the web. This used to
-      // snapshot `{ stage, lastAction, daysAgo }` and write it back, but
-      // `application.update` also stamps `stageDates` and `submittedOn` on a
-      // stage change and ticks the application's deadline off, none of which
-      // the row holds: a Draft→Submitted→Undo record came back as a draft that
-      // still carried a submitted date (measured in the service's
-      // `react/stage-move-undo.test.ts`).
-      const from = a.stage
-      const { value: moved, restore } = undoable(() => setStage(a.id, stage))
-      if (announceRefusal(moved, toast)) return
-      // A move back to draft is a correction, not progress — as on the web.
-      if (stage !== 'draft') void report('application_advanced', { to: stage })
-      toast({
-        title: t('rowActions.movedTitle', { name: displayName(a), stage: domain.stage(stage) }),
-        description: t('rowActions.movedDescription', {
-          from: domain.stage(from),
-          stage: domain.stage(stage),
+    (a: Application, stage: Stage) =>
+      moveStage(a, stage, {
+        setStage,
+        undoable,
+        toast,
+        report,
+        moved: (from) => ({
+          title: t('rowActions.movedTitle', { name: displayName(a), stage: domain.stage(stage) }),
+          description: t('rowActions.movedDescription', {
+            from: domain.stage(from),
+            stage: domain.stage(stage),
+          }),
         }),
-        // Hand-wired: this app's toast action says `onPress`, the service
-        // port's `onClick`. No button when nothing was committed, and `restore`
-        // raises the superseded toast itself.
-        ...(restore ? { action: { label: t('shared.undo'), onPress: () => void restore() } } : {}),
-      })
-    },
+        undo: t('shared.undo'),
+      }),
     [setStage, undoable, toast, t, domain],
   )
 
   const onDelete = () => {
     const a = pendingDelete
     if (!a) return
-    const { restore } = remove(a.id)
-    // The confirmation and the undo do different jobs: the sheet guards against
-    // the mis-tap, the toast against the change of mind. `restore` puts back the
-    // row at its old index *and* re-applies every edge the delete unlinked.
-    toast({
-      title: t('rowActions.deletedTitle', { name: displayName(a) }),
-      description: t('rowActions.deletedDescription'),
-      tone: 'danger',
-      action: { label: t('shared.undo'), onPress: restore },
-    })
+    // The toast carries the way back — see `deleteWithUndo`.
+    deleteWithUndo(
+      a,
+      { remove, toast },
+      {
+        title: t('rowActions.deletedTitle', { name: displayName(a) }),
+        description: t('rowActions.deletedDescription'),
+        undo: t('shared.undo'),
+      },
+    )
   }
 
   /** Rendered once per screen — a sheet per row would mount twelve copies. */

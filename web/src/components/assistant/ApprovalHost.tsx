@@ -6,6 +6,7 @@ import { useThreads } from '@jojo/service/react/use-threads'
 import { proposalDetail } from '@jojo/service/core/proposal'
 import { CATALOG } from '@jojo/service/agent/catalog'
 import { report } from '@/lib/analytics'
+import { answerApproval } from '@/components/assistant/approval-answer'
 
 /**
  * Answers a destructive step from wherever the person happens to be.
@@ -33,6 +34,9 @@ export function ApprovalHost() {
   const { threads } = useThreads()
 
   if (waiting.length === 0) return null
+
+  /** What a button's answer goes to — the mapping itself is `approval-answer.ts`. */
+  const answering = { decide: runs.decide, report }
 
   return (
     /*
@@ -114,20 +118,14 @@ export function ApprovalHost() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  runs.decide(run.threadId, false)
-                  report('assistant_tool_decided', { decision: 'declined', destructive })
-                }}
+                onClick={() => answerApproval('decline', run.threadId, destructive, answering)}
               >
                 {t('approval.decline')}
               </Button>
               <Button
                 type="button"
                 size="sm"
-                onClick={() => {
-                  runs.decide(run.threadId, true)
-                  report('assistant_tool_decided', { decision: 'approved', destructive })
-                }}
+                onClick={() => answerApproval('allow', run.threadId, destructive, answering)}
               >
                 {t('approval.allow')}
               </Button>

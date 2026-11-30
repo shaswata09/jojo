@@ -5,9 +5,12 @@
  * an explicit flush is a user action and must not sit out four seconds — which
  * makes the retry path assertable without a fake clock, and asserts the
  * cancellation at the same time.
+ *
+ * One block is the exception, and it is last: `the retry nobody asked for` is
+ * the timer itself, which no `flush` can reach, so it runs on a fake clock.
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryDriver } from '../storage/memory-driver'
 import { driverFail } from '../storage/driver'
 import type { Driver, DriverResult, DurableOp } from '../storage/driver'
@@ -555,5 +558,200 @@ describe('createWriteQueue', () => {
       // hang the pagehide handler on the failure it exists to survive.
       expect(await settledWithin(queue.flushAndReport())).toBe('stranded')
     })
+  })
+})
+
+/**
+ * The timer `flush` cancels, left to fire.
+ *
+ * Every retry above is driven through `flush`, which is the path a person takes
+ * by exporting or closing the tab. This is the other one: a write fails, the
+ * banner says jojo is retrying, and nobody touches anything. If the timer does
+ * not drain, nothing does — the edits sit queued behind a promise of a retry
+ * until the tab closes, and a reload loses them.
+ *
+ * On a fake clock, so the four-second step costs nothing and the boundaries are
+ * exact. `queueMicrotask` is left real: the first drain rides on it.
+ */
+describe('the retry nobody asked for', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** Runs the clock forward, and every microtask the timers it fires leave behind. */
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  /**
+   * A driver that refuses every commit while `broken`, and counts the tries.
+   * `during` runs while a refused commit is out at the disk.
+   */
+  const flaky = () => {
+    const base = createMemoryDriver()
+    const state: { broken: boolean; tries: number; during: (() => void) | null } = {
+      broken: true,
+      tries: 0,
+      during: null,
+    }
+    const batches: DurableOp[][] = []
+    const driver: Driver = {
+      ...base,
+      commit: (ops) => {
+        state.tries += 1
+        if (state.broken) {
+          state.during?.()
+          return Promise.resolve(driverFail<void>('storage/unavailable', 'locked'))
+        }
+        batches.push([...ops])
+        return base.commit(ops)
+      },
+    }
+    return { base, driver, state, batches }
+  }
+
+  it('retries a failed write once the backoff has passed, with no flush and no new edit', async () => {
+    const { base, driver, state } = flaky()
+    const queue = createWriteQueue(driver)
+
+    queue.enqueue([put('a', { id: 'a' }), journal('j1')])
+    await pass(0)
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 1, pending: 2, unsaved: 1 })
+    expect(state.tries).toBe(1)
+
+    // The disk comes back. Nothing tells the queue; only the timer can find out.
+    state.broken = false
+    await pass(249)
+    expect(state.tries).toBe(1)
+    expect(base.counts().nodes).toBe(0)
+
+    await pass(1)
+
+    expect(state.tries).toBe(2)
+    expect(queue.health).toEqual({ state: 'idle' })
+    expect(base.counts()).toMatchObject({ nodes: 1, ops: 1 })
+  })
+
+  /**
+   * Put back at the front, on this path too.
+   *
+   * Two kinds of newer write, and the retry has to carry both behind the batch
+   * that failed: the delete made while that batch was out at the disk, and the
+   * edit made while the banner was up — `schedule(0)` is a no-op while the timer
+   * is pending, so it waits for the same retry. A delete that overtook the put
+   * it supersedes would write the record back.
+   */
+  it('lands the failed batch ahead of the writes made while it was waiting', async () => {
+    const { base, driver, state, batches } = flaky()
+    const queue = createWriteQueue(driver)
+    state.during = () => {
+      state.during = null
+      queue.enqueue([del('a')])
+    }
+
+    queue.enqueue([put('a', { id: 'a', n: 1 }), put('b', { id: 'b', n: 1 })])
+    await pass(0)
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 1, pending: 3 })
+
+    queue.enqueue([put('b', { id: 'b', n: 2 }), put('c', { id: 'c' })])
+    await pass(0)
+    // Queued, counted, and not attempted: the retry is the timer's to make.
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 1, pending: 5 })
+    expect(state.tries).toBe(1)
+
+    state.broken = false
+    await pass(250)
+
+    expect(queue.health).toEqual({ state: 'idle' })
+    expect(batches).toEqual([[del('a'), put('b', { id: 'b', n: 2 }), put('c', { id: 'c' })]])
+    const rows = await base.readAll()
+    expect(rows.ok && rows.value.nodes).toEqual([{ id: 'b', n: 2 }, { id: 'c' }])
+  })
+
+  it('waits 250 ms, then a second, then four seconds, and four seconds from then on', async () => {
+    const { driver, state } = flaky()
+    const queue = createWriteQueue(driver)
+
+    queue.enqueue([put('a', { id: 'a' })])
+    await pass(0)
+    expect(state.tries).toBe(1)
+
+    // Each step: one millisecond short of it nothing has moved, then it has.
+    for (const [wait, tries] of [
+      [250, 2],
+      [1_000, 3],
+      [4_000, 4],
+      [4_000, 5],
+      [4_000, 6],
+    ] as const) {
+      await pass(wait - 1)
+      expect(state.tries, `before the ${String(wait)} ms step`).toBe(tries - 1)
+      await pass(1)
+      expect(state.tries, `after the ${String(wait)} ms step`).toBe(tries)
+      expect(queue.health).toMatchObject({ state: 'degraded', attempts: tries, pending: 1 })
+    }
+  })
+
+  it('starts the backoff again from 250 ms after a write that landed', async () => {
+    const { base, driver, state } = flaky()
+    const queue = createWriteQueue(driver)
+
+    queue.enqueue([put('a', { id: 'a' })])
+    await pass(0)
+    await pass(250)
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 2 })
+    state.broken = false
+    await pass(1_000)
+    expect(queue.health).toEqual({ state: 'idle' })
+
+    state.broken = true
+    queue.enqueue([put('b', { id: 'b' })])
+    await pass(0)
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 1 })
+    state.broken = false
+    await pass(250)
+
+    expect(queue.health).toEqual({ state: 'idle' })
+    expect(base.counts().nodes).toBe(2)
+  })
+
+  it('does not retry once stopped, however long it is left', async () => {
+    const { base, driver, state } = flaky()
+    const queue = createWriteQueue(driver)
+
+    queue.enqueue([put('a', { id: 'a' })])
+    await pass(0)
+    expect(state.tries).toBe(1)
+
+    queue.stop()
+    // The wait is cancelled, not left to fire into a queue that ignores it.
+    expect(vi.getTimerCount()).toBe(0)
+    state.broken = false
+    await pass(60_000)
+
+    expect(state.tries).toBe(1)
+    expect(base.counts().nodes).toBe(0)
+  })
+
+  it('counts the next wait from a flush that failed, not from the one it cut short', async () => {
+    const { driver, state } = flaky()
+    const queue = createWriteQueue(driver)
+
+    queue.enqueue([put('a', { id: 'a' })])
+    await pass(0)
+    await pass(100)
+    // 150 ms of the first wait left when somebody exports. Still locked.
+    await queue.flush()
+    expect(state.tries).toBe(2)
+    expect(queue.health).toMatchObject({ state: 'degraded', attempts: 2 })
+
+    // The wait the flush cancelled would have fired in here.
+    await pass(999)
+    expect(state.tries).toBe(2)
+
+    await pass(1)
+    expect(state.tries).toBe(3)
   })
 })

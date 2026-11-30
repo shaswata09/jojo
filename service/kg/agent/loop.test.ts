@@ -3623,6 +3623,80 @@ describe('what a compaction keeps', () => {
     expect(lost).toBeDefined()
     expect(lost).toMatch(/\d+ (was|were) left out of this request/)
   })
+
+  /*
+   * The smallest loss there is, and the one the fixture above cannot show: it
+   * loses several, so a report that only speaks up for more than one passed
+   * everything. One message of the person's left out with nothing on screen is
+   * an answer that ignores something they said, unexplained.
+   */
+  describe('the person’s own turns that had to go, counted', () => {
+    /** `walls` long messages of the person's, then one short one, each answered. */
+    const wallsThenShort = (walls: number): ChatMessage[] => [
+      ...Array.from({ length: walls }, (_, i): ChatMessage[] => [
+        { role: 'user', content: `wall ${String(i)} ${'x'.repeat(4000)}` },
+        { role: 'assistant', content: `Noted ${String(i)}.` },
+      ]).flat(),
+      { role: 'user', content: 'and a short one' },
+      { role: 'assistant', content: 'Noted that too.' },
+    ]
+
+    /** Runs at the first window where the fit loses exactly `count` of the person's turns. */
+    const losing = async (history: ChatMessage[], count: number) => {
+      const probe = capturing([says('Done.')])
+      await runAgent({
+        host: host(),
+        llm: probe.llm,
+        history,
+        prompt: 'and now?',
+        onEvent: () => {},
+        tools: ['memory.overview'],
+      })
+      let window = 0
+      for (
+        let w = RESERVED_FOR_REPLY + 200;
+        w <= RESERVED_FOR_REPLY + 6_000 && window === 0;
+        w += 25
+      ) {
+        if (fitHistory(history, probe.fixed(), w).lost?.count === count) window = w
+      }
+      // The fixture's own claim, so it cannot drift into losing none or more.
+      expect(window).toBeGreaterThan(0)
+      const llm = scripted([says('Done.')])
+      const { events, onEvent } = collect()
+      await runAgent({
+        host: host(),
+        llm,
+        history,
+        prompt: 'and now?',
+        onEvent,
+        window,
+        tools: ['memory.overview'],
+      })
+      const notes = events.filter((e) => e.type === 'note').map((e) => (e as { text: string }).text)
+      const sent = (llm.seen[0] ?? []).filter((m) => m.role === 'user').map(text)
+      return { notes, sent }
+    }
+
+    it('says so when exactly one of the person’s own messages was left out', async () => {
+      const { notes, sent } = await losing(wallsThenShort(1), 1)
+      // The wall went and the short one stayed: that is the loss being reported.
+      expect(sent).toEqual(['and a short one', 'and now?'])
+      const lost = notes.filter((n) => n.includes('left out of this request; your records'))
+      expect(lost).toHaveLength(1)
+      expect(lost[0]).toContain(
+        "1 of the person's earliest message did not fit even with every reply and result removed. 1 was left out of this request; your records are untouched.",
+      )
+    })
+
+    it('says how many when it was more than one', async () => {
+      const { notes, sent } = await losing(wallsThenShort(2), 2)
+      expect(sent).toEqual(['and a short one', 'and now?'])
+      const lost = notes.filter((n) => n.includes('left out of this request; your records'))
+      expect(lost).toHaveLength(1)
+      expect(lost[0]).toContain('. 2 were left out of this request; your records are untouched.')
+    })
+  })
 })
 
 /*
@@ -3694,6 +3768,48 @@ describe('carrying a reply on until it is complete', () => {
       onEvent: () => {},
     })
     expect(run.stopped).toBe('error')
+  })
+
+  /*
+   * Stop pressed while an empty reply is being asked for again. The re-asking
+   * is quiet — no round, no event — so nothing else would show that it went on
+   * after the person stopped: the run ends `aborted` either way, one or two
+   * paid requests later.
+   */
+  it('does not ask again for an empty reply once Stop has been pressed', async () => {
+    const signal = { aborted: false }
+    const { events, onEvent } = collect()
+    const llm = vi.fn<LlmTurnFn>(() => {
+      // Stop lands while the first, empty, reply is on its way back.
+      signal.aborted = true
+      return Promise.resolve(empty)
+    })
+    const run = await runAgent({ host: host(), llm, history: [], prompt: 'hi', onEvent, signal })
+    expect(llm).toHaveBeenCalledTimes(1)
+    expect(run.stopped).toBe('aborted')
+    // A stop reads as a stop, not as the model's failure.
+    expect(events.filter((e) => e.type === 'error')).toEqual([])
+  })
+
+  it('stops re-asking partway, when Stop lands during a retry', async () => {
+    const signal = { aborted: false }
+    let asked = 0
+    const llm: LlmTurnFn = () => {
+      asked += 1
+      // The first reply is empty and is re-asked; Stop lands during that one.
+      if (asked === 2) signal.aborted = true
+      return Promise.resolve(empty)
+    }
+    const run = await runAgent({
+      host: host(),
+      llm,
+      history: [],
+      prompt: 'hi',
+      onEvent: () => {},
+      signal,
+    })
+    expect(asked).toBe(2)
+    expect(run.stopped).toBe('aborted')
   })
 
   it('sends back an answer that stops on its own next step', async () => {

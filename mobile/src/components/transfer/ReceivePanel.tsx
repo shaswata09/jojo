@@ -13,7 +13,7 @@ import { beginReceiving, receiveAdvice, type ReceiveSession } from '@/lib/handof
 import { applyPlan } from '@/lib/restore-received'
 import { landedText } from '@/lib/import-backup'
 import { createLanding } from '@/lib/receive-landing'
-import { actionFor, recordAnswer } from '@/lib/receive-decision'
+import { actionFor, sheetHandlers } from '@/lib/receive-decision'
 import type { SheetAnswer } from '@/lib/receive-decision'
 import type { RestorePlan } from '@jojo/service/core/backup'
 import { ConfirmSheet } from '@/components/ui/ConfirmSheet'
@@ -350,8 +350,11 @@ export function ReceivePanel() {
          * put "Nothing was changed." on screen, and then every record on the
          * phone was replaced under that sentence. `recordAnswer` makes confirm
          * sticky, so the order the two arrive in stops mattering.
+         *
+         * Which handler records which answer is `sheetHandlers`' to say, where
+         * a test runs it: `onClose` — Back, the backdrop, Cancel — is a no.
          */
-        onClose={() => setAnswer((a) => recordAnswer(a, 'closed'))}
+        {...sheetHandlers(setAnswer)}
         title={t('receive.confirm.title')}
         description={
           pending === null
@@ -363,7 +366,6 @@ export function ReceivePanel() {
         }
         confirmLabel={t('receive.confirm.confirm')}
         tone="danger"
-        onConfirm={() => setAnswer((a) => recordAnswer(a, 'confirmed'))}
       />
     </Panel>
   )

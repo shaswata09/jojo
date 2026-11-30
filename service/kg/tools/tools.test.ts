@@ -1700,6 +1700,191 @@ describe('the composites', () => {
     })
     expect(out.ok).toBe(false)
   })
+
+  /**
+   * The Edit dialog's fields, each one saved, cleared and undone.
+   *
+   * Every one of them reaches the record through its own `field was given`
+   * spread in `application.update`, so a field can stop being written without
+   * any other noticing: the toast still says "Changes saved". Asserted on the
+   * stored props, never on the tool's answer, and each with the whole-graph
+   * undo the header promises.
+   */
+  describe('every field the edit form can save', () => {
+    const FILLED = {
+      source: 'Referral',
+      location: 'Houston, TX',
+      comp: '$112k',
+      url: 'https://jobs.rice.edu/postings/29411',
+      postingId: 'REQ-29411',
+      confirmationRef: 'CONF-8841',
+      flagged: true,
+      appliedOn: '2026-09-30',
+      submittedOn: '2026-10-01',
+      firstReplyOn: '2026-10-05',
+      stageDates: { interview: '2026-10-08' },
+      outcome: 'rejected',
+    } as const
+    type Field = keyof typeof FILLED
+    const FIELDS = Object.keys(FILLED) as Field[]
+
+    /** What empties each one. A string field has no `null`: blank is the clear. */
+    const EMPTY: Record<Field, unknown> = {
+      source: null,
+      location: '   ',
+      comp: '',
+      url: '  ',
+      postingId: '',
+      confirmationRef: '',
+      flagged: false,
+      appliedOn: null,
+      submittedOn: null,
+      firstReplyOn: null,
+      stageDates: null,
+      outcome: null,
+    }
+
+    const rice = (h: ReturnType<typeof harness>) =>
+      okOr(
+        h.runtime.run('application.create', {
+          org: 'Rice',
+          role: 'Statistics',
+          roleTag: 'Assistant Professor',
+          stage: 'draft',
+        }),
+      )
+
+    /** The stored props, as the record types them. */
+    const stored = (h: ReturnType<typeof harness>, id: NodeId) => {
+      const node = h.repo.getSnapshot().node(id, 'application')
+      if (!node) throw new Error(`no application ${id}`)
+      return node.props
+    }
+
+    /** The same, loosely: for asking whether a key is there at all. */
+    const propsOf = (h: ReturnType<typeof harness>, id: NodeId): Record<string, unknown> => ({
+      ...stored(h, id),
+    })
+
+    it('stores each field sent on its own, and Undo takes each one back', () => {
+      for (const field of FIELDS) {
+        const h = harness()
+        const app = rice(h)
+        const before = graphOf(h.repo)
+        expect(field in propsOf(h, app), `${field} was already set`).toBe(false)
+
+        okOr(h.runtime.run('application.update', { id: app, [field]: FILLED[field] }))
+
+        expect(propsOf(h, app)[field], field).toEqual(FILLED[field])
+        h.runtime.undo()
+        expect(graphOf(h.repo), `undo of ${field}`).toEqual(before)
+      }
+    })
+
+    it('stores the text fields trimmed', () => {
+      const h = harness()
+      const app = rice(h)
+      for (const field of ['location', 'comp', 'url', 'postingId', 'confirmationRef'] as const) {
+        okOr(h.runtime.run('application.update', { id: app, [field]: `  ${FILLED[field]}\n` }))
+        expect(propsOf(h, app)[field], field).toBe(FILLED[field])
+      }
+    })
+
+    it('stores the whole form in one save, and one Undo restores every field', () => {
+      const h = harness()
+      const app = rice(h)
+      const before = graphOf(h.repo)
+
+      okOr(h.runtime.run('application.update', { id: app, ...FILLED }))
+
+      expect(propsOf(h, app)).toMatchObject(FILLED)
+      expect(h.repo.undoable).toHaveLength(2)
+      h.runtime.undo()
+      for (const field of FIELDS) expect(field in propsOf(h, app), field).toBe(false)
+      expect(graphOf(h.repo)).toEqual(before)
+    })
+
+    it('deletes the key of each field it is asked to clear, and Undo brings the value back', () => {
+      for (const field of FIELDS) {
+        const h = harness()
+        const app = rice(h)
+        okOr(h.runtime.run('application.update', { id: app, ...FILLED }))
+        const filled = graphOf(h.repo)
+
+        okOr(h.runtime.run('application.update', { id: app, [field]: EMPTY[field] }))
+
+        // Absent, not a stored null or an empty string: D21's round trip.
+        const props = propsOf(h, app)
+        expect(field in props, `${field} is still stored`).toBe(false)
+        for (const other of FIELDS) {
+          if (other !== field)
+            expect(props[other], `${other}, clearing ${field}`).toEqual(FILLED[other])
+        }
+        h.runtime.undo()
+        expect(graphOf(h.repo), `undo of clearing ${field}`).toEqual(filled)
+      }
+    })
+
+    /**
+     * The undo of a stage move from the row actions: the old stage, the old
+     * line and the old stamp, handed back together. `touch` has just written
+     * `now` over the stamp, so the restore has to land after it.
+     */
+    it('restores the activity stamp it is handed rather than stamping now', () => {
+      const h = harness()
+      const app = rice(h)
+      const was = stored(h, app)
+      okOr(h.runtime.run('application.update', { id: app, stage: 'submitted' }))
+      const moved = stored(h, app)
+      expect(moved.lastAction).toBe('Moved to Submitted')
+      expect(moved.lastActionAt > was.lastActionAt).toBe(true)
+      const afterMove = graphOf(h.repo)
+
+      okOr(
+        h.runtime.run('application.update', {
+          id: app,
+          stage: 'draft',
+          lastAction: was.lastAction,
+          lastActionAt: was.lastActionAt,
+        }),
+      )
+
+      const back = stored(h, app)
+      expect(back.stage).toBe('draft')
+      expect(back.lastAction).toBe(was.lastAction)
+      expect(back.lastActionAt).toBe(was.lastActionAt)
+      h.runtime.undo()
+      expect(graphOf(h.repo)).toEqual(afterMove)
+    })
+
+    it('writes an activity stamp sent with nothing else, and Undo puts the old one back', () => {
+      const h = harness()
+      const app = rice(h)
+      const before = graphOf(h.repo)
+      const was = stored(h, app)
+
+      okOr(
+        h.runtime.run('application.update', { id: app, lastActionAt: '2026-09-01T08:00:00.000Z' }),
+      )
+
+      expect(stored(h, app)).toEqual({ ...was, lastActionAt: '2026-09-01T08:00:00.000Z' })
+      h.runtime.undo()
+      expect(graphOf(h.repo)).toEqual(before)
+    })
+
+    it('writes an activity line sent with nothing else, and leaves the stamp where it was', () => {
+      const h = harness()
+      const app = rice(h)
+      const before = graphOf(h.repo)
+      const was = stored(h, app)
+
+      okOr(h.runtime.run('application.update', { id: app, lastAction: 'Emailed the chair' }))
+
+      expect(stored(h, app)).toEqual({ ...was, lastAction: 'Emailed the chair' })
+      h.runtime.undo()
+      expect(graphOf(h.repo)).toEqual(before)
+    })
+  })
 })
 
 describe('the admin tools', () => {
@@ -1746,6 +1931,55 @@ describe('the admin tools', () => {
     expect(m.ofType('link')).toHaveLength(0)
     expect(m.ofType('keyword')).toHaveLength(keywords)
     expect(m.ofType('profile')[0]?.props.text.fullName).toBe('')
+  })
+
+  /**
+   * Both rings, and both loaded first: an empty ring is empty either way.
+   *
+   * Every entry on them holds before-images of the records the admin tool has
+   * just replaced. Replaying one after a clear resurrects a record into a store
+   * the user emptied; after a reset it writes old values over the fixtures.
+   */
+  const emptiesBothStacks = (name: 'memory.reset' | 'memory.clear') => {
+    const h = harness()
+    okOr(
+      h.runtime.run('application.create', {
+        org: 'Rice',
+        role: 'One',
+        roleTag: 'Other',
+        stage: 'draft',
+      }),
+    )
+    okOr(
+      h.runtime.run('application.create', {
+        org: 'Emory',
+        role: 'Two',
+        roleTag: 'Other',
+        stage: 'draft',
+      }),
+    )
+    h.runtime.undo()
+    expect(h.repo.undoable).toHaveLength(1)
+    expect(h.repo.redoable).toHaveLength(1)
+
+    const result = h.runtime.run(name, {})
+    if (!result.ok) throw new Error(result.errors.map((e) => e.message).join('; '))
+    expect(result.undo).toBeNull()
+
+    expect(h.repo.undoable).toEqual([])
+    expect(h.repo.redoable).toEqual([])
+    const after = graphOf(h.repo)
+    expect(h.runtime.undo()).toMatchObject({ ok: false, reason: 'nothing' })
+    expect(h.runtime.redo()).toMatchObject({ ok: false, reason: 'nothing' })
+    expect(graphOf(h.repo)).toEqual(after)
+  }
+
+  it('reset empties the undo and redo stacks, so nothing from before it can be replayed', () => {
+    emptiesBothStacks('memory.reset')
+  })
+
+  it('clear empties the undo and redo stacks, so nothing from before it can be replayed', () => {
+    emptiesBothStacks('memory.clear')
   })
 })
 

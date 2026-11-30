@@ -13,9 +13,12 @@
  * different file that this one cannot see, and it has already changed once.
  */
 
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import type { RestorePlan } from '@jojo/service/core/backup'
-import { actionFor, declinedMessage, recordAnswer } from './receive-decision'
+import { actionFor, declinedMessage, recordAnswer, sheetHandlers } from './receive-decision'
 import type { SheetAnswer } from './receive-decision'
 
 const PLAN = {
@@ -74,5 +77,78 @@ describe('an answer with nothing to answer about', () => {
 
   it('waits while the sheet is still open and untouched', () => {
     expect(actionFor('unanswered', PLAN)).toEqual({ kind: 'wait' })
+  })
+})
+
+/**
+ * The panel's answer state and the sheet's two handlers over it, as the panel
+ * holds them: `setAnswer` with a functional update.
+ */
+function sheet() {
+  let answer: SheetAnswer = 'unanswered'
+  const handlers = sheetHandlers((update) => {
+    answer = update(answer)
+  })
+  return { ...handlers, action: () => actionFor(answer, PLAN) }
+}
+
+describe('what each of the sheet’s handlers records', () => {
+  it('declines when the sheet is closed, which is Back, the backdrop and Cancel', () => {
+    const s = sheet()
+
+    s.onClose()
+
+    expect(s.action()).toEqual({ kind: 'decline', message: declinedMessage() })
+  })
+
+  it('never turns a close into Replace, however many times it arrives', () => {
+    const s = sheet()
+
+    s.onClose()
+    s.onClose()
+    s.onClose()
+
+    expect(s.action().kind).not.toBe('apply')
+  })
+
+  it('applies only when Replace is pressed, which closes and then confirms', () => {
+    const s = sheet()
+    expect(s.action()).toEqual({ kind: 'wait' })
+
+    // `ConfirmSheet`'s confirm button, in the order it fires them.
+    s.onClose()
+    s.onConfirm()
+
+    expect(s.action()).toEqual({ kind: 'apply', plan: PLAN })
+  })
+})
+
+/*
+ * A text pin, not an executed test: nothing here can mount `ReceivePanel`, so
+ * the one thing left in its JSX — that the sheet takes its handlers from the
+ * mapping above and names none of its own — is read off the source, comments
+ * removed.
+ */
+describe('the "Replace everything on this phone?" sheet in the receive panel', () => {
+  const panel = readFileSync(
+    path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../components/transfer/ReceivePanel.tsx',
+    ),
+    'utf8',
+  )
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+  const sheets = panel.match(/<ConfirmSheet\b[\s\S]*?\/>/g) ?? []
+
+  it('takes both handlers from the tested mapping and passes no answer of its own', () => {
+    expect(sheets).toHaveLength(1)
+    const [element] = sheets
+    expect(element).toMatch(/open=\{pending !== null\}/)
+    expect(element).toMatch(/\{\.\.\.sheetHandlers\(setAnswer\)\}/)
+    // A handler written on the element would override the spread, or be
+    // overridden by it — either way the mapping would no longer be the answer.
+    expect(element).not.toMatch(/\bonClose\s*=|\bonConfirm\s*=/)
+    expect(panel).not.toMatch(/\brecordAnswer\(/)
   })
 })

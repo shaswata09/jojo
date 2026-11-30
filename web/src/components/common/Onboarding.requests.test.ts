@@ -97,3 +97,57 @@ describe('Q174: the reporting question and the switch that changes it', () => {
     expect(phonePanel).toMatch(/setAnalyticsEnabled\(next\)/)
   })
 })
+
+/**
+ * Which switch in Settings' privacy panel changes which setting, and what each
+ * switch shows. The call's spelling above (`setAnalyticsEnabled(next)`) passes
+ * with the usage switch wired to the crash setting, or showing the crash
+ * state; this reads each `SettingRow` on its own and holds its switch's
+ * `checked`, its setter and its gate together. A text pin, not an executed
+ * test: the panel is two switches with no decision between them (D20).
+ */
+describe('the privacy switches in Settings (web)', () => {
+  const code = crashPanelSource
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+
+  /** The setting row with this focus id, up to the end of its `control`. */
+  const row = (focusId: string) => {
+    const start = at(code, `focusId="${focusId}"`)
+    return code.slice(start, code.indexOf('/>\n', code.indexOf('aria-label', start)))
+  }
+
+  /** The gate a row sits under: the nearest `X_CAPABILITY === 'off' ? null` before it. */
+  const gateOf = (focusId: string) => {
+    const before = code.slice(0, at(code, `focusId="${focusId}"`))
+    return [...before.matchAll(/\{(\w+_CAPABILITY) === 'off' \? null : \(/g)].at(-1)?.[1]
+  }
+
+  const switchOf = (focusId: string) =>
+    /<Switch\s+checked=\{(\w+)\}\s+onCheckedChange=\{\((\w+)\) => \{\s*(\w+)\(\2\)\s+(\w+)\(\2\)/.exec(
+      row(focusId),
+    )
+
+  it('turns usage statistics on and off with the usage switch, which shows the usage setting', () => {
+    const usage = switchOf('crash-usage')
+    expect(usage, 'the usage row draws one switch').not.toBeNull()
+    const [, shown, , setter, setShown] = usage ?? []
+    expect(setter).toBe('setAnalyticsEnabled')
+    expect(code).toMatch(
+      new RegExp(`const \\[${shown}, ${setShown}\\] = useState\\(analyticsEnabled\\)`),
+    )
+    expect(gateOf('crash-usage')).toBe('ANALYTICS_CAPABILITY')
+  })
+
+  it('turns crash reports on and off with the crash switch, which shows the crash setting', () => {
+    const crash = switchOf('crash-keep')
+    expect(crash, 'the crash row draws one switch').not.toBeNull()
+    const [, shown, , setter, setShown] = crash ?? []
+    expect(setter).toBe('setCrashEnabled')
+    expect(code).toMatch(
+      new RegExp(`const \\[${shown}, ${setShown}\\] = useState\\(crashEnabled\\)`),
+    )
+    expect(gateOf('crash-keep')).toBe('CRASH_CAPABILITY')
+  })
+})

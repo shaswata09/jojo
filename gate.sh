@@ -15,8 +15,9 @@
 #    and then `build:bundle`; web's "tsc" line here has already run that
 #    compile, with --force. It adds a few seconds; a bundle that does not build is a
 #    release that cannot ship, and this used to find that out in CI.
-#  - The order. Here the web build follows the other web checks; CI runs it
-#    last, after mobile. The checks do not depend on one another, so the order
+#  - The order. Here the web build and the smoke test of it follow the other
+#    web checks; CI runs them last, after mobile. The checks do not depend on
+#    one another (the smoke test needs only the build before it), so the order
 #    changes which failure is read first and nothing about what is green.
 #  - Nothing is skipped silently. The service suite was skipped when its
 #    vitest config was not where this looked, so moving or renaming that file
@@ -44,13 +45,19 @@ fi
 echo "web"
 run "tsc"  npm -w web exec -- tsc -b --force
 run "lint" npm -w web run lint
-run "test" npm -w web run test
+run "test (+ coverage floors)" npm -w web run test:coverage
 run "build (+ precache guard)"  env JOJO_DIST="$out" npm -w web run build:bundle
+# The one check that opens the app: the bundle just built, served the way the
+# static host serves it, in a headless Chrome — boot, first run, add, move,
+# undo, reload, delete, a deep link, and again with the server gone. It needs a
+# Chrome on this machine (JOJO_CHROME names one that is somewhere unusual) and
+# fails without one rather than skipping.
+run "smoke (the built app, in Chrome)" env JOJO_DIST="$out" npm -w web run smoke
 
 echo "mobile"
 run "tsc"  npm -w jojo-mobile exec -- tsc --noEmit
 run "lint" npm -w jojo-mobile run lint
-run "test" npm -w jojo-mobile run test
+run "test (+ coverage floors)" npm -w jojo-mobile run test:coverage
 
 # Formatting, last: it is the cheapest thing to fix (`npm run format`) and the
 # least interesting failure to read first. One root script, covering the three

@@ -9,6 +9,7 @@ import { SnoozeSteps } from '@/components/common/SnoozeSteps'
 import { revealFocused } from '@/components/common/reveal-focus'
 import { checklistClosed, checklistOpened, closeChecklist, openChecklist } from '@/lib/onboarding'
 import { snoozeAnchor } from '@/components/common/snooze'
+import { draftButton } from '@/components/dashboard/action-button'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { addDays } from '@jojo/service/core/dates'
@@ -150,16 +151,18 @@ function ActionButton({ action }: { action: PriorityAction['actions'][number] })
     )
   }
 
+  // An action is a destination, a dialog, or a stated blocker. Anything added
+  // without one of the first two greys out with the reason on it rather than
+  // shipping as a button that swallows the click. Decided in `draftButton`.
+  const { disabled, title, draft } = draftButton(action, () => t('priority.notConnected'))
+
   return (
     <Button
       size="sm"
       variant={action.primary ? 'default' : 'ghost'}
-      // An action is a destination, a dialog, or a stated blocker. Anything
-      // added without one of the first two greys out with the reason on it
-      // rather than shipping as a button that swallows the click.
-      disabled={!action.draft}
-      title={action.blocker ?? (action.draft ? undefined : t('priority.notConnected'))}
-      onClick={action.draft ? () => open('draft', action.draft) : undefined}
+      disabled={disabled}
+      title={title}
+      onClick={draft ? () => open('draft', draft) : undefined}
     >
       {action.label}
     </Button>

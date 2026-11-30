@@ -6,6 +6,7 @@ import { Download, Share2, Sparkles, Trash2, Upload } from 'lucide-react'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { SettingRow } from '@/components/common/Field'
 import { Panel, PanelTitle } from '@/components/common/Panel'
+import { runPending } from '@/components/settings/data-confirm-action'
 import { pendingCopy } from '@/components/settings/data-confirm-copy'
 import { restoreSummary } from '@/lib/restore-report'
 import { readPickedBackup } from '@/components/settings/pick-backup'
@@ -363,15 +364,11 @@ export function DataPanel() {
   }
 
   const applyPending = () => {
-    if (pending === 'storage') {
-      void onClearStorage()
-      return
-    }
-    if (pending === 'empty') {
-      void onClearRecords()
-      return
-    }
-    void onLoadDemo()
+    runPending(pending, {
+      storage: () => void onClearStorage(),
+      empty: () => void onClearRecords(),
+      demo: () => void onLoadDemo(),
+    })
   }
 
   const copy = pendingCopy({ untouchedDemo, demoReplacesNothing, durable, onExport })

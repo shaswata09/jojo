@@ -91,8 +91,8 @@ jobs:
       - name: web — lint
         run: npm -w web run lint
 
-      - name: web — test
-        run: npm -w web run test
+      - name: web — test (with coverage floors)
+        run: npm -w web run test:coverage
 
       # ---------------------------------------------------------------- mobile
       # Typecheck, lint and unit tests only. There is no Android or iOS build
@@ -107,8 +107,8 @@ jobs:
       - name: mobile — lint
         run: npm -w jojo-mobile run lint
 
-      - name: mobile — test
-        run: npm -w jojo-mobile run test
+      - name: mobile — test (with coverage floors)
+        run: npm -w jojo-mobile run test:coverage
 
       # Formatting, as `gate.sh` checks it: one root script over the three
       # workspaces and the root `scripts/` folder. It was configured and
@@ -124,6 +124,30 @@ jobs:
       # a release that cannot ship.
       - name: web — build
         run: npm -w web run build
+
+      # The only step that OPENS the app. Everything above reads the code or
+      # runs pieces of it in Node, so a bundle that throws at boot, or a dialog
+      # that stops saving, passed all of it. This serves `web/dist` as a static
+      # host does and drives it in the runner's own Chrome: boot, first run,
+      # add an application, move its stage, undo, reload, delete, undo, a deep
+      # link, and once more with the server stopped (the offline worker).
+      # No download and no dependency — `web/scripts/cdp.mjs` speaks the
+      # DevTools protocol over Node's WebSocket. It fails, rather than skips,
+      # if the image ever stops shipping Chrome.
+      - name: web — smoke (the built app, in Chrome)
+        env:
+          JOJO_SMOKE_OUT: ${{ runner.temp }}/smoke
+        run: npm -w web run smoke
+
+      # What the screen showed when the smoke test failed.
+      - name: Publish the smoke test's screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jojo-smoke-${{ github.run_number }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: ignore
+          retention-days: 14
 
   android:
     name: Android APK
@@ -338,7 +362,11 @@ jobs:
             echo "Firebase secrets are set; App Distribution and Test Lab will run."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "Firebase secrets are not set; skipping App Distribution and Test Lab."
+            # A warning on the run and a line in its summary, not a log line
+            # nobody opens: this job goes green either way, and green must not
+            # read as "tested on Google's devices" when it was not.
+            echo "::warning::Firebase secrets are not set: App Distribution and Test Lab were skipped. The emulator job still ran the device suite."
+            echo "Firebase secrets are not set — App Distribution and Test Lab were **skipped**." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       # The CLI is installed BEFORE the key exists on disk, pinned to an exact
@@ -472,6 +500,116 @@ jobs:
       - name: Forget the key
         if: always() && steps.firebase.outputs.ready == 'true'
         run: rm -f "$RUNNER_TEMP/firebase-key.json"
+
+  # ------------------------------------------------------------------ #
+  # The phone app, USED, on an emulator — on every pull request.
+  #
+  # The device suite above (`src/androidTest`) used to run only on Test Lab:
+  # on pushes to main and on tags, only when the Firebase secrets are set, and
+  # never on a pull request. So a change that made the app crash at launch, or
+  # stopped an application being saved, merged green and was found afterwards —
+  # and on a repository without the secrets it was never found at all, with the
+  # job green and one log line saying so.
+  #
+  # This job needs no secret and no quota. It builds the release app and its
+  # test package for the emulator's own architecture and runs the whole suite
+  # on a hosted emulator: launch, the tabs, a deep link, Settings, resume, and
+  # the four journeys — add an application, move its stage and undo, delete
+  # and undo, and find it again after the app's JavaScript has restarted.
+  #
+  # A SEPARATE JOB, NOT A STEP OF `android`. That job's APK is ARM-only on
+  # purpose (it is the one that ships, and x86_64 is 18 MB no phone needs); the
+  # hosted emulator is x86_64. Building the second architecture in the same
+  # workspace would write it over the APK that job distributes.
+  #
+  # RELEASE, as everywhere here: a debug build expects Metro to serve its
+  # JavaScript, and a runner has no Metro. Unsigned-by-us is fine — with no
+  # keystore the release variant signs with the debug key, which installs.
+  #
+  # API 34 and not the two levels Test Lab uses: one emulator boot is the cost
+  # a pull request should pay, and 34 is the stricter of the two. Test Lab
+  # still covers 31 on main.
+  # ------------------------------------------------------------------ #
+  android-ui:
+    name: Android journeys (emulator)
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3 (v3.2.2)
+        with:
+          packages: platform-tools
+
+      # Hardware acceleration for the emulator. GitHub's Linux runners have KVM
+      # but the runner's user is not in its group; without this the emulator
+      # falls back to software and a cold React Native start does not finish
+      # inside any reasonable timeout.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Built BEFORE the emulator starts, so the emulator is not sitting idle
+      # (and timing out) through fifteen minutes of Gradle.
+      - name: Build the app and its test package for the emulator
+        working-directory: mobile/android
+        run: |
+          ./gradlew --no-daemon \
+            assembleRelease assembleReleaseAndroidTest \
+            -PjojoTestBuildType=release \
+            -PreactNativeArchitectures=x86_64
+
+      # Pinned to a commit, like every third-party action here; the tag is the
+      # comment. Animations off because UI Automator waits for idle, and a
+      # sheet that is still sliding is not idle.
+      - name: Run the device suite on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2 (v2.38.0)
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: mobile/android
+          script: ./gradlew --no-daemon connectedReleaseAndroidTest -PjojoTestBuildType=release -PreactNativeArchitectures=x86_64
+
+      # Which test failed, and on what assertion, as Gradle wrote it.
+      - name: Publish the device suite's report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jojo-android-journeys-${{ github.run_number }}
+          path: |
+            mobile/android/app/build/reports/androidTests/connected
+            mobile/android/app/build/outputs/androidTest-results/connected
+          if-no-files-found: warn
+          retention-days: 14
 
   # ------------------------------------------------------------------ #
   # iOS, and why it is shaped differently from the Android job above.
@@ -723,7 +861,7 @@ jobs:
   # ------------------------------------------------------------------ #
   release:
     name: Draft release
-    needs: [android, extension]
+    needs: [android, android-ui, extension]
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
@@ -858,6 +996,30 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
+
+      # THE BUNDLE THAT IS ABOUT TO GO LIVE, opened before it does.
+      #
+      # This is a different build from the one the gate checked: it has the
+      # repository's base path and the reporting variables baked in, and the
+      # gate's has neither. A bundle built for the wrong base is exactly the
+      # failure recorded above (the 2D mascot, "Start the tour" to a 404), and
+      # nothing looked at this one before it was uploaded. The same smoke test,
+      # with the same BASE_PATH the build was given: every asset must load from
+      # under it, an in-app link must stay under it, and a deep link must open.
+      - name: Smoke-test the bundle being deployed
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          JOJO_SMOKE_OUT: ${{ runner.temp }}/smoke
+        run: npm -w web run smoke
+
+      - name: Publish the smoke test's screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jojo-smoke-deploy-${{ github.run_number }}
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: ignore
+          retention-days: 14
 
       - uses: actions/upload-pages-artifact@v3
         with:

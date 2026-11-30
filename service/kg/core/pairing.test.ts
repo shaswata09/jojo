@@ -35,6 +35,7 @@ import {
   deriveSession,
   completePairing,
   decodeOffer,
+  decodeResponse,
   encodeOffer,
   encodeResponse,
   sameTag,
@@ -371,6 +372,57 @@ describe('reading a code that is not the one we wanted', () => {
       expect(read.ok, what).toBe(false)
       if (!read.ok) expect(read.error, what).toBe('pairing/malformed')
     }
+  })
+
+  /**
+   * The same three questions, asked of the answer that comes back over the
+   * network — in the same order, so a reply from something that is not jojo is
+   * called foreign whatever its length, and one from a newer jojo is called
+   * that. Each bad reply below is exactly the right SIZE: only the marker or
+   * the version byte is wrong, and everything after them is an honest answer.
+   */
+  it('says foreign or version for a response that is not ours, whatever follows', async () => {
+    const secrets = fakeSecrets()
+    const state = await beginPairing(secrets, AT)
+    const honest = await acceptPairing(secrets, encodeOffer(state.offer))
+    if (!honest.ok) throw new Error('setup')
+    const good = honest.value.response
+    expect((await completePairing(secrets, state, good, AT + 1000)).ok).toBe(true)
+
+    const altered = (at: number, byte: number) => {
+      const copy = good.slice()
+      copy[at] = byte
+      return copy
+    }
+    const foreign = [
+      new Uint8Array(0),
+      // The marker and nothing after it: too short to be asked its version.
+      good.slice(0, 2),
+      new Uint8Array([...'https://example.com'].map((c) => c.charCodeAt(0))),
+      altered(0, good[0]! ^ 0xff),
+      altered(1, good[1]! ^ 0x01),
+    ]
+    for (const bad of foreign) {
+      expect(decodeResponse(bad), String(bad.byteLength)).toEqual({
+        ok: false,
+        error: 'pairing/foreign',
+      })
+      const read = await completePairing(secrets, state, bad, AT + 1000)
+      expect(read.ok, String(bad.byteLength)).toBe(false)
+      if (!read.ok) expect(read.error, String(bad.byteLength)).toBe('pairing/foreign')
+    }
+
+    for (const version of [PAIRING_VERSION + 1, 0]) {
+      const future = altered(2, version)
+      expect(decodeResponse(future)).toEqual({ ok: false, error: 'pairing/version' })
+      const read = await completePairing(secrets, state, future, AT + 1000)
+      expect(read.ok).toBe(false)
+      if (!read.ok) expect(read.error).toBe('pairing/version')
+    }
+    // Asked before the length is: a newer jojo's answer may well be longer.
+    const longer = new Uint8Array(RESPONSE_BYTES + 8)
+    longer.set(altered(2, PAIRING_VERSION + 1))
+    expect(decodeResponse(longer)).toEqual({ ok: false, error: 'pairing/version' })
   })
 
   it('round-trips an offer through the screen and back', async () => {

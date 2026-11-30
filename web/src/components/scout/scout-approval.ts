@@ -8,6 +8,7 @@
 import { i18next } from '@/i18n/i18n'
 import type { FillOutcome } from '@/lib/fill-from-posting'
 import { scoutReading } from '@jojo/service/core/proposal'
+import type { Proposal } from '@jojo/service/core/model'
 import type { JobIdentity } from '@jojo/service/core/same-job'
 
 /** The words are looked up when a toast is made, so they follow the language picked at the time. */
@@ -86,6 +87,25 @@ export function fillDoneToast(out: Extract<FillOutcome, { ok: true }>): {
       .filter(Boolean)
       .join(' '),
   }
+}
+
+/**
+ * The suggestions Approve all answers: the ones waiting on THAT board, in the
+ * order the queue holds them.
+ *
+ * Every board's suggestions sit in one list, and the button is on one board.
+ * This was a filter inside `useProposalActions`, where nothing could run it:
+ * with the comparison turned round, Approve all made drafts out of every other
+ * board's suggestions and left the ones on screen untouched, and the suite
+ * stayed green.
+ */
+export function pendingIdsFor(
+  proposals: readonly Pick<Proposal, 'id' | 'pipelineId' | 'status'>[],
+  pipelineId: string,
+): string[] {
+  return proposals
+    .filter((p) => p.pipelineId === pipelineId && p.status === 'pending')
+    .map((p) => p.id)
 }
 
 /** What one approval's "added as a draft" toast says, by whether there is a page and a model. */

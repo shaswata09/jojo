@@ -40,6 +40,7 @@ import { answered, isCleared, readingOn, staleOf } from '../core/fit-reading'
 import type { Stale } from '../core/fit-reading'
 import { nextFitAction } from '../core/fit-request'
 import { isLive, isOver } from '../core/jobs'
+import type { Job } from '../core/jobs'
 import type { NodeId, PostingReading } from '../core/model'
 import { postingSourceFor } from '../core/posting-source'
 import type { PostingSource } from '../core/posting-source'
@@ -47,12 +48,12 @@ import type { ModelSettings } from '../core/provider'
 import { dayOf } from '../core/project'
 import { guidanceFrom } from '../core/tailor'
 import type { Guidance } from '../core/tailor'
-import type { ToolResult } from '../tools/runtime'
+import type { ToolResult, ToolRuntime } from '../tools/runtime'
 import { useGraph, useKg } from './kg-context'
 import { useJob, useJobs } from './jobs-context'
-import type { JobControl } from './jobs'
+import type { JobControl, JobSpec, Jobs } from './jobs'
 import { undoableWith } from './undo'
-import type { RestoreOutcome } from './undo'
+import type { RestoreOutcome, UndoJournal } from './undo'
 import { useRun } from './use-tool'
 import type { FitStep, ReadFitOptions, FitOutcome } from './use-read-fit'
 import type { Cancellation } from '../agent/loop'
@@ -128,6 +129,170 @@ export type FitView = {
   clear: () => { result: ToolResult<void>; restore: (() => RestoreOutcome) | null } | null
 }
 
+/*
+ * The decisions below were lines inside `useFit`'s effect, its `clear` and its
+ * return, where nothing could run them (D20). The header's claim that every
+ * rule in the hook's body is about React was not true of these four; they take
+ * what they need as arguments and `use-fit.test.ts` runs them.
+ */
+
+/**
+ * The read to queue for this decision, or null when there is none to queue.
+ *
+ * The AUTOMATIC read is asked once per key; a person asking is never refused.
+ *
+ * A read that FAILS writes nothing — no reading and no tombstone — so the
+ * decision that sent it is the same on the next mount, and `enqueue`
+ * replaces a settled job rather than refusing it. A posting that cannot be
+ * read (a search-results page, a login shell) therefore went back to the
+ * model on every single visit to the record, for as long as it was filed,
+ * with no way for the person to stop it.
+ *
+ * `attempt === 0` is what makes this the automatic read rather than a
+ * request, and the qualifier is load-bearing. Without it this re-created a
+ * bug this hook has had before and fixed before: Re-run (attempt 1), then
+ * Clear — which puts `attempt` back to 0 and cancels that job — then
+ * "Measure this posting", which is attempt 1 again and therefore the SAME
+ * key, now holding a settled job. The button did nothing, for ever, with no
+ * error and nothing to press. A person asking always gets a request.
+ */
+export function fitStart<S extends Cancellation>(request: {
+  /** `nextFitAction`'s key when it said start, else null. The job's id. */
+  startKey: string | null
+  fileId: string | undefined
+  name: string | undefined
+  applicationId: string
+  attempt: number
+  /** The job already held under `startKey`, if any. */
+  job: Job | undefined
+  read: (options: ReadFitOptions<S>) => Promise<FitOutcome>
+  settings: ModelSettings
+}): JobSpec<S> | null {
+  const { startKey, fileId, name, applicationId, attempt, job, read, settings } = request
+  if (startKey === null || fileId === undefined || name === undefined) return null
+  if (attempt === 0 && job !== undefined && isOver(job)) return null
+  return {
+    id: startKey,
+    kind: 'fit',
+    label: `How you fit — ${name}`,
+    about: applicationId,
+    /*
+     * Quiet. This starts on its own the moment a record is opened, and a
+     * toast for every application somebody looks at is the app talking about
+     * its own housekeeping. The verdict appearing on the card is the news.
+     */
+    run: async ({ signal, onStep }: JobControl<S>) => {
+      const outcome = await read({
+        fileId,
+        name,
+        settings,
+        // Every start that gets here with an attempt on it is a person asking
+        // again. The stored reading is the answer they are rejecting, so it
+        // must not be handed back to them.
+        force: attempt > 0,
+        onStep,
+        signal,
+      })
+      return outcome.ok ? { ok: true } : { ok: false, reason: outcome.reason }
+    },
+  }
+}
+
+/**
+ * Stops every live read of this DOCUMENT, not just the one this mount started.
+ *
+ * `attempt` is component state and dies with the panel, so `startKey` is
+ * null on a fresh mount — and the flow the queue exists for is exactly the
+ * one that loses it: press Re-run, go and look at something else, come
+ * back, clear. The read was still queued under the attempt that mount no
+ * longer remembers, so the tombstone went down and the read wrote over it a
+ * minute later. Job ids for a fit read are `<fileId>#<attempt>`, which is
+ * what makes them findable without remembering the number.
+ */
+export function cancelFitReads(queue: Pick<Jobs, 'all' | 'cancel'>, fileId: string): void {
+  for (const j of queue.all()) {
+    if (j.kind === 'fit' && isLive(j) && j.id.startsWith(`${fileId}#`)) queue.cancel(j.id)
+  }
+}
+
+/**
+ * Throws the stored reading away, or null when there was nothing to clear.
+ *
+ * Three things in one gesture, in this order: the attempt counter goes back to
+ * zero (`reset`), the reads in flight are stopped, and the tombstone is
+ * written through `undoableWith` so the toast's Undo is the guarded one.
+ */
+export function clearFitWith(
+  deps: {
+    repo: UndoJournal
+    run: ToolRuntime['run']
+    queue: Pick<Jobs, 'all' | 'cancel'>
+    /** Puts the attempt counter back to zero. */
+    reset: () => void
+  },
+  fileId: string | undefined,
+  reading: PostingReading | undefined,
+): { result: ToolResult<void>; restore: (() => RestoreOutcome) | null } | null {
+  if (fileId === undefined || reading === undefined) return null
+  /*
+   * The attempt counter goes back to zero in the same gesture, and it has to.
+   * Clearing after a Re-run leaves `attempt` at 1, and `nextFitAction` lets an
+   * attempt outrank the tombstone — so the next render would start a read of
+   * the posting the person just discarded. Zero is also what the record would
+   * be on if they had never pressed anything, which is the state a clear puts
+   * them back into.
+   */
+  deps.reset()
+  /*
+   * And the read in flight is stopped, which the counter alone cannot do.
+   *
+   * This hook used to assume the job had always settled by the time there was
+   * a reading to clear. That is true of the FIRST read and false of a Re-run:
+   * pressing Re-run while the stored reading is still on screen
+   * queues `f#1` behind whatever the queue is doing — the limit is one and
+   * tailoring shares it — and clearing during that window wrote the tombstone
+   * first and let the read overwrite it a minute later. The verdict the
+   * person threw away then came back on its own.
+   */
+  cancelFitReads(deps.queue, fileId)
+  const { value, restore } = undoableWith(deps.repo, () =>
+    deps.run('fit.reading.clear', { fileId: fileId as NodeId }),
+  )
+  return { result: value, restore }
+}
+
+/**
+ * Why the panel has nothing to say, or null when it has something.
+ *
+ * An answer outranks every reason for not having one.
+ *
+ * Without this the panel says both at once. A stored reading opened with no
+ * model connected rendered "Reading what a posting asks for needs a model"
+ * directly above the verdict it had already read; with no background it
+ * rendered "jojo has not read anything about your background yet" above
+ * `guidanceFrom`'s not-measured summary, which is the same sentence again.
+ * Each of these three is a reason the panel is EMPTY, so each of them has
+ * to yield the moment it is not.
+ */
+export function fitBlocked(state: {
+  /** Whether a stored reading is an answer (`answered(reading)`). */
+  answered: boolean
+  source: PostingSource | null
+  /** Whether a model is named in Settings. */
+  configured: boolean
+  background: readonly unknown[]
+}): FitBlocked | null {
+  return state.answered
+    ? null
+    : state.source === null
+      ? 'no-posting'
+      : !state.configured
+        ? 'no-model'
+        : state.background.length === 0
+          ? 'no-background'
+          : null
+}
+
 export function useFit<S extends Cancellation>({
   applicationId,
   settings,
@@ -193,52 +358,19 @@ export function useFit<S extends Cancellation>({
   const error = job?.state === 'failed' ? (job.error ?? null) : null
 
   useEffect(() => {
-    if (startKey === null || fileId === undefined || name === undefined) return
-    /*
-     * The AUTOMATIC read is asked once per key; a person asking is never refused.
-     *
-     * A read that FAILS writes nothing — no reading and no tombstone — so the
-     * decision that sent it is the same on the next mount, and `enqueue`
-     * replaces a settled job rather than refusing it. A posting that cannot be
-     * read (a search-results page, a login shell) therefore went back to the
-     * model on every single visit to the record, for as long as it was filed,
-     * with no way for the person to stop it.
-     *
-     * `attempt === 0` is what makes this the automatic read rather than a
-     * request, and the qualifier is load-bearing. Without it this re-created a
-     * bug this hook has had before and fixed before: Re-run (attempt 1), then
-     * Clear — which puts `attempt` back to 0 and cancels that job — then
-     * "Measure this posting", which is attempt 1 again and therefore the SAME
-     * key, now holding a settled job. The button did nothing, for ever, with no
-     * error and nothing to press. A person asking always gets a request.
-     */
-    if (attempt === 0 && job !== undefined && isOver(job)) return
     const { readFit: read, settings: model } = latest.current
-    queue.start({
-      id: startKey,
-      kind: 'fit',
-      label: `How you fit — ${name}`,
-      about: applicationId,
-      /*
-       * Quiet. This starts on its own the moment a record is opened, and a
-       * toast for every application somebody looks at is the app talking about
-       * its own housekeeping. The verdict appearing on the card is the news.
-       */
-      run: async ({ signal, onStep }: JobControl<S>) => {
-        const outcome = await read({
-          fileId,
-          name,
-          settings: model,
-          // Every start that gets here with an attempt on it is a person asking
-          // again. The stored reading is the answer they are rejecting, so it
-          // must not be handed back to them.
-          force: attempt > 0,
-          onStep,
-          signal,
-        })
-        return outcome.ok ? { ok: true } : { ok: false, reason: outcome.reason }
-      },
+    // Whether to ask, and with what: `fitStart`.
+    const spec = fitStart({
+      startKey,
+      fileId,
+      name,
+      applicationId,
+      attempt,
+      job,
+      read,
+      settings: model,
     })
+    if (spec !== null) queue.start(spec)
     // No cleanup. A read abandoned when the person changed screens was a read
     // paid for twice; the queue owns it now, and only `cancel` stops one.
     // `job` is read, not depended on: it changes as the run reports steps, and
@@ -260,47 +392,24 @@ export function useFit<S extends Cancellation>({
     setAttempt((n) => n + 1)
   }, [])
 
-  const clear = useCallback(() => {
-    if (fileId === undefined || reading === undefined) return null
-    /*
-     * The attempt counter goes back to zero in the same gesture, and it has to.
-     * Clearing after a Re-run leaves `attempt` at 1, and `nextFitAction` lets an
-     * attempt outrank the tombstone — so the next render would start a read of
-     * the posting the person just discarded. Zero is also what the record would
-     * be on if they had never pressed anything, which is the state a clear puts
-     * them back into.
-     */
-    setAttempt(0)
-    /*
-     * And the read in flight is stopped, which the counter alone cannot do.
-     *
-     * This hook used to assume the job had always settled by the time there was
-     * a reading to clear. That is true of the FIRST read and false of a Re-run:
-     * pressing Re-run while the stored reading is still on screen
-     * queues `f#1` behind whatever the queue is doing — the limit is one and
-     * tailoring shares it — and clearing during that window wrote the tombstone
-     * first and let the read overwrite it a minute later. The verdict the
-     * person threw away then came back on its own.
-     */
-    /*
-     * Every live read of this DOCUMENT, not just the one this mount started.
-     *
-     * `attempt` is component state and dies with the panel, so `startKey` is
-     * null on a fresh mount — and the flow the queue exists for is exactly the
-     * one that loses it: press Re-run, go and look at something else, come
-     * back, clear. The read was still queued under the attempt that mount no
-     * longer remembers, so the tombstone went down and the read wrote over it a
-     * minute later. Job ids for a fit read are `<fileId>#<attempt>`, which is
-     * what makes them findable without remembering the number.
-     */
-    for (const j of queue.all()) {
-      if (j.kind === 'fit' && isLive(j) && j.id.startsWith(`${fileId}#`)) queue.cancel(j.id)
-    }
-    const { value, restore } = undoableWith(repo, () =>
-      run('fit.reading.clear', { fileId: fileId as NodeId }),
-    )
-    return { result: value, restore }
-  }, [run, repo, fileId, reading, queue])
+  // Resets the counter, stops the reads in flight, writes the tombstone:
+  // `clearFitWith`.
+  const clear = useCallback(
+    () =>
+      clearFitWith(
+        {
+          repo,
+          run,
+          queue,
+          reset: () => {
+            setAttempt(0)
+          },
+        },
+        fileId,
+        reading,
+      ),
+    [run, repo, fileId, reading, queue],
+  )
 
   /*
    * `dayOf`, not `readAt.slice(0, 10)`.
@@ -323,26 +432,8 @@ export function useFit<S extends Cancellation>({
 
   return {
     source,
-    /*
-     * An answer outranks every reason for not having one.
-     *
-     * Without this the panel says both at once. A stored reading opened with no
-     * model connected rendered "Reading what a posting asks for needs a model"
-     * directly above the verdict it had already read; with no background it
-     * rendered "jojo has not read anything about your background yet" above
-     * `guidanceFrom`'s not-measured summary, which is the same sentence again.
-     * Each of these three is a reason the panel is EMPTY, so each of them has
-     * to yield the moment it is not.
-     */
-    blocked: answered(reading)
-      ? null
-      : source === null
-        ? 'no-posting'
-        : !configured
-          ? 'no-model'
-          : background.length === 0
-            ? 'no-background'
-            : null,
+    // An answer outranks every reason for not having one: `fitBlocked`.
+    blocked: fitBlocked({ answered: answered(reading), source, configured, background }),
     reading,
     cleared: isCleared(reading),
     guidance,
