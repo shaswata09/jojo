@@ -244,25 +244,38 @@ export async function openPage(browser, { origin }) {
     const deadline = Date.now() + timeout
     let state
     for (;;) {
-      state = await evaluate(`(() => {
+      // Two frames apart, the element must be where it was: a toast sliding in
+      // or a dialog still growing moves between the reading and the press. On a
+      // slow CI runner the toast was still moving when the click landed, so the
+      // click hit where the Undo button had been and nothing was undone.
+      state = await evaluate(`(async () => {
         const el = ${find}
         if (!el) return { missing: true }
         el.scrollIntoView({ block: 'center', inline: 'center' })
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()))
+        const before = el.getBoundingClientRect()
+        await frame()
+        await frame()
         const r = el.getBoundingClientRect()
+        const still =
+          r.left === before.left && r.top === before.top &&
+          r.width === before.width && r.height === before.height
         const x = r.left + r.width / 2
         const y = r.top + r.height / 2
         const hit = document.elementFromPoint(x, y)
         const ok = hit !== null && (hit === el || el.contains(hit) || hit.contains(el))
         const over = hit ? hit.tagName + '.' + String(hit.className).slice(0, 60) : 'nothing'
-        return { x, y, ok, over, disabled: el.disabled === true }
+        return { x, y, ok, still, over, disabled: el.disabled === true }
       })()`)
-      if (state.missing !== true && state.ok && !state.disabled) break
+      if (state.missing !== true && state.ok && state.still && !state.disabled) break
       if (Date.now() > deadline) {
         const why = state.missing
           ? 'it is not on the page'
           : state.disabled
             ? 'it is disabled'
-            : `it is covered by ${state.over}`
+            : state.still === false
+              ? 'it never stopped moving'
+              : `it is covered by ${state.over}`
         throw new Error(`Could not press ${what}: ${why}.`)
       }
       await sleep(100)

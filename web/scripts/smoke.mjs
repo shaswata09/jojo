@@ -27,6 +27,7 @@
  *   BASE_PATH   the path it was built for (default `/`), as the build reads it
  *   JOJO_CHROME the browser, when it is not somewhere usual
  *   JOJO_CHROME_FLAGS  extra browser flags, space-separated (for diagnosing)
+ *   JOJO_SMOKE_CPU_SLOWDOWN  slow the tab's CPU N-fold, to reproduce a slow runner
  *   JOJO_SMOKE_OUT  where a failure's screenshot goes (default: the temp dir)
  *
  * No dependency: `cdp.mjs` drives Chrome with Node's own WebSocket.
@@ -362,7 +363,14 @@ async function main() {
     flags: (process.env.JOJO_CHROME_FLAGS ?? '').split(' ').filter(Boolean),
   })
   const page = await openPage(browser, { origin })
-  console.log(`smoke: ${DIST} at ${origin}${BASE}`)
+  // A shared CI runner is many times slower than a laptop, and a race that
+  // never shows here shows there. `JOJO_SMOKE_CPU_SLOWDOWN=6` slows this tab's
+  // CPU six-fold, to reproduce a CI failure locally.
+  const slowdown = Number(process.env.JOJO_SMOKE_CPU_SLOWDOWN ?? '1')
+  if (slowdown > 1) await page.send('Emulation.setCPUThrottlingRate', { rate: slowdown })
+  console.log(
+    `smoke: ${DIST} at ${origin}${BASE}${slowdown > 1 ? ` (CPU ${slowdown}× slower)` : ''}`,
+  )
 
   const stopServing = () =>
     new Promise((stopped) => {
@@ -383,6 +391,24 @@ async function main() {
   for (const p of tolerated) console.log(`  tolerated: ${p.slice(0, 200)}`)
 
   if (failure !== null || problems.length > 0) {
+    // What was on screen, as text: CI keeps the screenshot only as an
+    // artifact, and the log is what is read first.
+    try {
+      const seen = await page.evaluate(`(() => {
+        const clean = (t) => (t ?? '').replace(/\\s+/g, ' ').trim()
+        const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+        return {
+          path: location.pathname,
+          headings: [...document.querySelectorAll('h1, h2')].filter(shown).map((h) => clean(h.textContent)).slice(0, 12),
+          dialogs: [...document.querySelectorAll('[role=dialog],[role=alertdialog]')].filter(shown).map((d) => clean(d.textContent).slice(0, 200)),
+          toasts: [...document.querySelectorAll('ol li')].filter(shown).map((li) => clean(li.textContent).slice(0, 200)),
+          rows: [...document.querySelectorAll('main a')].filter(shown).map((a) => clean(a.textContent)).slice(0, 20),
+        }
+      })()`)
+      console.error(`smoke: on screen at the failure — ${JSON.stringify(seen, null, 1)}`)
+    } catch {
+      // The page may be gone.
+    }
     mkdirSync(OUT, { recursive: true })
     const shot = join(OUT, 'jojo-smoke-failure.png')
     try {
