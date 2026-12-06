@@ -11,6 +11,9 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.facebook.react.ReactApplication
+import dev.jojo.tracker.reminders.Notice
+import dev.jojo.tracker.reminders.ReminderReceiver
+import dev.jojo.tracker.reminders.ReminderSchedule
 import java.util.regex.Pattern
 import org.junit.Assert.assertNotNull
 import org.junit.Before
@@ -474,6 +477,84 @@ class JojoUiTest {
       "'$NAME' is gone after the restart — it was never written to the device.",
       appears(rowIn("Submitted"), launchTimeout),
     )
+  }
+
+  /**
+   * A reminder notification is armed with the system, posted when its alarm
+   * goes off, and opens jojo when tapped (Q364).
+   *
+   * The alarm's own moment is not waited for: an inexact alarm may be deferred
+   * by an hour, which is right for a reminder and wrong for a test. So the test
+   * checks the halves: the system holds jojo's reminder alarm once a notice is
+   * scheduled, and what that alarm wakes posts every notice that is due. Then it
+   * taps what was posted, from the home screen — jojo is not running in front
+   * until the tap, so "jojo opened" means the tap opened it, and the app's own
+   * re-plan cannot replace the test's notice before the checks are made. What
+   * notices the records call for is `reminder-plan.test.ts`; that the app hands
+   * them over is `reminder-notifications.test.ts`.
+   *
+   * First in the run (`t0` sorts before `t1`) and self-contained: a fresh
+   * install opened from a notification still asks how to start, and the test
+   * answers it before looking for the calendar.
+   */
+  @Test
+  fun t0_aReminderIsArmedPostedAndOpensJojo() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val context = instrumentation.targetContext
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+      instrumentation.uiAutomation.grantRuntimePermission(PACKAGE, "android.permission.POST_NOTIFICATIONS")
+    }
+    device.pressHome()
+    val title = "jojo device-test reminder"
+    val later =
+      Notice(
+        key = "t0#reminder",
+        at = System.currentTimeMillis() + 30 * 60 * 1000L,
+        title = title,
+        body = "Reminder · device test",
+        url = "jojo://calendar",
+      )
+    try {
+      check("The schedule did not keep the notice.", ReminderSchedule.replace(context, listOf(later), "Reminders") == 1)
+      check(
+        "The system holds no reminder alarm for jojo after scheduling.",
+        device.executeShellCommand("dumpsys alarm").contains("dev.jojo.tracker.REMINDER"),
+      )
+
+      // The same notice, now due, and the alarm going off: it is posted, once.
+      val due = later.copy(at = System.currentTimeMillis() + 500)
+      ReminderSchedule.replace(context, listOf(due), "Reminders")
+      Thread.sleep(1_000)
+      ReminderReceiver().onReceive(context, android.content.Intent(ReminderSchedule.ACTION))
+      check(
+        "A posted notice stayed in the list, so it could be posted again.",
+        ReminderSchedule.stored(context).none { it.key == due.key },
+      )
+
+      // Due already when the app hands it over — a 9:00 notice Android was still
+      // holding back when jojo was opened at 9:20 — is posted at once. Handed
+      // over again, it is not posted a second time.
+      val late = Notice("t0#late", System.currentTimeMillis() - 60_000L, "jojo device-test late", "Reminder", "jojo://calendar")
+      ReminderSchedule.replace(context, listOf(late), "Reminders")
+      ReminderSchedule.replace(context, listOf(late), "Reminders")
+
+      device.openNotification()
+      check("A notice already due when handed over was not posted.", appears(By.text("jojo device-test late"), settleTimeout))
+      check(
+        "A notice handed over twice was posted twice.",
+        device.findObjects(By.text("jojo device-test late")).size == 1,
+      )
+      check("The reminder is not in the notification shade.", appears(By.text(title), settleTimeout))
+      press(By.text(title), "the reminder notification")
+      check(
+        "Tapping the reminder did not open jojo.",
+        device.wait(Until.hasObject(By.pkg(PACKAGE).depth(0)), launchTimeout),
+      )
+      dismissFirstRun()
+      check("Tapping the reminder did not open the calendar it links to.", appears(By.clazz("android.view.View").text("Calendar")))
+    } finally {
+      ReminderSchedule.replace(context, emptyList(), "Reminders")
+    }
   }
 
   private companion object {

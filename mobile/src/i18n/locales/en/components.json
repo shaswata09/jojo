@@ -673,5 +673,28 @@
       "graph": "Graph",
       "transfer": "Transfer"
     }
+  },
+  "reminders": {
+    "title": "Reminders",
+    "hint": "this phone",
+    "toggle": "Notify me about deadlines and reminders",
+    "toggleHint": "A deadline the morning before and on the day; a reminder at its time. Planned on this phone, even when jojo is closed. Nothing is sent anywhere.",
+    "channel": "Reminders and deadlines",
+    "notice": {
+      "reminder": "Reminder",
+      "deadlineTomorrow": "Deadline tomorrow",
+      "deadlineToday": "Deadline today"
+    },
+    "status": {
+      "off": "Off. Nothing is scheduled.",
+      "none": "On. Nothing coming up to remind you about.",
+      "scheduled": "Scheduled on this phone: {{count}}.",
+      "next": "Next: {{title}}, {{when}}.",
+      "blocked": "Android has notifications turned off for jojo. Reminders waiting to be shown: {{count}}.",
+      "unavailable": "Notifications are not available on this device yet.",
+      "inexact": "Android may deliver these up to an hour late. Allow exact times so each one arrives on the minute."
+    },
+    "openSettings": "Open notification settings",
+    "allowExact": "Allow exact times"
   }
 }

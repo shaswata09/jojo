@@ -14,9 +14,11 @@ export { calendarSize }
  * calendar app receives this exactly the way a PDF viewer receives a CV.
  *
  * WHY THIS MATTERS MORE HERE THAN ON THE WEB. On a laptop the export is a
- * convenience; on a phone it is the only path jojo has to a notification. The
- * app has none of its own, so an alert about tomorrow's deadline can only come
- * from the calendar the user already carries.
+ * convenience. On a phone it puts every date — interviews and visits too, not
+ * only deadlines and reminders — into the calendar the user already carries.
+ * Android also has jojo's own reminder notifications (Q364,
+ * `lib/reminder-notifications.ts`); on iOS, which does not yet, this is still
+ * the only path from jojo to an alert about tomorrow's deadline.
  *
  * WRITTEN TO THE DOCUMENT DIRECTORY, beside the captures, rather than to a
  * cache the OS may reclaim between the write and the chooser. It is overwritten

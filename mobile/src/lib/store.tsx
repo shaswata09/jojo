@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { FirstRunChoice } from '@/components/common/FirstRunChoice'
+import { ReminderScheduler } from '@/components/reminders/ReminderScheduler'
 import { Onboarding } from '@/components/common/Onboarding'
 import { Txt } from '@/components/ui/Text'
 import { kgWarn } from '@jojo/service/log'
@@ -139,6 +140,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
              the second one is simply invisible. See `Onboarding`'s header. */
           <Onboarding fresh={fresh} />
         )}
+        {/* Reminder and deadline notifications, kept in step with every write
+            and every transfer (Q364). Renders nothing. Only over a store that
+            opened: the stand-in for one that did not is empty, and planning
+            from it would cancel every reminder the phone holds. */}
+        {state.why === null ? <ReminderScheduler /> : null}
       </StoreStatusProvider>
     </KgProvider>
   )

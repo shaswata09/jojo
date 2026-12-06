@@ -673,5 +673,28 @@
       "graph": "Grafo",
       "transfer": "Transferir"
     }
+  },
+  "reminders": {
+    "title": "Recordatorios",
+    "hint": "este teléfono",
+    "toggle": "Avisarme de plazos y recordatorios",
+    "toggleHint": "Un plazo, la mañana anterior y el mismo día; un recordatorio, a su hora. Se programan en este teléfono, aunque jojo esté cerrado. No se envía nada a ningún sitio.",
+    "channel": "Recordatorios y plazos",
+    "notice": {
+      "reminder": "Recordatorio",
+      "deadlineTomorrow": "El plazo vence mañana",
+      "deadlineToday": "El plazo vence hoy"
+    },
+    "status": {
+      "off": "Desactivado. No hay nada programado.",
+      "none": "Activado. No hay nada próximo que recordar.",
+      "scheduled": "Programados en este teléfono: {{count}}.",
+      "next": "Próximo: {{title}}, {{when}}.",
+      "blocked": "Android tiene desactivadas las notificaciones de jojo. Recordatorios pendientes de mostrar: {{count}}.",
+      "unavailable": "Las notificaciones aún no están disponibles en este dispositivo.",
+      "inexact": "Android puede entregarlos hasta una hora tarde. Permite las horas exactas para que cada uno llegue al minuto."
+    },
+    "openSettings": "Abrir ajustes de notificaciones",
+    "allowExact": "Permitir horas exactas"
   }
 }

@@ -673,5 +673,28 @@
       "graph": "Graph",
       "transfer": "Übertragen"
     }
+  },
+  "reminders": {
+    "title": "Erinnerungen",
+    "hint": "dieses Telefon",
+    "toggle": "Bei Fristen und Erinnerungen benachrichtigen",
+    "toggleHint": "Eine Frist am Morgen davor und am Tag selbst, eine Erinnerung zu ihrer Uhrzeit. Auf diesem Telefon geplant, auch wenn jojo geschlossen ist. Nichts wird irgendwohin gesendet.",
+    "channel": "Erinnerungen und Fristen",
+    "notice": {
+      "reminder": "Erinnerung",
+      "deadlineTomorrow": "Frist morgen",
+      "deadlineToday": "Frist heute"
+    },
+    "status": {
+      "off": "Aus. Nichts ist geplant.",
+      "none": "An. Demnächst steht nichts an.",
+      "scheduled": "Auf diesem Telefon geplant: {{count}}.",
+      "next": "Als Nächstes: {{title}}, {{when}}.",
+      "blocked": "Android hat Benachrichtigungen für jojo ausgeschaltet. Wartende Erinnerungen: {{count}}.",
+      "unavailable": "Benachrichtigungen sind auf diesem Gerät noch nicht verfügbar.",
+      "inexact": "Android kann diese bis zu einer Stunde verspätet zustellen. Erlaube genaue Uhrzeiten, damit jede pünktlich ankommt."
+    },
+    "openSettings": "Benachrichtigungseinstellungen öffnen",
+    "allowExact": "Genaue Uhrzeiten erlauben"
   }
 }

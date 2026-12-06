@@ -645,5 +645,28 @@
       "graph": "Đồ thị",
       "transfer": "Chuyển dữ liệu"
     }
+  },
+  "reminders": {
+    "title": "Lời nhắc",
+    "hint": "điện thoại này",
+    "toggle": "Thông báo cho tôi về hạn chót và lời nhắc",
+    "toggleHint": "Hạn chót: sáng hôm trước và đúng ngày; lời nhắc: đúng giờ của nó. Được lên lịch trên điện thoại này, kể cả khi jojo đang đóng. Không có gì được gửi đi đâu cả.",
+    "channel": "Lời nhắc và hạn chót",
+    "notice": {
+      "reminder": "Lời nhắc",
+      "deadlineTomorrow": "Hạn chót ngày mai",
+      "deadlineToday": "Hạn chót hôm nay"
+    },
+    "status": {
+      "off": "Tắt. Không có gì được lên lịch.",
+      "none": "Bật. Sắp tới không có gì cần nhắc.",
+      "scheduled": "Đã lên lịch trên điện thoại này: {{count}}.",
+      "next": "Tiếp theo: {{title}}, {{when}}.",
+      "blocked": "Android đã tắt thông báo của jojo. Lời nhắc đang chờ hiển thị: {{count}}.",
+      "unavailable": "Thông báo chưa khả dụng trên thiết bị này.",
+      "inexact": "Android có thể gửi chúng trễ đến một giờ. Cho phép giờ chính xác để mỗi lời nhắc đến đúng phút."
+    },
+    "openSettings": "Mở cài đặt thông báo",
+    "allowExact": "Cho phép giờ chính xác"
   }
 }

@@ -65,8 +65,8 @@ export const SHAPE: DirRow[] = [
     // both apps.
     // Q346 (2026-11-21, legal fixes): counts re-measured after the privacy,
     // robots.txt, notices and demo-data changes.
-    files: 226,
-    tests: 97,
+    files: 228,
+    tests: 98,
     // `postingIdentity` had moved into `core/capture.ts` from
     // `core/duplicates.ts`, where it had been one of three answers to "is this
     // the same posting" — the other two are now callers, and the tests for the
@@ -77,7 +77,7 @@ export const SHAPE: DirRow[] = [
     // pipeline-schedule, application-sort, bytes, job-reasons, trash-retention).
     // Re-measured 2026-10-22 with `backup-stream.ts`, and 2026-11-16 without
     // the pulse code.
-    lines: 57606,
+    lines: 57954,
     what: 'model, ids, schema, algebra, dates',
   },
   { dir: 'service/kg/repo', files: 17, tests: 8, lines: 9419, what: 'transactions, journal, boot' },

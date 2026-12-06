@@ -9,8 +9,8 @@ import { ReportingStep } from '@/components/common/ReportingStep'
 import { REPORTING_ASKABLE } from '@/components/common/reporting-askable'
 import { WelcomeDetails } from '@/components/common/WelcomeDetails'
 import { startTour } from '@/components/tour/store'
-import { markOffered, readOffered } from '@/lib/onboarding'
-import type { OnboardingStage } from '@/lib/onboarding'
+import { markOffered, readOffered, setOnboardingStep } from '@/lib/onboarding'
+import type { OnboardingStage, OnboardingStep } from '@/lib/onboarding'
 import { fromOverlay } from '@/navigation/ref'
 import { useModelSettings } from '@/lib/model-settings-context'
 import { isConfigured } from '@/lib/llm'
@@ -71,6 +71,22 @@ export function Onboarding({ fresh }: { fresh: boolean }) {
     markOffered(stage)
     setOffered((prev) => (prev ? { ...prev, [stage]: true } : prev))
   }
+
+  // Which sheet is up, published for the reminder scheduler (Q364). Worked out
+  // here, before the returns below, so it is the same decision they make.
+  const step: OnboardingStep =
+    offered === null
+      ? 'loading'
+      : !offered.details && (fresh || isBlank)
+        ? 'details'
+        : !offered.model && !isConfigured(settings)
+          ? 'model'
+          : !offered.reporting && REPORTING_ASKABLE
+            ? 'reporting'
+            : !offered.tour
+              ? 'tour'
+              : null
+  useEffect(() => setOnboardingStep(step), [step])
 
   if (offered === null) return null
 

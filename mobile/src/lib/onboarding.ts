@@ -99,3 +99,30 @@ export async function readOffered(): Promise<Record<OnboardingStage, boolean>> {
 export function markOffered(stage: OnboardingStage): void {
   void AsyncStorage.setItem(KEYS[stage], new Date().toISOString()).catch(() => {})
 }
+
+/**
+ * The first-run step on screen now: a stage, `'loading'` until it is known (and
+ * while the demo-or-empty question is up, before `Onboarding` mounts), or null
+ * once there is nothing left to show. The reminder scheduler holds the system's
+ * notification question until this is null, so it never lands over a sheet of
+ * jojo's own (Q364).
+ */
+export type OnboardingStep = OnboardingStage | 'loading' | null
+
+let currentStep: OnboardingStep = 'loading'
+const stepListeners = new Set<(step: OnboardingStep) => void>()
+
+export function setOnboardingStep(step: OnboardingStep): void {
+  if (step === currentStep) return
+  currentStep = step
+  for (const listener of stepListeners) listener(step)
+}
+
+export const onboardingStep = (): OnboardingStep => currentStep
+
+export function onOnboardingStep(listener: (step: OnboardingStep) => void): () => void {
+  stepListeners.add(listener)
+  return () => {
+    stepListeners.delete(listener)
+  }
+}

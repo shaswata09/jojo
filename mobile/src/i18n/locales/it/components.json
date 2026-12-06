@@ -701,5 +701,28 @@
       "graph": "Grafo",
       "transfer": "Trasferimento"
     }
+  },
+  "reminders": {
+    "title": "Promemoria",
+    "hint": "questo telefono",
+    "toggle": "Avvisami di scadenze e promemoria",
+    "toggleHint": "Una scadenza la mattina prima e il giorno stesso; un promemoria alla sua ora. Programmati su questo telefono, anche con jojo chiuso. Niente viene inviato altrove.",
+    "channel": "Promemoria e scadenze",
+    "notice": {
+      "reminder": "Promemoria",
+      "deadlineTomorrow": "Scadenza domani",
+      "deadlineToday": "Scadenza oggi"
+    },
+    "status": {
+      "off": "Disattivato. Nulla è programmato.",
+      "none": "Attivo. Nulla da ricordare a breve.",
+      "scheduled": "Programmati su questo telefono: {{count}}.",
+      "next": "Prossimo: {{title}}, {{when}}.",
+      "blocked": "Android ha disattivato le notifiche di jojo. Promemoria in attesa: {{count}}.",
+      "unavailable": "Le notifiche non sono ancora disponibili su questo dispositivo.",
+      "inexact": "Android può consegnarli fino a un'ora in ritardo. Consenti gli orari esatti perché ognuno arrivi al minuto."
+    },
+    "openSettings": "Apri le impostazioni delle notifiche",
+    "allowExact": "Consenti orari esatti"
   }
 }

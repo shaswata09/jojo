@@ -75,6 +75,7 @@ describe('the Settings screen, a file per panel (mob-5)', () => {
     ).toEqual([
       'ModelPanel',
       'ReaderPanel',
+      'RemindersPanel',
       'DataPanel',
       'KeywordManager',
       'CrashPanel',

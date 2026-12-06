@@ -645,5 +645,28 @@
       "graph": "Graf",
       "transfer": "Transfer"
     }
+  },
+  "reminders": {
+    "title": "Pengingat",
+    "hint": "ponsel ini",
+    "toggle": "Beri tahu saya tentang tenggat dan pengingat",
+    "toggleHint": "Tenggat pada pagi sebelumnya dan pada harinya; pengingat pada waktunya. Dijadwalkan di ponsel ini, bahkan saat jojo ditutup. Tidak ada yang dikirim ke mana pun.",
+    "channel": "Pengingat dan tenggat",
+    "notice": {
+      "reminder": "Pengingat",
+      "deadlineTomorrow": "Tenggat besok",
+      "deadlineToday": "Tenggat hari ini"
+    },
+    "status": {
+      "off": "Mati. Tidak ada yang dijadwalkan.",
+      "none": "Aktif. Tidak ada yang perlu diingatkan dalam waktu dekat.",
+      "scheduled": "Dijadwalkan di ponsel ini: {{count}}.",
+      "next": "Berikutnya: {{title}}, {{when}}.",
+      "blocked": "Android mematikan notifikasi untuk jojo. Pengingat yang menunggu ditampilkan: {{count}}.",
+      "unavailable": "Notifikasi belum tersedia di perangkat ini.",
+      "inexact": "Android dapat mengirimkannya hingga satu jam terlambat. Izinkan waktu yang tepat agar masing-masing tiba tepat pada menitnya."
+    },
+    "openSettings": "Buka pengaturan notifikasi",
+    "allowExact": "Izinkan waktu tepat"
   }
 }

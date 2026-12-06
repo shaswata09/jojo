@@ -673,5 +673,28 @@
       "graph": "Grafo",
       "transfer": "Transferir"
     }
+  },
+  "reminders": {
+    "title": "Lembretes",
+    "hint": "este celular",
+    "toggle": "Avisar sobre prazos e lembretes",
+    "toggleHint": "Um prazo na manhã anterior e no próprio dia; um lembrete no horário dele. Agendados neste celular, mesmo com o jojo fechado. Nada é enviado para lugar nenhum.",
+    "channel": "Lembretes e prazos",
+    "notice": {
+      "reminder": "Lembrete",
+      "deadlineTomorrow": "Prazo amanhã",
+      "deadlineToday": "Prazo hoje"
+    },
+    "status": {
+      "off": "Desativado. Nada está agendado.",
+      "none": "Ativado. Nada a lembrar em breve.",
+      "scheduled": "Agendados neste celular: {{count}}.",
+      "next": "Próximo: {{title}}, {{when}}.",
+      "blocked": "O Android desativou as notificações do jojo. Lembretes aguardando exibição: {{count}}.",
+      "unavailable": "As notificações ainda não estão disponíveis neste dispositivo.",
+      "inexact": "O Android pode entregá-los com até uma hora de atraso. Permita horários exatos para que cada um chegue no minuto certo."
+    },
+    "openSettings": "Abrir configurações de notificação",
+    "allowExact": "Permitir horários exatos"
   }
 }

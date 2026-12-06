@@ -10,6 +10,7 @@ import { KeywordManager } from '@/components/settings/KeywordManager'
 import { LanguageRow } from '@/components/settings/LanguageRow'
 import { ModelPanel } from '@/components/settings/ModelPanel'
 import { ReaderPanel } from '@/components/settings/ReaderPanel'
+import { RemindersPanel } from '@/components/settings/RemindersPanel'
 import { Columns, Screen } from '@/components/ui/Screen'
 import { Segment } from '@/components/ui/Segment'
 import { Panel, PanelTitle } from '@/components/ui/Surface'
@@ -107,6 +108,9 @@ export function SettingsScreen() {
           />
           <LanguageRow />
         </Panel>
+
+        {/* Beside the data: what jojo does with your dates when the app is shut. */}
+        <RemindersPanel />
 
         <DataPanel />
 

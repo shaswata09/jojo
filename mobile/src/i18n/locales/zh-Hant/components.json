@@ -645,5 +645,28 @@
       "graph": "圖譜",
       "transfer": "傳輸"
     }
+  },
+  "reminders": {
+    "title": "提醒",
+    "hint": "這支手機",
+    "toggle": "通知我截止日期和提醒",
+    "toggleHint": "截止日期會在前一天早上和當天通知，提醒會在設定的時間通知。即使 jojo 已關閉，也會在這支手機上按計畫進行。不會傳送到任何地方。",
+    "channel": "提醒和截止日期",
+    "notice": {
+      "reminder": "提醒",
+      "deadlineTomorrow": "明天截止",
+      "deadlineToday": "今天截止"
+    },
+    "status": {
+      "off": "已關閉。沒有安排任何通知。",
+      "none": "已開啟。近期沒有需要提醒的事項。",
+      "scheduled": "這支手機上已安排：{{count}}",
+      "next": "下一個：{{title}}，{{when}}",
+      "blocked": "Android 已關閉 jojo 的通知。等待顯示的提醒：{{count}}",
+      "unavailable": "這部裝置尚不支援通知。",
+      "inexact": "Android 可能會將這些通知延後最多一小時送達。允許精確時間，每則都會準時送達。"
+    },
+    "openSettings": "開啟通知設定",
+    "allowExact": "允許精確時間"
   }
 }

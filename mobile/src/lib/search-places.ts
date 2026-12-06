@@ -280,6 +280,23 @@ export const SEARCH_PLACES: readonly SearchPlace[] = [
   ),
 
   setting(
+    'settings.reminders',
+    'components:reminders.title',
+    'reminders notifications deadlines alerts alarm notify due',
+    {
+      icon: 'bell',
+    },
+  ),
+  setting(
+    'settings.reminders.notify',
+    'components:reminders.toggle',
+    'notifications notify deadline reminder alert permission turn off',
+    {
+      icon: 'bell',
+    },
+  ),
+
+  setting(
     'settings.privacy',
     'components:crash.title',
     'privacy crash reports diagnostics telemetry',

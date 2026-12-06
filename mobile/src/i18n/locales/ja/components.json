@@ -645,5 +645,28 @@
       "graph": "グラフ",
       "transfer": "転送"
     }
+  },
+  "reminders": {
+    "title": "リマインダー",
+    "hint": "この端末",
+    "toggle": "締め切りとリマインダーを通知する",
+    "toggleHint": "締め切りは前日の朝と当日に、リマインダーは設定した時刻に通知します。jojo を閉じていてもこの端末で予定されます。どこにも送信されません。",
+    "channel": "リマインダーと締め切り",
+    "notice": {
+      "reminder": "リマインダー",
+      "deadlineTomorrow": "締め切りは明日",
+      "deadlineToday": "締め切りは今日"
+    },
+    "status": {
+      "off": "オフ。予定された通知はありません。",
+      "none": "オン。近く通知する予定はありません。",
+      "scheduled": "この端末で予定された通知: {{count}}",
+      "next": "次: {{title}}（{{when}}）",
+      "blocked": "Android で jojo の通知がオフになっています。表示待ちのリマインダー: {{count}}",
+      "unavailable": "この端末ではまだ通知を利用できません。",
+      "inexact": "Android はこれらを最大 1 時間遅れて届けることがあります。正確な時刻を許可すると、指定した分ちょうどに届きます。"
+    },
+    "openSettings": "通知設定を開く",
+    "allowExact": "正確な時刻を許可"
   }
 }

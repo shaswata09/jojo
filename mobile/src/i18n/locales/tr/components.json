@@ -673,5 +673,28 @@
       "graph": "Grafik",
       "transfer": "Aktarım"
     }
+  },
+  "reminders": {
+    "title": "Hatırlatıcılar",
+    "hint": "bu telefon",
+    "toggle": "Son tarihler ve hatırlatıcılar için bildir",
+    "toggleHint": "Son tarih için bir önceki sabah ve günün kendisinde; hatırlatıcı için kendi saatinde. jojo kapalıyken bile bu telefonda planlanır. Hiçbir şey bir yere gönderilmez.",
+    "channel": "Hatırlatıcılar ve son tarihler",
+    "notice": {
+      "reminder": "Hatırlatıcı",
+      "deadlineTomorrow": "Son tarih yarın",
+      "deadlineToday": "Son tarih bugün"
+    },
+    "status": {
+      "off": "Kapalı. Planlanmış bir şey yok.",
+      "none": "Açık. Yakında hatırlatılacak bir şey yok.",
+      "scheduled": "Bu telefonda planlanan: {{count}}.",
+      "next": "Sıradaki: {{title}}, {{when}}.",
+      "blocked": "Android, jojo için bildirimleri kapattı. Gösterilmeyi bekleyen hatırlatıcılar: {{count}}.",
+      "unavailable": "Bildirimler bu cihazda henüz kullanılamıyor.",
+      "inexact": "Android bunları bir saate kadar geç iletebilir. Her birinin dakikasında gelmesi için tam saatlere izin verin."
+    },
+    "openSettings": "Bildirim ayarlarını aç",
+    "allowExact": "Tam saatlere izin ver"
   }
 }

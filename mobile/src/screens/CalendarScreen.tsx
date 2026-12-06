@@ -181,8 +181,10 @@ export function CalendarScreen() {
       actions={
         <>
           {/*
-            The phone has no notifications of its own, so this is the only way
-            one of these dates reaches somebody who is not holding the app. It
+            Hands these dates to the calendar the person already carries. On
+            Android, jojo also notifies about deadlines and reminders itself
+            (Q364, Settings › Reminders); on iOS this is still the only way one
+            of these dates reaches somebody who is not holding the app. It
             writes the file and hands it straight to whatever opens a calendar
             here, which is the same handoff a Vault document uses.
           */}

@@ -19,6 +19,8 @@ class MainApplication : Application(), ReactApplication {
       object : DefaultReactNativeHost(this) {
         override fun getPackages(): List<ReactPackage> =
             PackageList(this).packages.apply {
+              // Reminder notifications (Q364): `mobile/src/lib/reminder-notifications.ts`.
+              add(dev.jojo.tracker.reminders.RemindersPackage())
               // Packages that cannot be autolinked yet can be added manually here, for example:
               // add(MyReactNativePackage())
             }
