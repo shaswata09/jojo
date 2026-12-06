@@ -690,7 +690,7 @@
       "none": "Ativado. Nada a lembrar em breve.",
       "scheduled": "Agendados neste celular: {{count}}.",
       "next": "Próximo: {{title}}, {{when}}.",
-      "blocked": "O Android desativou as notificações do jojo. Lembretes aguardando exibição: {{count}}.",
+      "blocked": "As notificações do jojo estão desativadas nos ajustes deste celular. Lembretes aguardando exibição: {{count}}.",
       "unavailable": "As notificações ainda não estão disponíveis neste dispositivo.",
       "inexact": "O Android pode entregá-los com até uma hora de atraso. Permita horários exatos para que cada um chegue no minuto certo."
     },

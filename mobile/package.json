@@ -57,6 +57,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "ios": "react-native run-ios",
+    "check:platforms": "node scripts/platform-bundles.mjs",
     "lint": "npm -w @jojo/service run lint && oxlint --config .oxlintrc.json --deny-warnings src scripts App.tsx index.ts && node scripts/check-overlays.mjs",
     "make-app-icons": "node scripts/make-app-icons.mjs",
     "start": "react-native start",

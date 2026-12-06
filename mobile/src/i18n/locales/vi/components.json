@@ -662,7 +662,7 @@
       "none": "Bật. Sắp tới không có gì cần nhắc.",
       "scheduled": "Đã lên lịch trên điện thoại này: {{count}}.",
       "next": "Tiếp theo: {{title}}, {{when}}.",
-      "blocked": "Android đã tắt thông báo của jojo. Lời nhắc đang chờ hiển thị: {{count}}.",
+      "blocked": "Thông báo của jojo đang tắt trong cài đặt của điện thoại này. Lời nhắc đang chờ hiển thị: {{count}}.",
       "unavailable": "Thông báo chưa khả dụng trên thiết bị này.",
       "inexact": "Android có thể gửi chúng trễ đến một giờ. Cho phép giờ chính xác để mỗi lời nhắc đến đúng phút."
     },

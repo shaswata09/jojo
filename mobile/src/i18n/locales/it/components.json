@@ -718,7 +718,7 @@
       "none": "Attivo. Nulla da ricordare a breve.",
       "scheduled": "Programmati su questo telefono: {{count}}.",
       "next": "Prossimo: {{title}}, {{when}}.",
-      "blocked": "Android ha disattivato le notifiche di jojo. Promemoria in attesa: {{count}}.",
+      "blocked": "Le notifiche di jojo sono disattivate nelle impostazioni di questo telefono. Promemoria in attesa: {{count}}.",
       "unavailable": "Le notifiche non sono ancora disponibili su questo dispositivo.",
       "inexact": "Android può consegnarli fino a un'ora in ritardo. Consenti gli orari esatti perché ognuno arrivi al minuto."
     },

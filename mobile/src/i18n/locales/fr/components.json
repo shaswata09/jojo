@@ -690,7 +690,7 @@
       "none": "Activé. Rien à vous rappeler prochainement.",
       "scheduled": "Programmés sur ce téléphone : {{count}}.",
       "next": "Prochain : {{title}}, {{when}}.",
-      "blocked": "Android a désactivé les notifications de jojo. Rappels en attente d'affichage : {{count}}.",
+      "blocked": "Les notifications de jojo sont désactivées dans les réglages de ce téléphone. Rappels en attente d'affichage : {{count}}.",
       "unavailable": "Les notifications ne sont pas encore disponibles sur cet appareil.",
       "inexact": "Android peut les délivrer jusqu'à une heure en retard. Autorisez les heures exactes pour que chacun arrive à la minute."
     },

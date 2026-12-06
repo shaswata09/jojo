@@ -110,6 +110,16 @@ jobs:
       - name: mobile — test (with coverage floors)
         run: npm -w jojo-mobile run test:coverage
 
+      # One logic layer, two phones (Q365). Bundles the JavaScript for Android
+      # and for iOS as the release builds do and reads each source map: no
+      # `*.android.*` file of ours in the iOS bundle or `*.ios.*` in the Android
+      # one, a platform file always replacing its base, and every other module
+      # — service layer, shared logic, screens — in both bundles or neither. A
+      # feature one phone does not have is never built into it, and this is
+      # where that is proved rather than promised.
+      - name: mobile — platform bundles (shared logic, per-platform files only)
+        run: npm -w jojo-mobile run check:platforms
+
       # Formatting, as `gate.sh` checks it: one root script over the three
       # workspaces and the root `scripts/` folder. It was configured and
       # documented for months with nothing running it, and 388 files had
@@ -615,6 +625,106 @@ jobs:
           retention-days: 14
 
   # ------------------------------------------------------------------ #
+  # Does this change touch native iOS code? (Q365)
+  #
+  # A Linux minute deciding whether to spend macOS minutes. The JavaScript an
+  # iOS build bundles is already checked by the gate on every push — typecheck,
+  # tests, and `check:platforms`, which bundles it for iOS — so a macOS runner
+  # adds only one thing: compiling the Swift and Objective-C.
+  #
+  # ONLY A PULL REQUEST is allowed to skip it, and only when nothing native
+  # changed between it and its base — a base GitHub states and that does not
+  # move. A push to main or a tag always compiles: its "before" is just the
+  # previous push, and with `cancel-in-progress` the run for a push that
+  # changed Swift can be cancelled by the next push, which changed none, and
+  # the Swift would then reach a release uncompiled.
+  # ------------------------------------------------------------------ #
+  ios-changes:
+    name: iOS — does this change native code?
+    needs: gate
+    runs-on: ubuntu-latest
+    outputs:
+      native: ${{ steps.diff.outputs.native }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Not a pull request, or no usable base: compile.
+          if [ -z "${BASE:-}" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$BASE" HEAD \
+            | grep -qE '^(mobile/ios/|mobile/package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$)'; then
+            echo "native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native=false" >> "$GITHUB_OUTPUT"
+            echo "No native iOS change; the gate's iOS bundle check covers the JavaScript."
+          fi
+
+  # ------------------------------------------------------------------ #
+  # iOS compiles and its reminders work — unsigned, on a simulator (Q365).
+  #
+  # The release job below needs Apple signing secrets and runs only on a tag,
+  # so before this a Swift change could not fail CI until the day of a release.
+  # This builds the Release configuration for the simulator with signing off —
+  # no secrets, no Apple account, and the same Swift, Objective-C, pods and
+  # "Bundle React Native code" phase the signed archive goes through — and runs
+  # the iOS device journey, the counterpart of `android-ui`. About fifteen
+  # minutes, seven of them waiting for iOS to show two notifications.
+  # ------------------------------------------------------------------ #
+  ios-compile:
+    name: iOS (compiles, unsigned)
+    needs: ios-changes
+    if: needs.ios-changes.outputs.native == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Pods
+        working-directory: mobile/ios
+        run: pod install --repo-update
+
+      # Builds the app (Release, so the JS bundle is embedded) and runs the
+      # UI test target on a simulator made for this run: `RemindersUITests`
+      # goes through first run, answers the system's notification question,
+      # makes two reminders in the app's own form, and waits for iOS to show
+      # each one — tapped with jojo in the background, then with jojo not
+      # running — landing on the calendar both times. The question is asked
+      # once per install, which is why the simulator is erased first.
+      - name: Build and run the UI tests on a wiped simulator, unsigned
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          # The newest iPhone the runner image already has, wiped.
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          found = [(runtime, d) for runtime, ds in json.load(sys.stdin)["devices"].items()
+                   if ".SimRuntime.iOS-" in runtime for d in ds if d["name"].startswith("iPhone")]
+          found.sort(key=lambda p: [int(n) for n in p[0].split("iOS-")[1].split("-")[:2]])
+          print(found[-1][1]["udid"])')
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
+          xcrun simctl erase "$UDID"
+          echo "Simulator $UDID"
+          xcodebuild -workspace jojo.xcworkspace -scheme jojo \
+            -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO test | tail -n 200
+
+  # ------------------------------------------------------------------ #
   # iOS, and why it is shaped differently from the Android job above.
   #
   # ONLY ON A TAG. A macOS runner bills at ten times a Linux one, and nothing
@@ -633,7 +743,9 @@ jobs:
   # ------------------------------------------------------------------ #
   ios:
     name: iOS (release builds only)
-    needs: gate
+    # The unsigned compile first: it always runs on a tag, and a Swift error
+    # should fail there in minutes rather than after the signing steps.
+    needs: [gate, ios-compile]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: macos-latest
 

@@ -690,7 +690,7 @@
       "none": "An. Demnächst steht nichts an.",
       "scheduled": "Auf diesem Telefon geplant: {{count}}.",
       "next": "Als Nächstes: {{title}}, {{when}}.",
-      "blocked": "Android hat Benachrichtigungen für jojo ausgeschaltet. Wartende Erinnerungen: {{count}}.",
+      "blocked": "Benachrichtigungen für jojo sind in den Einstellungen dieses Telefons ausgeschaltet. Wartende Erinnerungen: {{count}}.",
       "unavailable": "Benachrichtigungen sind auf diesem Gerät noch nicht verfügbar.",
       "inexact": "Android kann diese bis zu einer Stunde verspätet zustellen. Erlaube genaue Uhrzeiten, damit jede pünktlich ankommt."
     },

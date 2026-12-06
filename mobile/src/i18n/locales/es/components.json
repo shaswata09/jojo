@@ -690,7 +690,7 @@
       "none": "Activado. No hay nada próximo que recordar.",
       "scheduled": "Programados en este teléfono: {{count}}.",
       "next": "Próximo: {{title}}, {{when}}.",
-      "blocked": "Android tiene desactivadas las notificaciones de jojo. Recordatorios pendientes de mostrar: {{count}}.",
+      "blocked": "Las notificaciones de jojo están desactivadas en los ajustes de este teléfono. Recordatorios pendientes de mostrar: {{count}}.",
       "unavailable": "Las notificaciones aún no están disponibles en este dispositivo.",
       "inexact": "Android puede entregarlos hasta una hora tarde. Permite las horas exactas para que cada uno llegue al minuto."
     },

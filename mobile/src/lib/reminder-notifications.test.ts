@@ -66,8 +66,15 @@ function device(
       return Promise.resolve(over.answer ?? 'granted')
     },
     openSettings: () => {},
-    exact: () => Promise.resolve(over.exact ?? true),
-    openExactSettings: () => {},
+    // Android's capability, present only when a case gives it (iOS has none).
+    ...(over.exact === undefined
+      ? {}
+      : {
+          exactTimes: {
+            allowed: () => Promise.resolve(over.exact === true),
+            openSettings: () => {},
+          },
+        }),
   }
   const disk = new Map<string, string>()
   const store = {
@@ -197,6 +204,25 @@ describe('asking for permission', () => {
     expect(d.calls.requests).toBe(1)
   })
 
+  it('asks again when the question was never answered, as when jojo was swiped away under it', async () => {
+    // The process dying with the system's question on screen: the request
+    // never comes back. Here it fails, which ends the run at the same point.
+    const d = device()
+    d.port.request = () => {
+      d.calls.requests += 1
+      return Promise.reject(new Error('jojo was closed with the question on screen'))
+    }
+    await expect(sync(d, [deadline])).rejects.toThrow()
+    expect(d.disk.has(REMINDER_KEYS.asked)).toBe(false)
+    d.port.request = () => {
+      d.calls.requests += 1
+      return Promise.resolve('granted')
+    }
+    await sync(d, [deadline])
+    expect(d.calls.requests).toBe(2)
+    expect(d.disk.has(REMINDER_KEYS.asked)).toBe(true)
+  })
+
   it('is the rule shouldAsk states', () => {
     const base = { notices: 1, enabled: true, asked: false, firstRunDone: true }
     expect(shouldAsk(base)).toBe(true)
@@ -249,6 +275,12 @@ describe('what the device is handed', () => {
       state: 'scheduled',
       exact: true,
     })
+  })
+
+  it('is on time where the phone has no way to be late, as on iOS', async () => {
+    const d = device()
+    expect(d.port.exactTimes).toBeUndefined()
+    expect(await sync(d, [deadline])).toMatchObject({ state: 'scheduled', exact: true })
   })
 
   it('hands over a notice that fell due an hour ago, but does not count it as coming up', async () => {
@@ -339,6 +371,42 @@ describe('the wiring a test of the logic cannot see', () => {
     )
     const kotlin = read('android/app/src/main/java/dev/jojo/tracker/reminders/RemindersModule.kt')
     expect(kotlin).toContain('override fun getName() = "JojoReminders"')
-    expect(read('src/lib/reminder-device.ts')).toContain('.JojoReminders')
+    expect(read('src/lib/reminder-device.android.ts')).toContain('.JojoReminders')
+  })
+
+  it('builds the iOS module into the app, under the same name, and calls only what it declares', () => {
+    const objc = read('ios/jojo/Reminders/JojoReminders.m')
+    expect(objc).toContain('RCT_EXTERN_MODULE(JojoReminders, NSObject)')
+    const pbx = read('ios/jojo.xcodeproj/project.pbxproj')
+    for (const file of ['ReminderSchedule.swift', 'JojoReminders.swift', 'JojoReminders.m']) {
+      expect(pbx).toContain(`/* ${file} in Sources */,`)
+    }
+    // Every native call the iOS port makes is a method the module declares.
+    const port = read('src/lib/reminder-device.ios.ts') + read('src/lib/notification-launch.ios.ts')
+    const called = new Set([...port.matchAll(/native\?\.(\w+)\(/g)].map((m) => m[1]))
+    const declared = new Set([...objc.matchAll(/RCT_EXTERN_METHOD\((\w+)/g)].map((m) => m[1]))
+    expect(called.size).toBeGreaterThan(3)
+    for (const name of called) expect(declared).toContain(name)
+  })
+
+  it('calls only what the Android module declares', () => {
+    const kotlin = read('android/app/src/main/java/dev/jojo/tracker/reminders/RemindersModule.kt')
+    const declared = new Set([...kotlin.matchAll(/@ReactMethod\s+fun (\w+)/g)].map((m) => m[1]))
+    const called = new Set(
+      [...read('src/lib/reminder-device.android.ts').matchAll(/native\?\.(\w+)\(/g)].map(
+        (m) => m[1],
+      ),
+    )
+    expect(called.size).toBeGreaterThan(3)
+    for (const name of called) expect(declared).toContain(name)
+  })
+
+  it('sets the notification delegate before React Native starts, or a launching tap is lost', () => {
+    const app = read('ios/jojo/AppDelegate.swift')
+    const delegate = app.indexOf(
+      'UNUserNotificationCenter.current().delegate = ReminderSchedule.shared',
+    )
+    expect(delegate).toBeGreaterThan(-1)
+    expect(delegate).toBeLessThan(app.indexOf('factory.startReactNative('))
   })
 })

@@ -6,15 +6,22 @@ import { Button } from '@/components/ui/Button'
 import { SettingRow, Toggle } from '@/components/ui/Field'
 import { Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { reminderPort, reminderStore } from '@/lib/reminder-device'
+import { ExactTimesRow } from '@/components/settings/ExactTimesRow'
+import { reminderPort } from '@/lib/reminder-device'
+import { reminderStore } from '@/lib/reminder-store'
 import { remindersEnabled, setRemindersEnabled } from '@/lib/reminder-notifications'
 import { replanReminders, useReminderStatus } from '@/lib/reminder-status'
 import { now } from '@/lib/today'
 import { space } from '@/theme/tokens'
 
 /**
- * Settings › Reminders (Q364): the switch, what is scheduled, and the way back
- * when Android has notifications turned off for jojo.
+ * Settings › Reminders (Q364, iOS Q365): the switch, what is scheduled, and the
+ * way back when the phone has notifications turned off for jojo.
+ *
+ * One panel for both phones. The one row only Android has — exact times — is
+ * `ExactTimesRow`, which Metro resolves to `ExactTimesRow.android.tsx` in the
+ * Android app and to the empty `ExactTimesRow.tsx` everywhere else, so the iOS
+ * app is built without it rather than hiding it.
  */
 export function RemindersPanel() {
   const { t, i18n } = useTranslation('components')
@@ -84,21 +91,7 @@ export function RemindersPanel() {
           {line}
         </Txt>
       )}
-      {status?.state === 'scheduled' && status.next !== null && !status.exact ? (
-        <>
-          <Txt size="sm" tone="secondary" style={{ marginTop: space[2] }}>
-            {t('reminders.status.inexact')}
-          </Txt>
-          <View style={{ marginTop: space[3], alignItems: 'flex-start' }}>
-            <Button
-              label={t('reminders.allowExact')}
-              variant="outline"
-              size="sm"
-              onPress={reminderPort.openExactSettings}
-            />
-          </View>
-        </>
-      ) : null}
+      <ExactTimesRow status={status} />
       {status?.state === 'blocked' ? (
         <View style={{ marginTop: space[3], alignItems: 'flex-start' }}>
           <Button

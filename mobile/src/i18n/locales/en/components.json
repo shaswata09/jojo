@@ -690,7 +690,7 @@
       "none": "On. Nothing coming up to remind you about.",
       "scheduled": "Scheduled on this phone: {{count}}.",
       "next": "Next: {{title}}, {{when}}.",
-      "blocked": "Android has notifications turned off for jojo. Reminders waiting to be shown: {{count}}.",
+      "blocked": "Notifications for jojo are turned off in this phone's settings. Reminders waiting to be shown: {{count}}.",
       "unavailable": "Notifications are not available on this device yet.",
       "inexact": "Android may deliver these up to an hour late. Allow exact times so each one arrives on the minute."
     },

@@ -115,6 +115,22 @@ describe("an application's deadline", () => {
     expect(noticesFor([midnight], { now: NOW }).map((n) => n.kind)).toEqual(['deadline-tomorrow'])
   })
 
+  it('warns a deadline before seven at six, so its day still gets a warning', () => {
+    const dawn = item({ id: 'd', date: '2026-12-15', kind: 'deadline', startMins: 6 * 60 + 45 })
+    const today = noticesFor([dawn], { now: NOW }).find((n) => n.kind === 'deadline-today')
+    expect(today?.at).toBe(at('2026-12-15', 6))
+  })
+
+  it('is nothing once a timed deadline has passed, though its warnings are inside the grace', () => {
+    // Closed at eight; at three in the afternoon "Deadline today · 08:00" is
+    // news of a door already shut — the phone was off, or it came by transfer.
+    const closed = item({ id: 'd', date: '2026-12-10', kind: 'deadline', startMins: 8 * 60 })
+    expect(noticesFor([closed], { now: at('2026-12-10', 15) })).toEqual([])
+    expect(noticesFor([closed], { now: at('2026-12-10', 7) }).map((n) => n.kind)).toEqual([
+      'deadline-today',
+    ])
+  })
+
   it('still hands over the morning-before notice that fell due an hour ago', () => {
     const tomorrow = item({ id: 'd', date: '2026-12-11', kind: 'deadline' })
     expect(noticesFor([tomorrow], { now: at('2026-12-10', 10) }).map((n) => n.kind)).toEqual([

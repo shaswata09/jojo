@@ -77,7 +77,7 @@ export const SHAPE: DirRow[] = [
     // pipeline-schedule, application-sort, bytes, job-reasons, trash-retention).
     // Re-measured 2026-10-22 with `backup-stream.ts`, and 2026-11-16 without
     // the pulse code.
-    lines: 57954,
+    lines: 57986,
     what: 'model, ids, schema, algebra, dates',
   },
   { dir: 'service/kg/repo', files: 17, tests: 8, lines: 9419, what: 'transactions, journal, boot' },

@@ -6,7 +6,18 @@
  * language and a link back to the record — decides when to ask for permission,
  * and hands the device the whole list, replacing what it had. Everything that
  * touches React Native or the native module comes in through `ReminderPort`, so
- * every decision here runs in a test; `reminder-device.ts` is the real port.
+ * every decision here runs in a test.
+ *
+ * ## One logic, two phones
+ *
+ * This file and the plan are the WHOLE of what reminders decide, and both
+ * phones run them unchanged. What differs is only the port: Metro bundles
+ * `reminder-device.android.ts` into the Android app and `reminder-device.ios.ts`
+ * into the iOS app, and neither bundle contains the other's file
+ * (`scripts/platform-bundles.mjs` proves it in CI). A capability one phone has
+ * and the other does not — Android's "exact times" — is an optional member of
+ * the port, present only in that phone's file, so the other phone has nothing
+ * to switch off at run time.
  *
  * ## When the app asks
  *
@@ -52,10 +63,16 @@ export type ReminderPort = {
   /** Asks the system. Resolves without asking where nothing needs asking (Android 12). */
   request: () => Promise<Permission>
   openSettings: () => void
-  /** True when reminders go off at the minute; false when Android may hold them up to an hour. */
-  exact: () => Promise<boolean>
-  /** The system page that allows exact times ("Alarms & reminders"). */
-  openExactSettings: () => void
+  /**
+   * ANDROID ONLY: whether alarms go off at the minute, or may be held up to an
+   * hour ("Alarms & reminders"). Absent where every notification is on time —
+   * iOS — and then there is nothing to report and nothing to offer.
+   */
+  exactTimes?: {
+    allowed: () => Promise<boolean>
+    /** The system page that allows exact times. */
+    openSettings: () => void
+  }
 }
 
 /** The two answers kept on this phone. */
@@ -67,7 +84,7 @@ export type ReminderStore = {
 export const REMINDER_KEYS = {
   /** 'on' | 'off'; absent means on — the person asked for reminders by making them. */
   enabled: 'jojo/reminders/enabled',
-  /** Set once the system has been asked, whatever it answered. */
+  /** Set once the system has answered the question, whatever it answered. */
   asked: 'jojo/reminders/asked',
 } as const
 
@@ -143,10 +160,12 @@ export type SyncResult =
 /**
  * Plans, asks when it is time to, and replaces the device's schedule.
  *
- * Scheduled even when the system says notifications are off, on purpose: the
- * alarms cost nothing, the receiver checks again when one goes off, and a
- * person who turns notifications back on in system settings gets the reminders
- * that are still ahead without having to open jojo first.
+ * Handed over even when the system says notifications are off, on purpose. On
+ * Android the alarms cost nothing and the receiver checks again when one goes
+ * off, so a person who turns notifications back on in system settings gets the
+ * reminders still ahead without opening jojo. iOS refuses to hold them while
+ * notifications are off; there the re-plan when jojo comes back to the front —
+ * from the settings page, say — hands them over again.
  */
 export async function syncReminders(input: {
   port: ReminderPort
@@ -171,8 +190,7 @@ export async function syncReminders(input: {
   if (
     shouldAsk({ notices: notices.length, enabled: true, asked, firstRunDone: input.firstRunDone })
   ) {
-    await store.write(REMINDER_KEYS.asked, new Date(input.now).toISOString())
-    await port.request()
+    await askOnce(port, store, input.now)
   }
 
   await port.replace(notices, channel)
@@ -188,7 +206,8 @@ export async function syncReminders(input: {
     state: 'scheduled',
     planned: ahead.length,
     next: ahead[0] ?? null,
-    exact: await port.exact(),
+    // On time unless the phone has a way to be late and is using it.
+    exact: port.exactTimes ? await port.exactTimes.allowed() : true,
   }
 }
 
@@ -201,8 +220,17 @@ export async function setRemindersEnabled(
 ): Promise<void> {
   await store.write(REMINDER_KEYS.enabled, on ? 'on' : 'off')
   if (!on) return
-  if ((await store.read(REMINDER_KEYS.asked)) === null) {
-    await store.write(REMINDER_KEYS.asked, new Date(now).toISOString())
-    await port.request()
-  }
+  if ((await store.read(REMINDER_KEYS.asked)) === null) await askOnce(port, store, now)
+}
+
+/**
+ * Asks the system, and remembers that it was asked only once it ANSWERED. A
+ * question nobody answered — jojo swiped away, or killed, with it on screen —
+ * leaves the system still undecided; remembering it anyway made every later
+ * launch report "turned off" and never ask again, and on iOS the settings page
+ * has no notifications switch until the app has had its answer.
+ */
+async function askOnce(port: ReminderPort, store: ReminderStore, now: number): Promise<void> {
+  await port.request()
+  await store.write(REMINDER_KEYS.asked, new Date(now).toISOString())
 }

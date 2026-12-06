@@ -662,7 +662,7 @@
       "none": "Aktif. Tidak ada yang perlu diingatkan dalam waktu dekat.",
       "scheduled": "Dijadwalkan di ponsel ini: {{count}}.",
       "next": "Berikutnya: {{title}}, {{when}}.",
-      "blocked": "Android mematikan notifikasi untuk jojo. Pengingat yang menunggu ditampilkan: {{count}}.",
+      "blocked": "Notifikasi untuk jojo dimatikan di pengaturan ponsel ini. Pengingat yang menunggu ditampilkan: {{count}}.",
       "unavailable": "Notifikasi belum tersedia di perangkat ini.",
       "inexact": "Android dapat mengirimkannya hingga satu jam terlambat. Izinkan waktu yang tepat agar masing-masing tiba tepat pada menitnya."
     },

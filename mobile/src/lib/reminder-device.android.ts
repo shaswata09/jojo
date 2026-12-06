@@ -1,24 +1,19 @@
 /**
- * The real `ReminderPort` and `ReminderStore` (Q364): the `JojoReminders`
- * native module, Android's notification permission, and AsyncStorage.
+ * The reminder port on Android (Q364): the `JojoReminders` native module
+ * (`android/app/src/main/java/dev/jojo/tracker/reminders/`) and Android 13's
+ * notification permission.
  *
- * Android only for now. The module is `android/app/src/main/java/dev/jojo/
- * tracker/reminders/`; iOS has no counterpart yet, so there `available` is
- * false and every reminder function returns without doing anything. Nothing
- * on screen promises an iOS notification: the Settings panel says so.
+ * Only the Android app's bundle contains this file (Metro's platform
+ * extensions; `scripts/platform-bundles.mjs` checks the bundles). It is where
+ * Android's one extra capability lives — exact times — so the iOS app has no
+ * code for it at all.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native'
-import type {
-  DeviceNotice,
-  Permission,
-  ReminderPort,
-  ReminderStore,
-} from '@/lib/reminder-notifications'
+import type { DeviceNotice, Permission, ReminderPort } from '@/lib/reminder-notifications'
 
+/** `RemindersModule.kt`'s `@ReactMethod`s, as the module names them. */
 type Native = {
   replace: (notices: readonly DeviceNotice[], channelName: string) => Promise<number>
-  pending: () => Promise<{ key: string; at: number }[]>
   canNotify: () => Promise<boolean>
   openSettings: () => void
   exact: () => Promise<boolean>
@@ -28,7 +23,7 @@ type Native = {
 const native = (NativeModules as { JojoReminders?: Native }).JojoReminders
 
 /** Android 13 (API 33) is where showing a notification became a runtime permission. */
-const NEEDS_RUNTIME_PERMISSION = Platform.OS === 'android' && Number(Platform.Version) >= 33
+const NEEDS_RUNTIME_PERMISSION = Number(Platform.Version) >= 33
 
 async function request(): Promise<Permission> {
   if (!native) return 'unavailable'
@@ -40,16 +35,13 @@ async function request(): Promise<Permission> {
 }
 
 export const reminderPort: ReminderPort = {
-  available: Platform.OS === 'android' && native !== undefined,
+  available: native !== undefined,
   replace: (notices, channelName) => native?.replace(notices, channelName) ?? Promise.resolve(0),
   canNotify: () => native?.canNotify() ?? Promise.resolve(false),
   request,
   openSettings: () => native?.openSettings(),
-  exact: () => native?.exact() ?? Promise.resolve(false),
-  openExactSettings: () => native?.openExactSettings(),
-}
-
-export const reminderStore: ReminderStore = {
-  read: (key) => AsyncStorage.getItem(key),
-  write: (key, value) => AsyncStorage.setItem(key, value),
+  exactTimes: {
+    allowed: () => native?.exact() ?? Promise.resolve(false),
+    openSettings: () => native?.openExactSettings(),
+  },
 }

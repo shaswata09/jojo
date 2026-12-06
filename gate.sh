@@ -58,6 +58,9 @@ echo "mobile"
 run "tsc"  npm -w jojo-mobile exec -- tsc --noEmit
 run "lint" npm -w jojo-mobile run lint
 run "test (+ coverage floors)" npm -w jojo-mobile run test:coverage
+# Both phones' bundles, built: one logic layer, and each phone only its own
+# platform files (Q365). About thirty seconds.
+run "platform bundles" npm -w jojo-mobile run check:platforms
 
 # Formatting, last: it is the cheapest thing to fix (`npm run format`) and the
 # least interesting failure to read first. One root script, covering the three

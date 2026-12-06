@@ -23,7 +23,7 @@
       </BuildActionEntries>
    </BuildAction>
    <TestAction
-      buildConfiguration = "Debug"
+      buildConfiguration = "Release"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
@@ -32,9 +32,9 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "jojoTests.xctest"
-               BlueprintName = "jojoTests"
+               BlueprintIdentifier = "78BF9511D508E37A16FE7E85"
+               BuildableName = "jojoUITests.xctest"
+               BlueprintName = "jojoUITests"
                ReferencedContainer = "container:jojo.xcodeproj">
             </BuildableReference>
          </TestableReference>

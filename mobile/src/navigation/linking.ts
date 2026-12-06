@@ -1,5 +1,6 @@
 import type { LinkingOptions } from '@react-navigation/native'
 import type { RootStackParamList } from '@/navigation/types'
+import { getInitialURL } from '@/lib/notification-launch'
 
 /**
  * What a `jojo://` address means, and what happens when one arrives.
@@ -25,6 +26,11 @@ import type { RootStackParamList } from '@/navigation/types'
  */
 export const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['jojo://'],
+  /*
+   * iOS only: a reminder tap that launched the app (Q365). Undefined on
+   * Android, which keeps React Navigation's own — see `notification-launch.ts`.
+   */
+  ...(getInitialURL === undefined ? {} : { getInitialURL }),
   config: {
     /*
      * The tabs sit under whatever a link opens. Without this, a cold start on

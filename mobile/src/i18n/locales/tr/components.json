@@ -690,7 +690,7 @@
       "none": "Açık. Yakında hatırlatılacak bir şey yok.",
       "scheduled": "Bu telefonda planlanan: {{count}}.",
       "next": "Sıradaki: {{title}}, {{when}}.",
-      "blocked": "Android, jojo için bildirimleri kapattı. Gösterilmeyi bekleyen hatırlatıcılar: {{count}}.",
+      "blocked": "jojo bildirimleri bu telefonun ayarlarında kapalı. Gösterilmeyi bekleyen hatırlatıcılar: {{count}}.",
       "unavailable": "Bildirimler bu cihazda henüz kullanılamıyor.",
       "inexact": "Android bunları bir saate kadar geç iletebilir. Her birinin dakikasında gelmesi için tam saatlere izin verin."
     },

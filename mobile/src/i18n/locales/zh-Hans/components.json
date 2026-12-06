@@ -662,7 +662,7 @@
       "none": "已开启。近期没有需要提醒的事项。",
       "scheduled": "此手机上已安排：{{count}}",
       "next": "下一个：{{title}}，{{when}}",
-      "blocked": "Android 已关闭 jojo 的通知。等待显示的提醒：{{count}}",
+      "blocked": "此手机的设置中已关闭 jojo 的通知。等待显示的提醒：{{count}}",
       "unavailable": "此设备尚不支持通知。",
       "inexact": "Android 可能会将这些通知推迟最多一小时送达。允许精确时间，每条都会准时到达。"
     },

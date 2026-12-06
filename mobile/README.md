@@ -266,10 +266,55 @@ camera works, that the local-network prompt appears with the right wording, or
 that Transfer can bind a socket — which are exactly the features iOS gates
 behind entitlements and purpose strings the simulator does not enforce.
 
+Since Q365 one journey HAS run, on a simulator and in CI: `ios/jojoUITests/
+RemindersUITests.swift` takes a fresh install through first run, the system's
+notification question, two reminders made in the app's form, and iOS showing
+each at its minute — tapped with jojo in the background and with jojo not
+running. CI's `ios-compile` job runs it on a wiped simulator. Building on Xcode 27
+needed two fixes in this project, both pinned by `src/lib/ios-project.test.ts`:
+every pod raised to the 16.4 floor (Xcode 27 refuses targets below 15), and the
+Firebase config copied into the app before Firebase's phases read it.
+
 The first person with a Mac and Xcode should expect to spend real time here, and
 should start with `cd ios && pod install` — that step is not optional in a new
 way: `react_native_post_install` is what writes `REACT_NATIVE_PATH` into the
 project, and the **Bundle React Native code and images** phase reads it.
+
+### Android and iOS: one logic layer, platform files at the edge
+
+Both phones run the same JavaScript for everything that decides anything — the
+service layer, `src/lib`, the screens. Where a phone needs its own code, it is
+a **platform file**: `x.android.ts` beside `x.ios.ts` beside a base `x.ts`. Metro
+builds each phone's own file in place of the base, so a feature that does not
+apply to a phone is not switched off at run time on it; it is never compiled
+into that app. Reminder notifications (Q364/Q365) are the worked example:
+
+| Layer                                                                 | Android                                                              | iOS                                                |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
+| What to notify, when (`service/kg/core/reminder-plan.ts`)             | shared                                                               | shared                                             |
+| When to ask, what Settings says (`src/lib/reminder-notifications.ts`) | shared                                                               | shared                                             |
+| Device port (`src/lib/reminder-device.*.ts`)                          | `.android.ts` — AlarmManager module, POST_NOTIFICATIONS, exact times | `.ios.ts` — UNUserNotificationCenter module        |
+| Native (`android/…/reminders/`, `ios/jojo/Reminders/`)                | Kotlin: one chained alarm, boot/zone receivers                       | Swift: iOS holds the schedule, floating local time |
+| "Exact times" row (`src/components/settings/ExactTimesRow.*`)         | `.android.tsx`                                                       | not built (base renders nothing)                   |
+| Cold-start tap address (`src/lib/notification-launch.*`)              | not needed (a view intent)                                           | `.ios.ts`                                          |
+
+The rules, and where they are enforced:
+
+- A platform file has a base, exports the same names, and is never imported by
+  its platform name — `src/lib/platform-files.test.ts`.
+- No `*.android.*` file of ours is in the iOS bundle and no `*.ios.*` in the
+  Android one, a platform file replaces its base, and every other module is in
+  both bundles or neither — `npm run check:platforms`
+  (`scripts/platform-bundles.mjs`), in `gate.sh` and CI's gate job. It reads the
+  release bundles' source maps, so it measures what ships.
+- The Swift compiles and the reminders work — CI's `ios-compile` job, an
+  unsigned Release build for the simulator that runs `RemindersUITests`: always
+  on main and tags, and on a pull request that changes native iOS code. The
+  signed `ios` job still runs only on a tag, and needs it.
+
+Prefer a platform file to `Platform.OS` for anything one phone has and the other
+does not. `Platform.OS` is right for a value that differs (a scroll physics
+flag, a style); it is wrong for a feature, because both apps then carry it.
 
 ---
 

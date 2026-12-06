@@ -43,9 +43,14 @@ import org.json.JSONObject
  * Android is still holding back at 9:20 is posted when the person opens jojo,
  * and a deadline due today that arrives by transfer at ten is posted at once
  * rather than never. A notice the app leaves out has been done or deleted, and
- * is not posted. Every posted notice is remembered by key and instant
+ * is not posted. Every posted notice is remembered by key and local moment
  * (`delivered`), so the next hand-over, which still carries it, does not post
- * it again; a notice moved to a new time is a new instant and is posted then.
+ * it again — in another time zone too; a notice moved to a new time is a new
+ * moment and is posted then.
+ * One that could not be posted — notifications off — is not remembered, and is
+ * posted at the next hand-over within the twelve hours. iOS keeps the same
+ * rules where it can see them (`ios/jojo/Reminders/ReminderSchedule.swift`
+ * says where it cannot).
  *
  * ## Exact when Android allows it
  *
@@ -153,7 +158,7 @@ object ReminderSchedule {
     prefs(context).edit().putString(NOTICES, array.toString()).commit()
   }
 
-  /** `key@instant` of every notice posted in the last day, so none is posted twice. */
+  /** The `id` of every notice posted in the last day, with its instant, so none is posted twice. */
   private fun delivered(context: Context): MutableMap<String, Long> {
     val raw = prefs(context).getString(DELIVERED, null) ?: return mutableMapOf()
     return try {
@@ -171,7 +176,18 @@ object ReminderSchedule {
     prefs(context).edit().putString(DELIVERED, o.toString()).commit()
   }
 
-  private fun id(notice: Notice) = notice.key + "@" + notice.at
+  /**
+   * One notice at one local moment: its key and the local day and minute it was
+   * planned for. NOT its instant — that changes with the time zone, and a 9:00
+   * notice shown in New York would be shown again after landing in London.
+   * iOS writes the same identity.
+   */
+  private fun id(notice: Notice) =
+    if (notice.day != null && notice.mins != null) {
+      "${notice.key}@${notice.day}T${notice.mins}"
+    } else {
+      "${notice.key}@${notice.at}"
+    }
 
   /**
    * Replaces the list with `notices` from the app: posts the ones that are due
@@ -210,8 +226,9 @@ object ReminderSchedule {
     // than arriving as a pile after a week with the phone off.
     for (notice in due) {
       if (now - notice.at > LATE_GRACE_MS || id(notice) in posted) continue
-      show(context, notice)
-      posted[id(notice)] = notice.at
+      // Remembered only once it is up: one that could not be shown —
+      // notifications off — is shown at the next hand-over within the grace.
+      if (show(context, notice)) posted[id(notice)] = notice.at
     }
     remember(context, posted)
     store(context, ahead)
@@ -240,8 +257,9 @@ object ReminderSchedule {
     return Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
   }
 
-  fun show(context: Context, notice: Notice) {
-    if (!canNotify(context)) return
+  /** Posts `notice`; false when it could not be shown. */
+  fun show(context: Context, notice: Notice): Boolean {
+    if (!canNotify(context)) return false
     ensureChannel(context)
     // Opens jojo at the record, through the same `jojo://` links the app already answers.
     val open =
@@ -278,10 +296,12 @@ object ReminderSchedule {
         .setAutoCancel(true)
         .setContentIntent(tap)
         .build()
-    try {
+    return try {
       NotificationManagerCompat.from(context).notify(notice.key, 0, built)
+      true
     } catch (_: SecurityException) {
       // Permission withdrawn between the check and the post.
+      false
     }
   }
 

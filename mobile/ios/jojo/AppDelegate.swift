@@ -3,6 +3,7 @@ import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
 import FirebaseCore
+import UserNotifications
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -42,6 +43,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     } else {
       NSLog("jojo: no GoogleService-Info.plist — running without Firebase.")
     }
+
+    // Reminder notifications (Q365): shown while jojo is open, and a tap opens
+    // the record. Set here, before this method returns, or the tap that
+    // LAUNCHED the app is never delivered.
+    UNUserNotificationCenter.current().delegate = ReminderSchedule.shared
 
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)

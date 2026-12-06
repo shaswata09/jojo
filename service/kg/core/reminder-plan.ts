@@ -25,9 +25,10 @@
  *   notified at all. Done or deleted, it leaves the list and is never posted.
  *
  * A timed deadline's day-of warning is an hour before it, or at `morningMins`
- * if that is earlier — never at the deadline itself, when it is too late to act.
- * One that would fall before six in the morning is left to the evening-before
- * notice rather than waking anybody.
+ * if that is earlier — never at the deadline itself, when it is too late to act —
+ * and never before six in the morning: a 06:45 deadline is warned at six, and
+ * one at six or earlier is left to the notice the morning before rather than
+ * waking anybody. Once a timed deadline has passed it has no notices at all.
  *
  * ## The cap
  *
@@ -102,6 +103,18 @@ function dayBefore(day: string): string {
   return `${String(prior.getFullYear())}-${pad(prior.getMonth() + 1)}-${pad(prior.getDate())}`
 }
 
+/**
+ * When the day-of warning for a deadline goes off: `morning`, or an hour before
+ * a timed deadline if that is earlier — but not before six. A deadline before
+ * seven is warned at six, or at its own time if it is earlier still; one at or
+ * before six gets none on the day, and the morning-before notice stands alone.
+ */
+function onTheDay(startMins: number | undefined, morning: number): number | null {
+  if (startMins === undefined) return morning
+  if (startMins <= EARLIEST_MINS) return null
+  return Math.min(morning, Math.max(EARLIEST_MINS, startMins - 60))
+}
+
 const clock = (mins: number) =>
   `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
 
@@ -114,7 +127,8 @@ export function noticesFor(items: readonly TimelineItem[], options: PlanOptions)
   const until = now + horizonDays * 24 * 60 * 60 * 1000
 
   const notices: PlannedNotice[] = []
-  const add = (item: TimelineItem, kind: NoticeKind, day: string, mins: number) => {
+  const add = (item: TimelineItem, kind: NoticeKind, day: string, mins: number | null) => {
+    if (mins === null) return
     const at = localInstant(day, mins)
     // A date that does not parse is NaN, which every comparison below lets
     // through; it is a row no tool would have written, and it is skipped.
@@ -135,10 +149,12 @@ export function noticesFor(items: readonly TimelineItem[], options: PlanOptions)
   for (const item of items) {
     if (item.completedOn) continue
     if (item.kind === 'deadline') {
+      // A timed deadline that has passed is nothing to warn about, though its
+      // warnings are still inside the grace: "Deadline today · 08:00" at three
+      // in the afternoon is news of a door already shut.
+      if (item.startMins !== undefined && localInstant(item.date, item.startMins) <= now) continue
       add(item, 'deadline-tomorrow', dayBefore(item.date), morning)
-      const onTheDay =
-        item.startMins === undefined ? morning : Math.min(morning, item.startMins - 60)
-      if (onTheDay >= EARLIEST_MINS) add(item, 'deadline-today', item.date, onTheDay)
+      add(item, 'deadline-today', item.date, onTheDay(item.startMins, morning))
     } else if (item.remind) {
       add(item, 'reminder', item.date, item.startMins ?? morning)
     }

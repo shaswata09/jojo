@@ -15,11 +15,27 @@
 		2F0E7A1B3C4D5E6F70A20004 /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2F0E7A1B3C4D5E6F70A10004 /* Inter-Bold.ttf */; };
 		2F0E7A1B3C4D5E6F70A20005 /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2F0E7A1B3C4D5E6F70A10005 /* JetBrainsMono-Regular.ttf */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
+		4E7A1C2B3D4F5A6B7C8D0011 /* ReminderSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7A1C2B3D4F5A6B7C8D0001 /* ReminderSchedule.swift */; };
+		4E7A1C2B3D4F5A6B7C8D0012 /* JojoReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E7A1C2B3D4F5A6B7C8D0002 /* JojoReminders.swift */; };
+		4E7A1C2B3D4F5A6B7C8D0013 /* JojoReminders.m in Sources */ = {isa = PBXBuildFile; fileRef = 4E7A1C2B3D4F5A6B7C8D0003 /* JojoReminders.m */; };
+		6BBA4522DB3602B318C05778 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 008C92F5EF762E80864709B3 /* Foundation.framework */; };
 		8362739EFF7AC85C7FDA9F46 /* libPods-jojo.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 15ADF60E5B5DD7C634A6970B /* libPods-jojo.a */; };
+		8658445E330FF69C644344B8 /* RemindersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9647B910F0DDEDE886DF334 /* RemindersUITests.swift */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		CE9D36A3EFC802186AA5A5E0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13B07F861A680F5B00A75B9A;
+			remoteInfo = jojo;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		008C92F5EF762E80864709B3 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		13B07F961A680F5B00A75B9A /* jojo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = jojo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = jojo/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = jojo/Info.plist; sourceTree = "<group>"; };
@@ -31,12 +47,17 @@
 		2F0E7A1B3C4D5E6F70A10003 /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-SemiBold.ttf"; path = "../android/app/src/main/assets/fonts/Inter-SemiBold.ttf"; sourceTree = "<group>"; };
 		2F0E7A1B3C4D5E6F70A10004 /* Inter-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Inter-Bold.ttf"; path = "../android/app/src/main/assets/fonts/Inter-Bold.ttf"; sourceTree = "<group>"; };
 		2F0E7A1B3C4D5E6F70A10005 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "JetBrainsMono-Regular.ttf"; path = "../android/app/src/main/assets/fonts/JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+		4E7A1C2B3D4F5A6B7C8D0001 /* ReminderSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderSchedule.swift; sourceTree = "<group>"; };
+		4E7A1C2B3D4F5A6B7C8D0002 /* JojoReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JojoReminders.swift; sourceTree = "<group>"; };
+		4E7A1C2B3D4F5A6B7C8D0003 /* JojoReminders.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = JojoReminders.m; sourceTree = "<group>"; };
 		9C0FC7706B0317E85FD305AD /* Pods-jojo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-jojo.debug.xcconfig"; path = "Target Support Files/Pods-jojo/Pods-jojo.debug.xcconfig"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = jojo/SplashScreen.storyboard; sourceTree = "<group>"; };
 		C8A13383FA84CC1F43C30D6C /* Pods-jojo.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-jojo.release.xcconfig"; path = "Target Support Files/Pods-jojo/Pods-jojo.release.xcconfig"; sourceTree = "<group>"; };
+		C9647B910F0DDEDE886DF334 /* RemindersUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RemindersUITests.swift; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = jojo/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* jojo-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "jojo-Bridging-Header.h"; path = "jojo/jojo-Bridging-Header.h"; sourceTree = "<group>"; };
+		F722BF5DEE6EC3817AB5B1B7 /* jojoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = jojoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +69,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DD43892A9E3F70C2C7ECC9DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6BBA4522DB3602B318C05778 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -56,6 +85,7 @@
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
 				F11748442D0722820044C1D9 /* jojo-Bridging-Header.h */,
+				4E7A1C2B3D4F5A6B7C8D0021 /* Reminders */,
 				2F0E7A1B3C4D5E6F70A30001 /* Fonts */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
@@ -71,6 +101,7 @@
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
 				15ADF60E5B5DD7C634A6970B /* libPods-jojo.a */,
+				3D7EDABE29C1772808067A86 /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -85,6 +116,34 @@
 				2F0E7A1B3C4D5E6F70A10005 /* JetBrainsMono-Regular.ttf */,
 			);
 			name = Fonts;
+			sourceTree = "<group>";
+		};
+		3D7EDABE29C1772808067A86 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				008C92F5EF762E80864709B3 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		4E7A1C2B3D4F5A6B7C8D0021 /* Reminders */ = {
+			isa = PBXGroup;
+			children = (
+				4E7A1C2B3D4F5A6B7C8D0002 /* JojoReminders.swift */,
+				4E7A1C2B3D4F5A6B7C8D0003 /* JojoReminders.m */,
+				4E7A1C2B3D4F5A6B7C8D0001 /* ReminderSchedule.swift */,
+			);
+			name = Reminders;
+			path = jojo/Reminders;
+			sourceTree = "<group>";
+		};
+		80EFACEC1491D2016A122FC7 /* jojoUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C9647B910F0DDEDE886DF334 /* RemindersUITests.swift */,
+			);
+			name = jojoUITests;
+			path = jojoUITests;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -102,6 +161,7 @@
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
 				AB44E543D7BBA13AEFFD412E /* Pods */,
+				80EFACEC1491D2016A122FC7 /* jojoUITests */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -112,6 +172,7 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* jojo.app */,
+				F722BF5DEE6EC3817AB5B1B7 /* jojoUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,12 +198,12 @@
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
+				1D0F5A2A2E3C4B7A9F1E0005 /* Copy GoogleService-Info.plist if present */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
 				042174F8391FD740E361D789 /* [CP] Embed Pods Frameworks */,
 				FB9D1FC3AD22CB67C96ED1A8 /* [CP-User] [RNFB] Core Configuration */,
 				359A0B4620709448EFD8BA95 /* [CP-User] [RNFB] Crashlytics Configuration */,
-				1D0F5A2A2E3C4B7A9F1E0005 /* Copy GoogleService-Info.plist if present */,
 			);
 			buildRules = (
 			);
@@ -152,6 +213,24 @@
 			productName = jojo;
 			productReference = 13B07F961A680F5B00A75B9A /* jojo.app */;
 			productType = "com.apple.product-type.application";
+		};
+		78BF9511D508E37A16FE7E85 /* jojoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 025DF3C2E6D82BC57E387744 /* Build configuration list for PBXNativeTarget "jojoUITests" */;
+			buildPhases = (
+				20447CDAD2A1A358324DA4FE /* Sources */,
+				DD43892A9E3F70C2C7ECC9DB /* Frameworks */,
+				FDBF90B3D8B36C37E0308B2D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0483A097DFEFC518033B500F /* PBXTargetDependency */,
+			);
+			name = jojoUITests;
+			productName = jojoUITests;
+			productReference = F722BF5DEE6EC3817AB5B1B7 /* jojoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -180,6 +259,7 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* jojo */,
+				78BF9511D508E37A16FE7E85 /* jojoUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -197,6 +277,13 @@
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				1D0F5A2A2E3C4B7A9F1E0002 /* PrivacyInfo.xcprivacy in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FDBF90B3D8B36C37E0308B2D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,10 +451,30 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
+				4E7A1C2B3D4F5A6B7C8D0011 /* ReminderSchedule.swift in Sources */,
+				4E7A1C2B3D4F5A6B7C8D0012 /* JojoReminders.swift in Sources */,
+				4E7A1C2B3D4F5A6B7C8D0013 /* JojoReminders.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		20447CDAD2A1A358324DA4FE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8658445E330FF69C644344B8 /* RemindersUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0483A097DFEFC518033B500F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = jojo;
+			target = 13B07F861A680F5B00A75B9A /* jojo */;
+			targetProxy = CE9D36A3EFC802186AA5A5E0 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
@@ -433,6 +540,22 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
+		};
+		246972F3A25872231EEC068E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.jojo.tracker.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = jojo;
+			};
+			name = Debug;
 		};
 		83CBBA201A601CBA00E9B192 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -550,9 +673,35 @@
 			};
 			name = Release;
 		};
+		89AECB47DB2EC7E7CF40E741 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.jojo.tracker.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = jojo;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		025DF3C2E6D82BC57E387744 /* Build configuration list for PBXNativeTarget "jojoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				89AECB47DB2EC7E7CF40E741 /* Release */,
+				246972F3A25872231EEC068E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "jojo" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
