@@ -228,14 +228,11 @@
       "wholeStore": "Perubahan ini mengganti seluruh penyimpanan, jadi tidak ada yang bisa dikembalikan",
       "trimmed": "jojo mencatat perubahan ini tetapi tidak cukup untuk mengembalikannya — ini adalah penulisan latar belakang (penilaian kecocokan, isi berkas) atau sudah terlalu lama"
     },
-    "undoFailed": {
-      "title": "Perubahan itu tidak dapat diurungkan lagi",
-      "description": "Perubahan itu sudah tidak ada di jurnal."
-    },
     "empty": "Belum ada yang ditulis ke penyimpanan ini. Setiap perubahan yang Anda buat dicatat di sini, dan catatannya bertahan setelah muat ulang.",
     "showFewer": "Tampilkan lebih sedikit",
     "showAll": "Tampilkan semua {{total}}",
-    "footer": "200 perubahan terakhir disimpan, yang tertua dibuang lebih dulu. Mengurungkan di sini adalah perubahan baru tersendiri — ditambahkan ke atas daftar ini, bukan menghapus baris yang dibalikkannya."
+    "footer": "200 perubahan terakhir disimpan, yang tertua dibuang lebih dulu. Urungkan membatalkan perubahan terbaru yang masih berlaku, lalu yang sebelumnya; masing-masing tetap ada di daftar ini dengan tanda diurungkan, dan Ulangi mengembalikan yang terakhir.",
+    "redo": "Ulangi"
   },
   "keywords": {
     "title": "Kata kunci",

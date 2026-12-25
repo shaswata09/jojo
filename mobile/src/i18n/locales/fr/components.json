@@ -131,21 +131,20 @@
     "records_other": "{{count}} fiches",
     "links_one": "{{count}} lien",
     "links_other": "{{count}} liens",
-    "undoFailed": "Ce changement ne pouvait plus être annulé",
-    "notInJournal": "Il n’est plus dans le journal.",
     "recorded_one": "{{count}} enregistré",
     "recorded_other": "{{count}} enregistrés",
     "title": "Ce qui a changé",
     "empty": {
       "title": "Rien d’écrit pour l’instant",
-      "description": "Chaque ajout, modification et suppression apparaît ici au moment où vous le faites — le plus récent en premier, le dernier pouvant être annulé."
+      "description": "Chaque ajout, modification et suppression apparaît ici au moment où vous le faites, le plus récent en premier. Vous pouvez les annuler un par un."
     },
-    "explain": "Le changement le plus récent peut être annulé. Les plus anciens sont un historique, pas une machine à remonter le temps.",
+    "explain": "Annuler revient sur la modification la plus récente, puis sur la précédente. Chacune reste dans la liste, marquée comme annulée.",
     "undoLast": "Annuler le dernier",
     "cannotUndo": "Le chargement ou l’effacement du jeu de données ne peut pas être annulé.",
     "cannotUndoTrimmed": "jojo a gardé une trace de ce changement, mais pas assez pour l’annuler — c’était une écriture en arrière-plan (une évaluation d’adéquation, les octets d’un fichier) ou il est trop ancien.",
     "showAll_one": "Tout afficher ({{count}})",
-    "showAll_other": "Tout afficher ({{count}})"
+    "showAll_other": "Tout afficher ({{count}})",
+    "redo": "Rétablir"
   },
   "crash": {
     "title": "Rapports de plantage",

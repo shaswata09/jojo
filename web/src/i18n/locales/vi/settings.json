@@ -228,14 +228,11 @@
       "wholeStore": "Thay đổi này đã thay thế toàn bộ kho dữ liệu, nên không có gì để đưa về",
       "trimmed": "jojo có ghi lại thay đổi này nhưng không đủ để đưa về — đó là một thao tác ghi chạy nền (một lần đánh giá mức phù hợp, dữ liệu của một tệp) hoặc đã quá lâu"
     },
-    "undoFailed": {
-      "title": "Thay đổi đó không còn hoàn tác được",
-      "description": "Nó không còn trong nhật ký."
-    },
     "empty": "Chưa có gì được ghi vào kho dữ liệu này. Mọi thay đổi bạn thực hiện đều được ghi lại ở đây, và bản ghi vẫn còn sau khi tải lại.",
     "showFewer": "Thu gọn",
     "showAll": "Hiện tất cả {{total}}",
-    "footer": "200 thay đổi gần nhất được giữ lại, thay đổi cũ nhất bị bỏ trước. Hoàn tác ở đây là một thay đổi mới — nó được thêm vào đầu danh sách thay vì xóa hàng mà nó đảo ngược."
+    "footer": "200 thay đổi gần nhất được giữ lại, thay đổi cũ nhất bị bỏ trước. Hoàn tác sẽ đảo lại thay đổi mới nhất còn hiệu lực, rồi đến thay đổi trước đó; mỗi thay đổi vẫn nằm trong danh sách này và được đánh dấu là đã hoàn tác, còn Làm lại sẽ khôi phục thay đổi cuối cùng.",
+    "redo": "Làm lại"
   },
   "keywords": {
     "title": "Từ khóa",

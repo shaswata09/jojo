@@ -131,21 +131,20 @@
     "records_other": "{{count}} registros",
     "links_one": "{{count}} vínculo",
     "links_other": "{{count}} vínculos",
-    "undoFailed": "Ese cambio ya no se pudo deshacer",
-    "notInJournal": "Ya no está en el diario.",
     "recorded_one": "{{count}} registrado",
     "recorded_other": "{{count}} registrados",
     "title": "Qué cambió",
     "empty": {
       "title": "Aún no se ha escrito nada",
-      "description": "Cada alta, edición y eliminación aparece aquí al hacerla: lo más reciente primero, y la última se puede deshacer."
+      "description": "Cada alta, edición y eliminación aparece aquí al hacerla, lo más reciente primero. Se pueden deshacer una a una."
     },
-    "explain": "El cambio más reciente se puede revertir. Los anteriores son un registro, no una máquina del tiempo.",
+    "explain": "Deshacer revierte el cambio más reciente y luego el anterior. Cada uno permanece en la lista, marcado como deshecho.",
     "undoLast": "Deshacer el último",
     "cannotUndo": "Cargar o vaciar el conjunto de datos no se puede deshacer.",
     "cannotUndoTrimmed": "jojo guardó constancia de este cambio, pero no lo suficiente para revertirlo: fue una escritura en segundo plano (una lectura de encaje, los bytes de un archivo) o es demasiado antiguo.",
     "showAll_one": "Mostrar {{count}}",
-    "showAll_other": "Mostrar los {{count}}"
+    "showAll_other": "Mostrar los {{count}}",
+    "redo": "Rehacer"
   },
   "crash": {
     "title": "Informes de errores",

@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Divider, Panel, PanelTitle } from '@/components/ui/Surface'
 import { Txt } from '@/components/ui/Text'
-import { useGraph, useKg } from '@jojo/service/react/kg-context'
+import { useJournalLog } from '@jojo/service/react/journal-log'
+import { useKg } from '@jojo/service/react/kg-context'
 import type { JournalEntry } from '@jojo/service/repo/journal'
-import { useToast } from '@/lib/toast-context'
 import { s } from '@/theme/styles'
 import { space } from '@/theme/tokens'
 
 /**
- * Every write this store has recorded, newest first, and an undo on the newest.
+ * Every change this store has recorded, newest first, and a way back through them.
  *
  * Not a debugging luxury. The journal is on the device now and pruned on open,
  * so this is the answer the first time someone says a record changed by itself.
@@ -21,16 +21,11 @@ import { space } from '@/theme/tokens'
  * know" — the store was a reducer, and what it had done was gone the moment it
  * had done it.
  *
- * **Undo on the top row only.** `repo.revert` can replay any entry in the ring,
- * and offering that per row would read as a time machine it is not: an entry
- * from three hours ago holds before-images captured against records that have
- * been edited a dozen times since, so replaying one puts a stale version back
- * over every change made in between. Reverting the newest is the one case where
- * the before-image is still a description of the present.
+ * Undo takes back the newest change that still stands and marks its row; the
+ * next press takes back the one before it. Redo returns the last one. Neither
+ * adds a row. Which change a press reaches is `journalLog` in
+ * `service/kg/repo/journal-log.ts`, shared with the web.
  */
-
-/** Reverting either of these would restore the data set the user just replaced. */
-const NO_UNDO: readonly string[] = ['memory.reset', 'memory.clear']
 
 /** How many rows before the list gets a "show everything" of its own. */
 const FIRST_PAGE = 8
@@ -52,58 +47,34 @@ const timeOf = (iso: string) => {
 
 export function AuditLog() {
   const { t } = useTranslation('components')
-  const { repo } = useKg()
-  const { toast } = useToast()
+  const { text } = useKg()
+  const { rows, undo, redo, blocked, step } = useJournalLog()
   const [all, setAll] = useState(false)
-  // Read for its effect on rendering, not for its value: the audit ring is a
-  // plain getter and nothing re-renders when it grows. The graph subscription
-  // ticks on exactly the same commits, so reading it here is what keeps this
-  // list from being one write behind the app.
-  useGraph()
 
-  const entries = repo.audit
-  const shown = all ? entries : entries.slice(0, FIRST_PAGE)
-  const top = entries[0]
-  // `trimmed` as well as the tool, as on the web: an entry whose record images
-  // were dropped cannot be reverted (`repo.revert` throws), and every
-  // background write lands trimmed — `assistant.thread.set` after each chat —
-  // so the button used to sit enabled and answer with a red English error.
-  const wholeStore = top !== undefined && NO_UNDO.includes(top.tool)
-  const canUndo = top !== undefined && !wholeStore && top.trimmed !== true
-  /** Why the button is off, by case: the whole-store sentence is wrong for a trimmed row. */
+  // The first page grows to show the change Undo reaches: the rows it has
+  // already taken back stay above it.
+  const undoAt = undo === null ? -1 : rows.findIndex(({ entry }) => entry.id === undo.change.id)
+  const page = Math.max(FIRST_PAGE, undoAt + 1)
+  const shown = all ? rows : rows.slice(0, page)
+  /** Why Undo is off, by case: the whole-store sentence is wrong for a trimmed row. */
   const blocker =
-    top === undefined || canUndo
+    blocked === null
       ? undefined
-      : wholeStore
+      : blocked === 'whole-store'
         ? t('audit.cannotUndo')
-        : t('audit.cannotUndoTrimmed')
-
-  const onUndo = () => {
-    if (!top) return
-    try {
-      const entry = repo.revert(top.id)
-      toast({ title: entry.label })
-    } catch (error) {
-      // Reachable and not a bug: the ring is pruned, so an entry rendered a
-      // second ago can be gone by the time the button is pressed. A throw out
-      // of a press handler would take the screen down with it.
-      toast({
-        title: t('audit.undoFailed'),
-        description: error instanceof Error ? error.message : t('audit.notInJournal'),
-        tone: 'danger',
-      })
-    }
-  }
+        : blocked === 'nothing'
+          ? text.undo.refused('undo', 'nothing')
+          : t('audit.cannotUndoTrimmed')
+  /** Two buttons, or a reason under one, leave the explanation no width beside them. */
+  const stacked = blocker !== undefined || redo !== null
 
   return (
     <Panel focusId="settings.audit">
-      <PanelTitle
-        hint={entries.length > 0 ? t('audit.recorded', { count: entries.length }) : undefined}
-      >
+      <PanelTitle hint={rows.length > 0 ? t('audit.recorded', { count: rows.length }) : undefined}>
         {t('audit.title')}
       </PanelTitle>
 
-      {entries.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState
           icon="clock"
           title={t('audit.empty.title')}
@@ -119,26 +90,39 @@ export function AuditLog() {
               panel a screen tall above a full-width button (seen on an Android
               AVD, 2026-11-17, with a trimmed row on top, which every assistant
               chat leaves there). */}
-          <View style={[blocker ? styles.stacked : s.row, { marginBottom: space[3] }]}>
-            <Txt size="xs" tone="muted" style={blocker ? undefined : s.fill}>
+          <View style={[stacked ? styles.stacked : s.row, { marginBottom: space[3] }]}>
+            <Txt size="xs" tone="muted" style={stacked ? undefined : s.fill}>
               {t('audit.explain')}
             </Txt>
             <Button
               label={t('audit.undoLast')}
               icon="rotate-ccw"
               variant="outline"
-              onPress={onUndo}
-              disabled={!canUndo}
+              onPress={() => step('undo')}
+              disabled={undo === null}
               blocker={blocker}
             />
+            {redo === null ? null : (
+              <Button
+                label={t('audit.redo')}
+                icon="rotate-cw"
+                variant="ghost"
+                onPress={() => step('redo')}
+              />
+            )}
           </View>
 
-          {shown.map((entry, i) => (
+          {shown.map(({ entry, undone }, i) => (
             <View key={entry.id}>
               {i > 0 ? <Divider /> : null}
               <View style={{ paddingVertical: space[2.5] }}>
                 <View style={s.row}>
-                  <Txt size="sm" style={s.fill} numberOfLines={2}>
+                  <Txt
+                    size="sm"
+                    tone={undone ? 'muted' : 'primary'}
+                    style={[s.fill, undone && styles.undone]}
+                    numberOfLines={2}
+                  >
                     {entry.label}
                   </Txt>
                   <Txt size="xs" tone="muted" mono>
@@ -149,6 +133,7 @@ export function AuditLog() {
                   {/* The tool's own name, because it is what the journal and the
                       architecture document call it — someone who has read either
                       should find the same word here. */}
+                  {undone ? `${text.undo.done('undo')} · ` : ''}
                   {entry.tool}
                   {touchedBy(entry) ? ` · ${touchedBy(entry)}` : ''}
                 </Txt>
@@ -156,9 +141,9 @@ export function AuditLog() {
             </View>
           ))}
 
-          {!all && entries.length > FIRST_PAGE ? (
+          {!all && rows.length > page ? (
             <Button
-              label={t('audit.showAll', { count: entries.length })}
+              label={t('audit.showAll', { count: rows.length })}
               variant="ghost"
               onPress={() => setAll(true)}
               style={{ alignSelf: 'flex-start', marginTop: space[2] }}
@@ -172,4 +157,5 @@ export function AuditLog() {
 
 const styles = StyleSheet.create({
   stacked: { gap: space[2] },
+  undone: { textDecorationLine: 'line-through' },
 })

@@ -137,23 +137,22 @@
     "links_one": "{{count}} collegamento",
     "links_many": "{{count}} di collegamenti",
     "links_other": "{{count}} collegamenti",
-    "undoFailed": "Quella modifica non si può più annullare",
-    "notInJournal": "Non è più nel registro.",
     "recorded_one": "{{count}} registrata",
     "recorded_many": "{{count}} registrate",
     "recorded_other": "{{count}} registrate",
     "title": "Cosa è cambiato",
     "empty": {
       "title": "Ancora nulla di scritto",
-      "description": "Ogni aggiunta, modifica ed eliminazione arriva qui mentre la fai, dalla più recente, e l'ultima si può annullare."
+      "description": "Ogni aggiunta, modifica ed eliminazione arriva qui mentre la fai, dalla più recente. Si possono annullare una alla volta."
     },
-    "explain": "La modifica più recente si può annullare. Le più vecchie sono un registro, non una macchina del tempo.",
+    "explain": "Annulla riporta indietro la modifica più recente, poi quella precedente. Ognuna resta nell'elenco, segnata come annullata.",
     "undoLast": "Annulla l'ultima",
     "cannotUndo": "Caricare o cancellare l'insieme di dati non si può annullare.",
     "cannotUndoTrimmed": "jojo ha registrato questa modifica ma non abbastanza per annullarla: era una scrittura in background (una lettura di compatibilità, i dati di un file) o è troppo vecchia.",
     "showAll_one": "Mostra {{count}}",
     "showAll_many": "Mostra tutte e {{count}}",
-    "showAll_other": "Mostra tutte e {{count}}"
+    "showAll_other": "Mostra tutte e {{count}}",
+    "redo": "Ripristina"
   },
   "crash": {
     "title": "Segnalazioni di arresto anomalo",

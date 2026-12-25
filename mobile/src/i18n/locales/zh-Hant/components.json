@@ -125,19 +125,18 @@
   "audit": {
     "records_other": "{{count}} 筆紀錄",
     "links_other": "{{count}} 個關聯",
-    "undoFailed": "這項變更已經無法復原",
-    "notInJournal": "它已經不在日誌中。",
     "recorded_other": "已記錄 {{count}} 項",
     "title": "變更紀錄",
     "empty": {
       "title": "尚未寫入任何內容",
-      "description": "每次新增、編輯和刪除都會即時記錄在這裡——最新的排在最前面，最後一項可以復原。"
+      "description": "每次新增、編輯和刪除都會即時記錄在這裡——最新的排在最前面。可以逐項復原。"
     },
-    "explain": "最新的變更可以還原。較舊的只是紀錄，不是時光機。",
+    "explain": "復原會先收回最新的變更，再收回它之前的一項。每一項都會留在清單中並標示為已復原。",
     "undoLast": "復原最後一項",
     "cannotUndo": "載入或清除資料集無法復原。",
     "cannotUndoTrimmed": "jojo 記錄了這次變更，但資訊不足以恢復——它是背景寫入（契合度評估、檔案內容），或時間太久遠。",
-    "showAll_other": "顯示全部 {{count}} 項"
+    "showAll_other": "顯示全部 {{count}} 項",
+    "redo": "重做"
   },
   "crash": {
     "title": "當機報告",

@@ -80,7 +80,7 @@ export const SHAPE: DirRow[] = [
     lines: 57986,
     what: 'model, ids, schema, algebra, dates',
   },
-  { dir: 'service/kg/repo', files: 17, tests: 8, lines: 9419, what: 'transactions, journal, boot' },
+  { dir: 'service/kg/repo', files: 18, tests: 8, lines: 9604, what: 'transactions, journal, boot' },
   {
     dir: 'service/kg/tools',
     // `fit.ts` and `fit.test.ts`: keeping what a model read off a posting, and
@@ -152,12 +152,13 @@ export const SHAPE: DirRow[] = [
     // `jobs.ts`, its test, `jobs-context.ts` and `jobs-provider.tsx`: the
     // registry above the router that makes a job outlive the screen that
     // asked for it — `agent-runs.ts`'s argument, generalised.
-    files: 85,
-    tests: 38,
+    // `journal-log.ts` and its test: the change log's rows, Undo and Redo.
+    files: 87,
+    tests: 39,
     // Re-measured 2026-09-05: `historyFor` replays the covered user turns
     // ahead of the tail so a compaction never loses what the person said,
     // and `agent-runs` forwards the stored summary and the thread id.
-    lines: 21938,
+    lines: 22277,
     what: 'providers and hooks',
   },
   { dir: 'service/kg/log.ts', files: 1, tests: 0, lines: 48, what: 'the console is the telemetry' },

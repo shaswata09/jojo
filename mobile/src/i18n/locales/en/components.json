@@ -131,21 +131,20 @@
     "records_other": "{{count}} records",
     "links_one": "{{count}} link",
     "links_other": "{{count}} links",
-    "undoFailed": "That change could no longer be undone",
-    "notInJournal": "It is no longer in the journal.",
     "recorded_one": "{{count}} recorded",
     "recorded_other": "{{count}} recorded",
     "title": "What changed",
     "empty": {
       "title": "Nothing written yet",
-      "description": "Every add, edit and delete lands here as you make it — newest first, with the last one undoable."
+      "description": "Every add, edit and delete lands here as you make it — newest first. Undo takes them back one at a time."
     },
-    "explain": "The newest change can be put back. Older ones are a record, not a time machine.",
+    "explain": "Undo takes back the newest change, then the one before it. Each stays in the list, marked as undone.",
     "undoLast": "Undo the last",
     "cannotUndo": "Loading or clearing the data set cannot be undone.",
     "cannotUndoTrimmed": "jojo kept a record of this change but not enough to put it back — it was a background write (a fit reading, a file's bytes) or is too far back.",
     "showAll_one": "Show all {{count}}",
-    "showAll_other": "Show all {{count}}"
+    "showAll_other": "Show all {{count}}",
+    "redo": "Redo"
   },
   "crash": {
     "title": "Crash reports",

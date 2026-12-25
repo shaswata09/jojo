@@ -405,7 +405,9 @@ describe('revert', () => {
     expect(repo.getSnapshot().one(item.id, 'ABOUT', 'application')?.id).toBe(rice.id)
   })
 
-  it('reverts a row out of the audit as a plain new change, not as a redo', () => {
+  // It landed on the UNDO ring, so after a reload ⌘Z put back what the change
+  // log had just undone (Q366).
+  it('reverts a row out of the audit as an undo, which redo puts back', () => {
     const { repo } = setup()
     const entry = repo.commit(created(application('rice')))
     // Aged out of the undo stack, as it would be after fifty more writes.
@@ -414,8 +416,8 @@ describe('revert', () => {
     repo.revert(entry.id)
 
     expect(repo.getSnapshot().node('app:rice')).toBeUndefined()
-    expect(repo.redoable).toEqual([])
-    expect(repo.undoable.map((e) => e.label)).toEqual(['Undo Rice added'])
+    expect(repo.undoable).toEqual([])
+    expect(repo.redoable.map((e) => e.label)).toEqual(['Undo Rice added'])
   })
 
   it('refuses an id it has never seen', () => {

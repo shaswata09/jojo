@@ -85,11 +85,11 @@ describe('the board drag while the board scrolls itself', () => {
 describe('the audit log while Undo is off', () => {
   it('stacks the explanation over the button, so the reason under it cannot squeeze the text to nothing', () => {
     const log = read('components/common/AuditLog.tsx')
-    expect(log).toMatch(/<View style=\{\[blocker \? styles\.stacked : s\.row, /)
-    expect(log).toMatch(/<Txt size="xs" tone="muted" style=\{blocker \? undefined : s\.fill\}>/)
-    // Still disabled, and still saying why, on a trimmed top row.
-    expect(log).toMatch(/const canUndo = top !== undefined && !wholeStore && top\.trimmed !== true/)
-    expect(log).toMatch(/disabled=\{!canUndo\}\s*blocker=\{blocker\}/)
+    expect(log).toMatch(/<View style=\{\[stacked \? styles\.stacked : s\.row, /)
+    expect(log).toMatch(/<Txt size="xs" tone="muted" style=\{stacked \? undefined : s\.fill\}>/)
+    // Still disabled, and still saying why, when only trimmed rows are left.
+    expect(log).toMatch(/const stacked = blocker !== undefined \|\| redo !== null/)
+    expect(log).toMatch(/disabled=\{undo === null\}\s*blocker=\{blocker\}/)
   })
 })
 

@@ -11,7 +11,8 @@
  *
  *   boot → first run → add an application → find it on the board → move its
  *   stage → undo → reload (is it still there?) → delete → undo → open a deep
- *   link → stop the server and open it again
+ *   link → walk the change log back and forward → stop the server and open it
+ *   again
  *
  * and it fails on ANY uncaught exception, `console.error`, or same-origin
  * request that fails, on any step.
@@ -311,6 +312,37 @@ async function journey(page, origin, stopServing) {
     )
     await page.goto(`${home}settings`)
     await page.waitFor('the Settings page', heading('Settings'))
+  })
+
+  await step('the change log takes changes back one by one and adds no row (Q366)', async () => {
+    // Settings was just loaded afresh, so this also walks changes the reload
+    // left only on disk.
+    const panel = `document.querySelector('[data-focus-id="audit"]')`
+    const button = (name) => byName('[data-focus-id="audit"] button:not(:disabled)', name)
+    const read = () =>
+      page.evaluate(`(() => {
+        const rows = [...${panel}.querySelectorAll('.divide-y > div')]
+        return { rows: rows.length, undone: rows.filter((r) => r.querySelector('.line-through')).length }
+      })()`)
+    await page.waitFor('an Undo in the change log', `${button('Undo')} !== null`)
+    const before = await read()
+    const press = async (name, undone) => {
+      await page.press(`"${name}" in the change log`, button(name))
+      const after = await read()
+      if (after.rows !== before.rows || after.undone !== undone) {
+        throw new Error(
+          `"${name}" left ${after.rows} rows, ${after.undone} undone; expected ${before.rows} and ${undone}.`,
+        )
+      }
+    }
+    // Down to the first change: the application itself is gone.
+    for (let undone = before.undone + 1; undone <= before.rows; undone += 1) {
+      await press('Undo', undone)
+    }
+    for (let undone = before.rows - 1; undone >= before.undone; undone -= 1) {
+      await press('Redo', undone)
+    }
+    await sleep(600)
   })
 
   await step('with the server gone, it still opens', async () => {

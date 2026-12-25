@@ -240,14 +240,11 @@
       "wholeStore": "Esto reemplazó todo el almacén, así que no hay nada que devolver",
       "trimmed": "jojo guardó constancia de este cambio, pero no lo suficiente para revertirlo: fue una escritura en segundo plano (una lectura de encaje, los bytes de un archivo) o es demasiado antiguo"
     },
-    "undoFailed": {
-      "title": "Ese cambio ya no se pudo deshacer",
-      "description": "Ya no está en el registro."
-    },
     "empty": "Todavía no se ha escrito nada en este almacén. Cada cambio que hagas queda registrado aquí, y el registro sobrevive a una recarga.",
     "showFewer": "Mostrar menos",
     "showAll": "Mostrar los {{total}}",
-    "footer": "Se guardan los últimos 200 cambios; los más antiguos se descartan primero. Deshacer aquí es un cambio nuevo en sí mismo: se añade arriba de esta lista en lugar de quitar la fila que revierte."
+    "footer": "Se guardan los últimos 200 cambios; los más antiguos se descartan primero. Deshacer revierte el cambio más reciente que siga vigente y luego el anterior; cada uno permanece en esta lista, marcado como deshecho, y Rehacer recupera el último.",
+    "redo": "Rehacer"
   },
   "keywords": {
     "title": "Palabras clave",

@@ -209,9 +209,10 @@ describe('Undo last in the audit log (health-5)', () => {
   const audit = read('components/common/AuditLog.tsx')
 
   it('is off for a trimmed entry, which repo.revert cannot put back', () => {
-    expect(audit).toMatch(
-      /const canUndo = top !== undefined && !wholeStore && top\.trimmed !== true/,
-    )
+    // `journalLog` decides, and steps past a trimmed entry where it can
+    // (`service/kg/react/journal-log.test.ts`); the button is off when it cannot.
+    expect(audit).toMatch(/disabled=\{undo === null\}/)
+    expect(audit).not.toMatch(/repo\.revert/)
   })
 
   it('says why, by case, in every language', () => {

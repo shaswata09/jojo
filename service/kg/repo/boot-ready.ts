@@ -20,6 +20,7 @@ import type { BootResult, DurableBootOptions } from './boot'
 import { live } from './boot-live'
 import { AUDIT_CAP, readJournalRows, trimJournal } from './journal'
 import type { JournalEntry } from './journal'
+import { withoutSupersededReverts } from './journal-log'
 import { metaRow, opened } from './meta'
 import type { StoreMeta } from './meta'
 import { createRepository, journalRowOf } from './repository'
@@ -128,7 +129,11 @@ export async function ready(
   // Capped first, then trimmed. `trimJournal` drops the record images from
   // everything older than the undo window — measured at 95% of the persisted
   // blob with the ring full, which on the phone is rewritten on every commit.
-  const kept = trimJournal(history.slice(-AUDIT_CAP))
+  //
+  // Reverts a later one replaced go first, so pressing Undo and Redo cannot push
+  // real changes past the cap.
+  const capped = withoutSupersededReverts(history).slice(-AUDIT_CAP)
+  const kept = trimJournal(capped)
   const meta = opened(stored, at)
 
   // One transaction for the two things every open owes the store: the audit
@@ -157,9 +162,7 @@ export async function ready(
   // While that field was dropped on read, this was true on EVERY open: each
   // launch cleared `ops` and wrote all 200 rows back byte-identical, and said
   // 'pruned the audit log from 200 to 200 entries' while doing it.
-  const trimmedSomething = kept.some(
-    (entry, i) => entry !== history[history.length - kept.length + i],
-  )
+  const trimmedSomething = kept.some((entry, i) => entry !== capped[i])
   if ((kept.length < history.length || trimmedSomething) && keys !== undefined) {
     /*
      * Row by row, at the keys the read saw — never `clear()`.
@@ -170,14 +173,15 @@ export async function ready(
      * dropped rows and rewriting the trimmed ones in place leaves every row this
      * open never saw exactly where its writer put it.
      */
-    const dropped = history.slice(0, history.length - kept.length)
+    const surviving = new Set(capped)
+    const dropped = history.filter((entry) => !surviving.has(entry))
     for (const entry of dropped) {
       const key = keyOf.get(entry)
       if (key !== undefined) chores.push({ kind: 'delete', store: 'ops', key })
     }
     for (const key of unreadable) chores.push({ kind: 'delete', store: 'ops', key })
     kept.forEach((entry, index) => {
-      const original = history[history.length - kept.length + index]
+      const original = capped[index]
       const key = original === undefined ? undefined : keyOf.get(original)
       if (entry === original || key === undefined) return
       chores.push({ kind: 'put', store: 'ops', key, value: journalRowOf(entry) })

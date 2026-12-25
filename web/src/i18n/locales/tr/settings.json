@@ -234,14 +234,11 @@
       "wholeStore": "Bu değişiklik deponun tamamının yerini aldı; bu yüzden geri getirilecek bir şey yok",
       "trimmed": "jojo bu değişikliğin kaydını tuttu ama geri getirmeye yetecek kadarını değil — arka planda yapılan bir yazma (bir uyum değerlendirmesi, bir dosyanın baytları) ya da çok eski"
     },
-    "undoFailed": {
-      "title": "Bu değişiklik artık geri alınamadı",
-      "description": "Artık günlükte değil."
-    },
     "empty": "Bu depoya henüz hiçbir şey yazılmadı. Yaptığınız her değişiklik burada kaydedilir ve kayıt yeniden yüklemeden sonra da kalır.",
     "showFewer": "Daha az göster",
     "showAll": "Tümünü göster ({{total}})",
-    "footer": "Son 200 değişiklik saklanır, en eskisi önce silinir. Burada geri almak kendi başına yeni bir değişikliktir — geri aldığı satırı kaldırmak yerine bu listenin en üstüne eklenir."
+    "footer": "Son 200 değişiklik saklanır, en eskisi önce silinir. Geri al, hâlâ geçerli olan en yeni değişikliği, ardından bir öncekini geri alır; her biri geri alındı olarak işaretlenip bu listede kalır ve Yinele sonuncusunu geri getirir.",
+    "redo": "Yinele"
   },
   "keywords": {
     "title": "Anahtar kelimeler",

@@ -131,21 +131,20 @@
     "records_other": "{{count}} registros",
     "links_one": "{{count}} vínculo",
     "links_other": "{{count}} vínculos",
-    "undoFailed": "Essa mudança não pôde mais ser desfeita",
-    "notInJournal": "Ela não está mais no histórico.",
     "recorded_one": "{{count}} registrada",
     "recorded_other": "{{count}} registradas",
     "title": "O que mudou",
     "empty": {
       "title": "Nada escrito ainda",
-      "description": "Cada inclusão, edição e exclusão aparece aqui no momento em que você faz — o mais recente primeiro, e a última pode ser desfeita."
+      "description": "Cada inclusão, edição e exclusão aparece aqui no momento em que você faz — o mais recente primeiro. Dá para desfazer uma de cada vez."
     },
-    "explain": "A mudança mais recente pode ser revertida. As mais antigas são um registro, não uma máquina do tempo.",
+    "explain": "Desfazer reverte a mudança mais recente e depois a anterior. Cada uma continua na lista, marcada como desfeita.",
     "undoLast": "Desfazer a última",
     "cannotUndo": "Carregar ou limpar o conjunto de dados não pode ser desfeito.",
     "cannotUndoTrimmed": "O jojo registrou esta alteração, mas não o suficiente para desfazê-la — foi uma gravação em segundo plano (uma leitura de compatibilidade, os bytes de um arquivo) ou é antiga demais.",
     "showAll_one": "Mostrar {{count}}",
-    "showAll_other": "Mostrar todas as {{count}}"
+    "showAll_other": "Mostrar todas as {{count}}",
+    "redo": "Refazer"
   },
   "crash": {
     "title": "Relatórios de falhas",

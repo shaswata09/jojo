@@ -687,7 +687,8 @@ export function revertDraft(
   }
 }
 
-const byIdOf = (audit: readonly JournalEntry[]) => {
+/** `find` for `rootOf`, indexed only if something asks. */
+export const byIdOf = (audit: readonly JournalEntry[]) => {
   let index: Map<string, JournalEntry> | undefined
   return (id: string) => {
     index ??= new Map(audit.map((e) => [e.id, e]))
@@ -702,7 +703,10 @@ const byIdOf = (audit: readonly JournalEntry[]) => {
  * existed is walked back through `reverts.id` against `find` — which is only as
  * deep as the audit ring, and the reason the field was added.
  */
-function rootOf(entry: JournalEntry, find: (id: string) => JournalEntry | undefined): string {
+export function rootOf(
+  entry: JournalEntry,
+  find: (id: string) => JournalEntry | undefined,
+): string {
   let at: JournalEntry | undefined = entry
   for (let hops = 0; at?.reverts !== undefined && hops < AUDIT_CAP; hops += 1) {
     if (at.reverts.root !== undefined) return at.reverts.root
@@ -795,10 +799,10 @@ export const AUDIT_CAP = 200
  *
  * A `RecordDelta` carries the whole record before and after, and two things
  * read them: the undo ring, which is in memory and does not survive a reload,
- * and `revert`, which the audit log offers on the NEWEST entry only. Everything
- * else the log renders is the label, the time, and how many records and links
- * an entry touched — and the counts are the LENGTHS of these arrays, not their
- * contents.
+ * and the change log's Undo and Redo, which walk back one change at a time
+ * (`journal-log.ts`). Everything else the log renders is the label, the time,
+ * and how many records and links an entry touched — and the counts are the
+ * LENGTHS of these arrays, not their contents.
  *
  * So the deltas stay, with their ids, and the images are dropped beyond
  * `REVERTABLE_DEPTH` — which is about what a RELOAD can still undo, not what
@@ -809,18 +813,18 @@ export const AUDIT_CAP = 200
  * "undoing" a change by writing nulls over a live record.
  */
 /**
- * How many entries keep their record images when the journal is persisted.
+ * How many changes keep their record images when the journal is persisted.
  *
- * NOT `UNDO_DEPTH`, and the difference is the whole reason this number exists.
- * `UNDO_DEPTH` is the in-memory ring, and `rehydrate` clears it — undo does not
- * survive a reload, and never has. What DOES survive is the audit log, and the
- * only thing it can revert is its newest entry. So the images that outlive a
- * session buy exactly one undo.
+ * NOT `UNDO_DEPTH`. That is the in-memory ring, and `rehydrate` clears it. What
+ * survives a reload is the change log, whose Undo walks back through the
+ * changes that still have their images — so this is how many steps back it can
+ * go after one. Ten, at about eleven kilobytes; on the phone every commit
+ * rewrites them.
  *
- * Ten rather than one, because "one" is the number that is exactly right today
- * and breaks silently the day the log offers undo on more than its top row —
- * and the failure would be a button that throws. Ten is headroom at a cost of
- * about eleven kilobytes.
+ * Counted in the user's changes, not in entries. A background write is already
+ * trimmed when it lands and a revert is not a change of its own, and while
+ * both counted, ten fit readings in a row — or five undos and five redos — left
+ * nothing in the window that Undo could reach.
  */
 export const REVERTABLE_DEPTH = 10
 
@@ -828,12 +832,21 @@ export function trimJournal(
   entries: readonly JournalEntry[],
   keepImages = REVERTABLE_DEPTH,
 ): JournalEntry[] {
-  // The newest are last, matching `slice(-AUDIT_CAP)` above and the store's
-  // ascending keys. Getting this backwards would trim exactly the entries undo
-  // needs and keep the ones nothing reads.
-  const firstKept = Math.max(0, entries.length - keepImages)
-  return entries.map((entry, i) => {
-    if (i >= firstKept || entry.trimmed === true) return entry
+  // The newest are last, matching `slice(-AUDIT_CAP)` in `boot-ready.ts` and
+  // the store's ascending keys. Getting this backwards would trim exactly the
+  // entries undo needs and keep the ones nothing reads.
+  const newestFirst = [...entries].reverse()
+  const changes = newestFirst.filter((e) => e.trimmed !== true && e.reverts === undefined)
+  const whole = new Set(changes.slice(0, keepImages))
+  // A kept change that was undone, or undone and redone, is put back from the
+  // images on its newest revert, so that one is kept with it.
+  const roots = new Set([...whole].map((e) => e.id))
+  const find = byIdOf(newestFirst)
+  for (const entry of newestFirst) {
+    if (entry.reverts !== undefined && roots.delete(rootOf(entry, find))) whole.add(entry)
+  }
+  return entries.map((entry) => {
+    if (whole.has(entry) || entry.trimmed === true) return entry
     // `held` is record images too, and goes with the rest of them.
     const { held: _held, ...rest } = entry
     return {
@@ -845,7 +858,7 @@ export function trimJournal(
       // whole argument object, so an edit that saved a long note stored that
       // note twice, once in the record and once here.
       //
-      // `tool` STAYS. The log reads it (`NO_UNDO` is a list of tool names) and
+      // `tool` STAYS. The log reads it (`WHOLE_STORE` in `journal-log.ts`) and
       // it is six characters.
       input: null,
       calls: [],

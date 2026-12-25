@@ -125,19 +125,18 @@
   "audit": {
     "records_other": "{{count}} bản ghi",
     "links_other": "{{count}} liên kết",
-    "undoFailed": "Thay đổi đó không còn hoàn tác được",
-    "notInJournal": "Nó không còn trong nhật ký.",
     "recorded_other": "Đã ghi {{count}}",
     "title": "Những gì đã thay đổi",
     "empty": {
       "title": "Chưa ghi gì",
-      "description": "Mọi thao tác thêm, sửa và xóa đều được ghi ở đây ngay khi bạn thực hiện — mới nhất trước, và thao tác cuối cùng có thể hoàn tác."
+      "description": "Mọi thao tác thêm, sửa và xóa đều được ghi ở đây ngay khi bạn thực hiện — mới nhất trước. Bạn có thể hoàn tác từng thao tác một."
     },
-    "explain": "Thay đổi mới nhất có thể được đưa về. Các thay đổi cũ hơn chỉ là bản ghi, không phải cỗ máy thời gian.",
+    "explain": "Hoàn tác sẽ đảo lại thay đổi mới nhất, rồi đến thay đổi trước đó. Mỗi thay đổi vẫn nằm trong danh sách và được đánh dấu là đã hoàn tác.",
     "undoLast": "Hoàn tác thay đổi cuối",
     "cannotUndo": "Không thể hoàn tác việc tải hoặc xóa bộ dữ liệu.",
     "cannotUndoTrimmed": "jojo có ghi lại thay đổi này nhưng không đủ để đưa về — đó là một thao tác ghi chạy nền (một lần đánh giá mức phù hợp, dữ liệu của một tệp) hoặc đã quá lâu.",
-    "showAll_other": "Hiện tất cả {{count}}"
+    "showAll_other": "Hiện tất cả {{count}}",
+    "redo": "Làm lại"
   },
   "crash": {
     "title": "Báo cáo sự cố",

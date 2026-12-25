@@ -234,14 +234,11 @@
       "wholeStore": "Dies hat den gesamten Speicher ersetzt, daher gibt es nichts wiederherzustellen",
       "trimmed": "jojo hat diese Änderung protokolliert, aber nicht genug, um sie rückgängig zu machen – es war ein Schreibvorgang im Hintergrund (eine Passungsbewertung, die Bytes einer Datei) oder sie liegt zu weit zurück"
     },
-    "undoFailed": {
-      "title": "Diese Änderung ließ sich nicht mehr rückgängig machen",
-      "description": "Sie ist nicht mehr im Journal."
-    },
     "empty": "In diesen Speicher wurde noch nichts geschrieben. Jede Änderung, die du machst, wird hier festgehalten, und die Aufzeichnung übersteht ein Neuladen.",
     "showFewer": "Weniger anzeigen",
     "showAll": "Alle {{total}} anzeigen",
-    "footer": "Die letzten 200 Änderungen werden behalten, die ältesten fallen zuerst weg. Rückgängig machen ist hier selbst eine neue Änderung – sie wird oben in dieser Liste ergänzt, statt die Zeile zu entfernen, die sie umkehrt."
+    "footer": "Die letzten 200 Änderungen werden behalten, die ältesten fallen zuerst weg. Rückgängig nimmt die neueste noch gültige Änderung zurück, dann die davor; jede bleibt als rückgängig gemacht markiert in dieser Liste, und Wiederholen stellt die letzte wieder her.",
+    "redo": "Wiederholen"
   },
   "keywords": {
     "title": "Schlagwörter",

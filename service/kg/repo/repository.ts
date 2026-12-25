@@ -14,10 +14,8 @@
  * entry backwards and commits the result, so the revert of a revert is the
  * original and redo needs no second mechanism. Which stack an entry came from is
  * the only thing that differs, and it decides only which stack the inverse lands
- * on — an entry reverted from the undo ring becomes a redo, an entry reverted
- * from the audit becomes a plain new commit, because undoing something from
- * three hours ago is a change like any other and must not silently promise that
- * pressing redo will put it back.
+ * on: an undo becomes a redo and a redo becomes an undo, whether the entry was
+ * found on a ring or, after a reload emptied both, in the audit.
  */
 
 import { DOMAIN_EN } from '../core/domain-text'
@@ -85,6 +83,12 @@ export interface Repository {
   commit(entry: JournalDraft, options?: CommitOptions): JournalEntry
   /** Replays an entry backwards. Itself a commit, so redo is free. */
   revert(entryId: string): JournalEntry
+  /**
+   * Whether `revert` would take anything back, judged against the records as
+   * they are now. False for an entry it would refuse: trimmed, unknown, or with
+   * every field written over since. Changes nothing.
+   */
+  canRevert(entryId: string): boolean
 
   readonly undoable: readonly JournalEntry[]
   readonly redoable: readonly JournalEntry[]
@@ -779,8 +783,8 @@ export function createRepository(options: RepositoryOptions): Repository {
        * every write. What is left is `{id, before: null, after: null}` — and
        * `invert` on that would swap two nulls and land a change that DELETES
        * every record the entry names. Refusing is the only safe reading, and it
-       * has to be checked here rather than in the UI, which offers undo on the
-       * newest entry and would never have reached one.
+       * has to be checked here rather than in the UI, which asks `canRevert`
+       * and would never have reached one.
        */
       if (fromAudit.trimmed === true) {
         throw new Error(
@@ -790,14 +794,23 @@ export function createRepository(options: RepositoryOptions): Repository {
           `'${fromAudit.label}' can't be undone from here — it was a background write or is too far back, and the journal keeps what changed but not enough to put it back`,
         )
       }
-      // Reverting a row out of the audit log is an ordinary new change. It does
-      // NOT become redoable: offering redo for something undone from three hours
-      // ago would promise to reapply a before-image captured against records
-      // that have been edited a dozen times since.
+      // An undo is an undo wherever its entry was found, so it goes where one
+      // off the undo ring goes: onto redo. It used to be pushed onto the UNDO
+      // ring as a new change of its own, so after a reload ⌘Z put straight back
+      // what the change log had just undone. Redoing it later is safe for the
+      // reason undoing it was: `revertDraft` puts back only the fields nobody
+      // has written since.
       const entry = land(stamp(revertible(fromAudit)))
-      undo.push(entry)
-      redo.clear()
+      if (entry.reverts?.undone === true) redo.push(entry)
+      else undo.push(entry)
       return entry
+    },
+
+    canRevert(entryId) {
+      const entry = [...undo.entries, ...redo.entries, ...audit.entries].find(
+        (e) => e.id === entryId,
+      )
+      return entry !== undefined && entry.trimmed !== true && !changesNothing(draftOf(entry))
     },
 
     get undoable() {

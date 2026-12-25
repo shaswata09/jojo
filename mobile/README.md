@@ -370,10 +370,11 @@ Settings panel web has is a UI job rather than an architectural one. Same for th
 first-run "demo or empty" choice: `boot()` reports `first-run` and takes a
 `dataSet`, and nothing reads it yet.
 
-Redo is a third, smaller one. `runtime.redo()` is reached only through the host's
-undo channel, `lib/host.ts` returns nothing there on purpose (there is no ⌘Z on a
-phone), and no toast offers a Redo — so the redo ring is maintained on every
-write and has no door. Undo does: every destructive write raises a toast with one.
+Redo has one door here. `runtime.redo()` is reached only through the host's undo
+channel, `lib/host.ts` returns nothing there on purpose (there is no ⌘Z on a
+phone), and no toast offers a Redo. The change log in Settings does: its Undo
+walks back one change at a time and its Redo returns the last one
+(`service/kg/repo/journal-log.ts`, the same as the web).
 
 ### Two caveats worth stating
 

@@ -125,19 +125,18 @@
   "audit": {
     "records_other": "{{count}} 条记录",
     "links_other": "{{count}} 个关联",
-    "undoFailed": "该更改已无法撤销",
-    "notInJournal": "它已不在日志中。",
     "recorded_other": "已记录 {{count}} 条",
     "title": "更改记录",
     "empty": {
       "title": "还没有写入任何内容",
-      "description": "每次添加、编辑和删除都会即时出现在这里——最新的在前，最后一次可以撤销。"
+      "description": "每次添加、编辑和删除都会即时出现在这里——最新的在前。可以逐个撤销。"
     },
-    "explain": "最近一次更改可以恢复。更早的只是记录，不是时光机。",
+    "explain": "撤销会先收回最近一次更改，再收回它之前的一次。每一次都会留在列表中并标记为已撤销。",
     "undoLast": "撤销最后一次",
     "cannotUndo": "加载或清空数据集无法撤销。",
     "cannotUndoTrimmed": "jojo 记录了这次更改,但信息不足以撤销——它是一次后台写入(匹配度评估、文件的字节),或者时间太久远。",
-    "showAll_other": "显示全部 {{count}} 条"
+    "showAll_other": "显示全部 {{count}} 条",
+    "redo": "重做"
   },
   "crash": {
     "title": "崩溃报告",

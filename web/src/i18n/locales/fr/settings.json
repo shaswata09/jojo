@@ -240,14 +240,11 @@
       "wholeStore": "Ce changement a remplacé tout le stockage, il n’y a donc rien à remettre",
       "trimmed": "jojo a gardé une trace de ce changement, mais pas assez pour l’annuler — c’était une écriture en arrière-plan (une évaluation d’adéquation, les octets d’un fichier) ou il est trop ancien"
     },
-    "undoFailed": {
-      "title": "Ce changement ne pouvait plus être annulé",
-      "description": "Il n’est plus dans le journal."
-    },
     "empty": "Rien n’a encore été écrit dans ce stockage. Chaque modification que vous faites est consignée ici, et la trace survit à un rechargement.",
     "showFewer": "Afficher moins",
     "showAll": "Tout afficher ({{total}})",
-    "footer": "Les 200 dernières modifications sont conservées, les plus anciennes sont supprimées en premier. Annuler ici est une nouvelle modification à part entière — elle s’ajoute en haut de cette liste au lieu de retirer la ligne qu’elle annule."
+    "footer": "Les 200 dernières modifications sont conservées, les plus anciennes sont supprimées en premier. Annuler revient sur la modification la plus récente encore en place, puis sur la précédente ; chacune reste dans cette liste, marquée comme annulée, et Rétablir rend la dernière.",
+    "redo": "Rétablir"
   },
   "keywords": {
     "title": "Mots-clés",

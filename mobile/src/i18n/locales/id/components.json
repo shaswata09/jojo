@@ -125,19 +125,18 @@
   "audit": {
     "records_other": "{{count}} entri",
     "links_other": "{{count}} tautan",
-    "undoFailed": "Perubahan itu tidak dapat diurungkan lagi",
-    "notInJournal": "Perubahan itu sudah tidak ada di jurnal.",
     "recorded_other": "{{count}} tercatat",
     "title": "Yang berubah",
     "empty": {
       "title": "Belum ada yang ditulis",
-      "description": "Setiap penambahan, suntingan, dan penghapusan masuk ke sini saat Anda melakukannya — yang terbaru di atas, dan yang terakhir dapat diurungkan."
+      "description": "Setiap penambahan, suntingan, dan penghapusan masuk ke sini saat Anda melakukannya — yang terbaru di atas. Semuanya dapat diurungkan satu per satu."
     },
-    "explain": "Perubahan terbaru dapat dikembalikan. Yang lebih lama hanyalah catatan, bukan mesin waktu.",
+    "explain": "Urungkan membatalkan perubahan terbaru, lalu yang sebelumnya. Masing-masing tetap ada di daftar dengan tanda diurungkan.",
     "undoLast": "Urungkan yang terakhir",
     "cannotUndo": "Memuat atau mengosongkan kumpulan data tidak dapat diurungkan.",
     "cannotUndoTrimmed": "jojo mencatat perubahan ini tetapi tidak cukup untuk mengembalikannya — ini adalah penulisan latar belakang (penilaian kecocokan, isi berkas) atau sudah terlalu lama.",
-    "showAll_other": "Tampilkan semua {{count}}"
+    "showAll_other": "Tampilkan semua {{count}}",
+    "redo": "Ulangi"
   },
   "crash": {
     "title": "Laporan kerusakan",
