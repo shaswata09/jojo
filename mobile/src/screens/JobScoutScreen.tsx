@@ -381,7 +381,7 @@ export function JobScoutScreen() {
         }}
         onDiscard={(id) => {
           void report('scout_proposal_decided', { decision: 'declined' })
-          return engine.discard(id)
+          engine.discard(id)
         }}
         onSweep={engine.sweep}
         onClearAll={engine.clearAll}

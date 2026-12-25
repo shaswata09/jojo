@@ -1,6 +1,6 @@
 /**
- * Q366 — Undo in the change log takes changes back, one after another, and
- * never adds a row.
+ * Q366, Q367 — every row of the change log has its own Undo, which takes back
+ * that change alone and never adds a row.
  *
  * It used to revert the newest journal ROW. A revert writes a row, so the
  * second press undid the first: "Undo …", "Redo …", "Undo …" filled the list
@@ -15,9 +15,10 @@ import { MutableSnapshot } from '../core/snapshot'
 import { readJournalRows, trimJournal } from '../repo/journal'
 import type { JournalEntry } from '../repo/journal'
 import { journalLog, withoutSupersededReverts } from '../repo/journal-log'
+import type { LogRow } from '../repo/journal-log'
 import { createRepository } from '../repo/repository'
 import { createToolRuntime } from '../tools/runtime'
-import { stepLogWith } from './journal-log'
+import { pressLogRow } from './journal-log'
 import type { ToastOptions } from './toast'
 
 type Options = Parameters<typeof createRepository>[0]
@@ -58,16 +59,23 @@ function world() {
   const runtime = createToolRuntime({ repo, now })
   const said: ToastOptions[] = []
   const log = () => journalLog(repo.audit, repo.canRevert)
+  const pressWhere = (which: (row: LogRow) => boolean) => {
+    const row = log().find(which)
+    if (row === undefined) throw new Error('no such row')
+    if (row.revertId === null) throw new Error(`no button on that row: ${row.blocked}`)
+    pressLogRow(repo, (o) => void said.push(o), TEXT, row)
+  }
   return {
     repo,
     runtime,
     said,
     log,
-    undo: () => stepLogWith(repo, (o) => void said.push(o), TEXT, 'undo'),
-    redo: () => stepLogWith(repo, (o) => void said.push(o), TEXT, 'redo'),
+    /** Presses the button on the row about this employer being added. */
+    press: (org: string) => pressWhere((r) => r.entry.label.startsWith(`${org} — `)),
+    pressNote: () => pressWhere((r) => r.entry.tool === 'application.note.set'),
+    pressLabel: (label: string) => pressWhere((r) => r.entry.label === label),
     /** Each row's employer, struck out (`-`) when it stands undone. */
-    rows: () =>
-      log().rows.map(({ entry, undone }) => (undone ? '-' : '') + entry.label.split(' — ')[0]),
+    rows: () => log().map(({ entry, undone }) => (undone ? '-' : '') + entry.label.split(' — ')[0]),
     apps: () =>
       repo
         .getSnapshot()
@@ -80,6 +88,19 @@ function world() {
         role: 'AP',
         roleTag: 'Faculty',
         stage: 'draft',
+      }),
+    file: (): NodeId =>
+      (
+        runtime.runOrThrow('vault.file.add', {
+          files: [{ name: 'posting.pdf', kind: 'pdf', bucket: 'To read', size: '1 KB' }],
+        }) as NodeId[]
+      )[0]!,
+    /** A background write: journalled trimmed, off the undo ring. */
+    reading: (fileId: NodeId, text: string) =>
+      runtime.runOrThrow('fit.reading.set', {
+        fileId,
+        requirements: [{ text, essential: true }],
+        model: 'm',
       }),
     /** What a reload does: the rings go, the journal is pruned and read back off disk. */
     reload: () => {
@@ -99,24 +120,45 @@ describe('Undo in the change log', () => {
     w.add('Baylor')
     w.add('Tulane')
 
-    w.undo()
+    w.press('Tulane')
     expect(w.apps()).toEqual(['Baylor', 'Rice'])
     expect(w.rows()).toEqual(['-Tulane', 'Baylor', 'Rice'])
 
-    w.undo()
-    expect(w.apps()).toEqual(['Rice'])
-    w.undo()
+    w.press('Baylor')
+    w.press('Rice')
     expect(w.apps()).toEqual([])
     expect(w.rows()).toEqual(['-Tulane', '-Baylor', '-Rice'])
-    expect(w.log().blocked).toBe('nothing')
+  })
+
+  it('takes back a change in the middle and leaves what was done since (Q367)', () => {
+    const w = world()
+    w.add('Rice')
+    const id = w.add('Baylor')
+    w.runtime.runOrThrow('application.note.set', { id, note: 'first' })
+    w.runtime.runOrThrow('application.flag.set', { id, flagged: true })
+    w.add('Tulane')
+
+    w.pressNote()
+    const props = () => w.repo.getSnapshot().node(id, 'application')?.props
+    expect(props()?.note ?? '').toBe('')
+    expect(props()?.flagged).toBe(true)
+    expect(w.apps()).toEqual(['Baylor', 'Rice', 'Tulane'])
+
+    w.press('Rice')
+    expect(w.apps()).toEqual(['Baylor', 'Tulane'])
+    // Each of them comes back on its own, in any order.
+    w.pressNote()
+    expect(props()?.note).toBe('first')
+    w.press('Rice')
+    expect(w.apps()).toEqual(['Baylor', 'Rice', 'Tulane'])
   })
 
   it('names the change it took back, not the undo', () => {
     const w = world()
     w.add('Rice')
-    w.undo()
-    w.redo()
-    w.undo()
+    w.press('Rice')
+    w.press('Rice')
+    w.press('Rice')
     expect(w.said.map((s) => s.title)).toEqual(['Undone', 'Redone', 'Undone'])
     expect(new Set(w.said.map((s) => s.description))).toEqual(new Set(['Rice — AP added']))
   })
@@ -126,68 +168,49 @@ describe('Undo in the change log', () => {
     w.add('Rice')
     w.add('Baylor')
     for (let i = 0; i < 5; i += 1) {
-      w.undo()
-      w.undo()
+      w.press('Rice')
+      expect(w.apps()).toEqual(['Baylor'])
+      w.press('Baylor')
       expect(w.apps()).toEqual([])
-      w.redo()
+      w.press('Rice')
       expect(w.apps()).toEqual(['Rice'])
-      w.redo()
+      w.press('Baylor')
       expect(w.apps()).toEqual(['Baylor', 'Rice'])
     }
     expect(w.rows()).toEqual(['Baylor', 'Rice'])
-    expect(w.log().redo).toBeNull()
   })
 
-  it('offers no Redo once something new has been done', () => {
+  it('still offers Redo on a row after something new has been done', () => {
     const w = world()
     w.add('Rice')
-    w.undo()
+    w.press('Rice')
     w.add('Baylor')
-    expect(w.log().redo).toBeNull()
-    expect(w.rows()).toEqual(['Baylor', '-Rice'])
-    w.undo()
-    expect(w.apps()).toEqual([])
+    w.press('Rice')
+    expect(w.apps()).toEqual(['Baylor', 'Rice'])
+    expect(w.rows()).toEqual(['Baylor', 'Rice'])
   })
 
-  it('steps past a background write instead of stopping at it', () => {
+  it('has no button on a background write, and one on every change around it', () => {
     const w = world()
     w.add('Rice')
-    const [file] = w.runtime.runOrThrow('vault.file.add', {
-      files: [{ name: 'posting.pdf', kind: 'pdf', bucket: 'To read', size: '1 KB' }],
-    }) as NodeId[]
-    w.runtime.runOrThrow('fit.reading.set', {
-      fileId: file!,
-      requirements: [{ text: 'PhD', essential: true }],
-      model: 'm',
-    })
-    expect(w.repo.audit[0]?.trimmed).toBe(true)
-
-    w.undo()
-    expect(w.repo.getSnapshot().node(file!)).toBeUndefined()
-    // And the background row above it does not take the Redo away.
-    expect(w.log().redo).not.toBeNull()
-    w.undo()
-    expect(w.apps()).toEqual([])
+    const file = w.file()
+    w.reading(file, 'PhD')
+    expect(w.log().map((r) => r.blocked)).toEqual(['trimmed', null, null])
   })
 
-  it('steps past a change with nothing left to take back', () => {
+  it('has no button where there is nothing left to take back', () => {
     const w = world()
-    w.add('Rice')
-    const id = w.add('Baylor')
+    const id = w.add('Rice')
     w.runtime.runOrThrow('application.delete', { id })
-    // Baylor's creation is undone by hand: gone already, so reverting it is a no-op.
-    const [, created] = w.repo.audit
-    expect(w.repo.canRevert(created!.id)).toBe(false)
-    const audit = w.repo.audit.slice(1)
-    expect(journalLog(audit, w.repo.canRevert).undo?.change.label).toMatch(/^Rice/)
+    expect(w.log().map((r) => r.blocked)).toEqual([null, 'changed'])
   })
 
   it('stops at a write that replaced the whole store', () => {
     const w = world()
     w.add('Rice')
     w.runtime.runOrThrow('memory.clear', {})
-    expect(w.log().undo).toBeNull()
-    expect(w.log().blocked).toBe('whole-store')
+    w.add('Baylor')
+    expect(w.log().map((r) => r.blocked)).toEqual([null, 'whole-store', 'old-store'])
   })
 
   it('follows ⌘Z and ⇧⌘Z, which move the same changes', () => {
@@ -196,10 +219,114 @@ describe('Undo in the change log', () => {
     w.add('Baylor')
     w.runtime.undo()
     expect(w.rows()).toEqual(['-Baylor', 'Rice'])
-    w.undo()
+    w.press('Rice')
     expect(w.apps()).toEqual([])
     w.runtime.redo()
     expect(w.rows()).toEqual(['-Baylor', 'Rice'])
+  })
+
+  it('changes nothing when the row moved on after it was drawn', () => {
+    const w = world()
+    w.add('Rice')
+    const drawn = w.log()[0]!
+    w.runtime.undo()
+    // Drawn as Undo; pressing it now would have been a Redo.
+    pressLogRow(w.repo, (o) => void w.said.push(o), TEXT, drawn)
+    expect(w.apps()).toEqual([])
+    expect(w.said[0]?.title).toMatch(/changed since/)
+  })
+})
+
+/*
+ * "For example Queue cleared should have undo by its side so that all such
+ * deleted data can be reverted back in the queue" (Q367).
+ */
+describe('Undo beside "Queue cleared"', () => {
+  function queue() {
+    const w = world()
+    const run = w.runtime.runOrThrow
+    const pipelineId = run('scout.pipeline.create', {
+      name: 'Boards',
+      source: 'https://cra.org',
+      schedule: 'daily',
+      filter: '—',
+      kind: 'scout',
+    })
+    const cards = ['one', 'two', 'three'].map((label) =>
+      run('pipeline.proposal.raise', {
+        pipelineId,
+        kind: 'scout',
+        tool: 'scout.posting.save',
+        input: JSON.stringify({ label, url: `https://cra.org/job/${label}` }),
+        title: label,
+        rationale: 'because',
+      }),
+    )
+    const page = w.file()
+    run('pipeline.proposal.reading.set', {
+      id: cards[0]!,
+      reading: JSON.stringify({
+        ok: true,
+        fields: {},
+        keywords: [],
+        missing: [],
+        fileId: page,
+        created: true,
+        via: 'reader',
+        readAt: '2026-10-12',
+      }),
+    })
+    const waiting = () =>
+      w.repo
+        .getSnapshot()
+        .ofType('proposal')
+        .filter((p) => p.props.status === 'pending' && p.props.swept !== true)
+        .map((p) => p.id)
+    return { ...w, cards, page, waiting }
+  }
+
+  it('brings every suggestion back, with the page kept to read it', () => {
+    const w = queue()
+    w.runtime.runOrThrow('pipeline.proposal.clear', {})
+    expect(w.waiting()).toEqual([])
+    expect(w.repo.getSnapshot().node(w.page)).toBeUndefined()
+    // One change, not one more row per page.
+    expect(w.log()[0]?.entry.label).toBe('Queue cleared')
+    // Further down by now, as in the report.
+    w.add('Rice')
+    w.add('Baylor')
+
+    w.pressLabel('Queue cleared')
+    expect(w.waiting()).toEqual(w.cards)
+    expect(w.repo.getSnapshot().node(w.page)).toBeDefined()
+    expect(w.apps()).toEqual(['Baylor', 'Rice'])
+  })
+
+  it('still does after a reload', () => {
+    const w = queue()
+    w.runtime.runOrThrow('pipeline.proposal.clear', {})
+    for (let i = 0; i < 20; i += 1) w.add(`Employer ${String(i)}`)
+    w.reload()
+    w.pressLabel('Queue cleared')
+    expect(w.waiting()).toEqual(w.cards)
+    expect(w.repo.getSnapshot().node(w.page)).toBeDefined()
+  })
+
+  it('leaves alone a page an application has a use for', () => {
+    const w = queue()
+    const app = w.add('Rice')
+    w.runtime.runOrThrow('vault.file.update', { id: w.page, applicationIds: [app] })
+    w.runtime.runOrThrow('pipeline.proposal.clear', {})
+    expect(w.repo.getSnapshot().node(w.page)).toBeDefined()
+  })
+
+  it('does the same for one suggestion discarded', () => {
+    const w = queue()
+    w.runtime.runOrThrow('pipeline.proposal.discard', { id: w.cards[0]! })
+    expect(w.repo.getSnapshot().node(w.page)).toBeUndefined()
+    w.pressLabel('Discarded')
+    expect(w.waiting()).toEqual(w.cards)
+    expect(w.repo.getSnapshot().node(w.page)).toBeDefined()
   })
 })
 
@@ -209,14 +336,14 @@ describe('after a reload', () => {
     w.add('Rice')
     w.add('Baylor')
     w.add('Tulane')
-    w.undo()
+    w.press('Tulane')
     w.reload()
 
     expect(w.rows()).toEqual(['-Tulane', 'Baylor', 'Rice'])
-    w.undo()
-    expect(w.apps()).toEqual(['Rice'])
-    w.redo()
-    w.redo()
+    w.press('Rice')
+    expect(w.apps()).toEqual(['Baylor'])
+    w.press('Tulane')
+    w.press('Rice')
     expect(w.apps()).toEqual(['Baylor', 'Rice', 'Tulane'])
   })
 
@@ -224,7 +351,7 @@ describe('after a reload', () => {
     const w = world()
     w.add('Rice')
     w.reload()
-    w.undo()
+    w.press('Rice')
     // The undo used to land on the undo ring, so this put Rice back.
     w.runtime.undo()
     expect(w.apps()).toEqual([])
@@ -232,24 +359,18 @@ describe('after a reload', () => {
     expect(w.apps()).toEqual(['Rice'])
   })
 
-  it('still reaches a change under ten background writes and ten undos', () => {
+  it('still reaches a change under sixty background writes and sixty undos', () => {
     const w = world()
     w.add('Rice')
-    const [file] = w.runtime.runOrThrow('vault.file.add', {
-      files: [{ name: 'posting.pdf', kind: 'pdf', bucket: 'To read', size: '1 KB' }],
-    }) as NodeId[]
-    for (let i = 0; i < 10; i += 1) {
-      w.undo()
-      w.redo()
-      w.runtime.runOrThrow('fit.reading.set', {
-        fileId: file!,
-        requirements: [{ text: `PhD ${String(i)}`, essential: true }],
-        model: 'm',
-      })
+    const file = w.file()
+    for (let i = 0; i < 30; i += 1) {
+      w.press('Rice')
+      w.press('Rice')
+      w.reading(file, `PhD ${String(i)}`)
+      w.reading(file, `MSc ${String(i)}`)
     }
     w.reload()
-    w.undo()
-    w.undo()
+    w.press('Rice')
     expect(w.apps()).toEqual([])
   })
 })

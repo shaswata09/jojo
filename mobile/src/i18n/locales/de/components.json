@@ -138,10 +138,7 @@
       "title": "Noch nichts geschrieben",
       "description": "Jedes Hinzufügen, Bearbeiten und Löschen landet hier, sobald du es tust – das Neueste zuerst. Rückgängig machen geht Schritt für Schritt."
     },
-    "explain": "Rückgängig nimmt die neueste Änderung zurück, dann die davor. Jede bleibt markiert in der Liste.",
-    "undoLast": "Letzte rückgängig machen",
-    "cannotUndo": "Laden oder Leeren des Datenbestands lässt sich nicht rückgängig machen.",
-    "cannotUndoTrimmed": "jojo hat diese Änderung protokolliert, aber nicht genug, um sie rückgängig zu machen – es war ein Schreibvorgang im Hintergrund (eine Passungsbewertung, die Bytes einer Datei) oder sie liegt zu weit zurück.",
+    "explain": "Rückgängig nimmt nur diese eine Änderung zurück und lässt alles, was du seitdem getan hast. Zeilen ohne die Taste wurden im Hintergrund gespeichert oder sind zu alt.",
     "showAll_one": "Alle {{count}} anzeigen",
     "showAll_other": "Alle {{count}} anzeigen",
     "redo": "Wiederholen"

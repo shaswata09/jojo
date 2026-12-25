@@ -145,10 +145,7 @@
       "title": "Ancora nulla di scritto",
       "description": "Ogni aggiunta, modifica ed eliminazione arriva qui mentre la fai, dalla più recente. Si possono annullare una alla volta."
     },
-    "explain": "Annulla riporta indietro la modifica più recente, poi quella precedente. Ognuna resta nell'elenco, segnata come annullata.",
-    "undoLast": "Annulla l'ultima",
-    "cannotUndo": "Caricare o cancellare l'insieme di dati non si può annullare.",
-    "cannotUndoTrimmed": "jojo ha registrato questa modifica ma non abbastanza per annullarla: era una scrittura in background (una lettura di compatibilità, i dati di un file) o è troppo vecchia.",
+    "explain": "Annulla riporta indietro solo quella modifica e lascia ciò che hai fatto dopo. Una riga senza il pulsante è stata salvata in background o è troppo vecchia.",
     "showAll_one": "Mostra {{count}}",
     "showAll_many": "Mostra tutte e {{count}}",
     "showAll_other": "Mostra tutte e {{count}}",

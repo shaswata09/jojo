@@ -27,7 +27,7 @@ import type { ModelSettings } from '@/lib/llm'
 import { convertUrl } from '@/lib/markitdown'
 import { blobIndex, useVaultBlobs } from '@/lib/vault-blobs'
 import { isLocalTarget } from '@/lib/posting-target'
-import { scoutKeptNote } from '@/lib/scout-reading-queue'
+import { scoutKeptNote } from '@jojo/service/core/scout-pages'
 
 /**
  * A job posting URL, read by the model into a draft application.

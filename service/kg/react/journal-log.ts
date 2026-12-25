@@ -1,47 +1,51 @@
 /**
- * L4 — the change log in Settings, for both apps: its rows, and its Undo and
- * Redo.
+ * L4 — the change log in Settings, for both apps: its rows, and the Undo or
+ * Redo beside each one.
  *
- * Which row a press reaches is `journalLog` in `repo/journal-log.ts`. The two
- * panels each held their own copy of that rule ("the top row, unless…"), and
- * both copies were wrong in the same way.
+ * What a row offers is `journalLog` in `repo/journal-log.ts`. The two panels
+ * each held their own copy of that rule ("the top row, unless…"), and both
+ * copies were wrong in the same way.
  */
 
 import type { DomainText } from '../core/domain-text'
 import { journalLog } from '../repo/journal-log'
-import type { JournalLog } from '../repo/journal-log'
+import type { LogRow } from '../repo/journal-log'
 import type { Repository } from '../repo/repository'
-import type { UndoDirection } from './host'
 import { useGraph, useKg } from './kg-context'
 import { useToast } from './toast'
 import type { ToastOptions } from './toast'
 
 /**
- * One press. Read again here rather than taken from the render the button was
- * drawn in: a write that landed in between may have moved the answer.
+ * Presses the button on one row, named by its change.
+ *
+ * The row is read again here rather than taken from the render the button was
+ * drawn in: a write that landed in between may have moved the answer. If it
+ * did, the press says so and changes nothing, rather than redoing what the
+ * person meant to undo.
  *
  * Said in the ⌘Z toast's words, which are already in every language.
  */
-export function stepLogWith(
+export function pressLogRow(
   repo: Pick<Repository, 'audit' | 'canRevert' | 'revert'>,
   toast: (options: ToastOptions) => void,
   text: DomainText,
-  direction: UndoDirection,
+  pressed: LogRow,
 ): void {
-  const step = journalLog(repo.audit, repo.canRevert)[direction]
-  if (step === null) {
-    toast({ title: text.undo.refused(direction, 'nothing') })
+  const direction = pressed.undone ? 'redo' : 'undo'
+  const row = journalLog(repo.audit, repo.canRevert).find((r) => r.entry.id === pressed.entry.id)
+  if (row === undefined || row.revertId === null || row.undone !== pressed.undone) {
+    toast({ title: text.undo.refused(direction, 'changed') })
     return
   }
-  repo.revert(step.revertId)
-  const label = text.undo.journal(step.change.label)
+  repo.revert(row.revertId)
+  const label = text.undo.journal(row.entry.label)
   toast({
     title: text.undo.done(direction),
     ...(label === undefined ? {} : { description: label }),
   })
 }
 
-export function useJournalLog(): JournalLog & { step: (direction: UndoDirection) => void } {
+export function useJournalLog(): { rows: readonly LogRow[]; press: (row: LogRow) => void } {
   const { repo, text } = useKg()
   const { toast } = useToast()
   // Read for its effect on rendering, not for its value: the audit ring is a
@@ -49,7 +53,7 @@ export function useJournalLog(): JournalLog & { step: (direction: UndoDirection)
   // ticks on exactly the same commits.
   useGraph()
   return {
-    ...journalLog(repo.audit, repo.canRevert),
-    step: (direction) => stepLogWith(repo, toast, text, direction),
+    rows: journalLog(repo.audit, repo.canRevert),
+    press: (row) => pressLogRow(repo, toast, text, row),
   }
 }

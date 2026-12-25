@@ -224,14 +224,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "tidak ada perubahan",
     "undoTitle": {
-      "can": "Mengembalikan entri seperti sebelum perubahan ini",
       "wholeStore": "Perubahan ini mengganti seluruh penyimpanan, jadi tidak ada yang bisa dikembalikan",
       "trimmed": "jojo mencatat perubahan ini tetapi tidak cukup untuk mengembalikannya — ini adalah penulisan latar belakang (penilaian kecocokan, isi berkas) atau sudah terlalu lama"
     },
     "empty": "Belum ada yang ditulis ke penyimpanan ini. Setiap perubahan yang Anda buat dicatat di sini, dan catatannya bertahan setelah muat ulang.",
     "showFewer": "Tampilkan lebih sedikit",
     "showAll": "Tampilkan semua {{total}}",
-    "footer": "200 perubahan terakhir disimpan, yang tertua dibuang lebih dulu. Urungkan membatalkan perubahan terbaru yang masih berlaku, lalu yang sebelumnya; masing-masing tetap ada di daftar ini dengan tanda diurungkan, dan Ulangi mengembalikan yang terakhir.",
+    "footer": "200 perubahan terakhir disimpan, yang tertua dibuang lebih dulu. Urungkan hanya membatalkan perubahan itu dan membiarkan yang Anda lakukan setelahnya. Barisnya tetap ada di daftar ini dengan tanda diurungkan, dan Ulangi mengembalikannya.",
     "redo": "Ulangi"
   },
   "keywords": {

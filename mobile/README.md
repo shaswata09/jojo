@@ -372,8 +372,8 @@ first-run "demo or empty" choice: `boot()` reports `first-run` and takes a
 
 Redo has one door here. `runtime.redo()` is reached only through the host's undo
 channel, `lib/host.ts` returns nothing there on purpose (there is no ⌘Z on a
-phone), and no toast offers a Redo. The change log in Settings does: its Undo
-walks back one change at a time and its Redo returns the last one
+phone), and no toast offers a Redo. The change log in Settings does: every row
+has its own Undo, which becomes Redo once that change is taken back
 (`service/kg/repo/journal-log.ts`, the same as the web).
 
 ### Two caveats worth stating

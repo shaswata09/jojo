@@ -236,14 +236,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "nessuna modifica",
     "undoTitle": {
-      "can": "Riporta i record com'erano prima di questa modifica",
       "wholeStore": "Questa ha sostituito l'intero archivio, quindi non c'è nulla da ripristinare",
       "trimmed": "jojo ha registrato questa modifica ma non abbastanza per annullarla: era una scrittura in background (una lettura di compatibilità, i dati di un file) o è troppo vecchia"
     },
     "empty": "In questo archivio non è ancora stato scritto nulla. Ogni modifica che fai viene registrata qui, e il registro sopravvive a un ricaricamento.",
     "showFewer": "Mostra meno",
     "showAll": "Mostra tutte e {{total}}",
-    "footer": "Vengono conservate le ultime 200 modifiche, eliminando prima le più vecchie. Annulla riporta indietro la modifica più recente ancora valida, poi quella precedente; ognuna resta in questo elenco, segnata come annullata, e Ripristina recupera l'ultima.",
+    "footer": "Vengono conservate le ultime 200 modifiche, eliminando prima le più vecchie. Annulla riporta indietro solo quella modifica e lascia ciò che hai fatto dopo. La riga resta in questo elenco, segnata come annullata, e Ripristina la recupera.",
     "redo": "Ripristina"
   },
   "keywords": {

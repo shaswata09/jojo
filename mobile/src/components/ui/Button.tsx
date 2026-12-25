@@ -18,6 +18,8 @@ export type ButtonProps = {
   icon?: FeatherName
   /** Names why the button cannot be pressed. Shown under it — never silent. */
   blocker?: string
+  /** What a screen reader adds after the label, where several buttons share one. */
+  hint?: string
   disabled?: boolean
   full?: boolean
   style?: StyleProp<ViewStyle>
@@ -43,6 +45,7 @@ export function Button({
   size = 'sm',
   icon,
   blocker,
+  hint,
   disabled,
   full,
   style,
@@ -63,7 +66,7 @@ export function Button({
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: off }}
-        accessibilityHint={blocker}
+        accessibilityHint={blocker ?? hint}
         disabled={off}
         onPress={onPress}
         style={({ pressed }) => [

@@ -138,10 +138,7 @@
       "title": "Aún no se ha escrito nada",
       "description": "Cada alta, edición y eliminación aparece aquí al hacerla, lo más reciente primero. Se pueden deshacer una a una."
     },
-    "explain": "Deshacer revierte el cambio más reciente y luego el anterior. Cada uno permanece en la lista, marcado como deshecho.",
-    "undoLast": "Deshacer el último",
-    "cannotUndo": "Cargar o vaciar el conjunto de datos no se puede deshacer.",
-    "cannotUndoTrimmed": "jojo guardó constancia de este cambio, pero no lo suficiente para revertirlo: fue una escritura en segundo plano (una lectura de encaje, los bytes de un archivo) o es demasiado antiguo.",
+    "explain": "Deshacer revierte solo ese cambio y conserva lo que hiciste después. Una fila sin ese botón se guardó en segundo plano o es demasiado antigua.",
     "showAll_one": "Mostrar {{count}}",
     "showAll_other": "Mostrar los {{count}}",
     "redo": "Rehacer"

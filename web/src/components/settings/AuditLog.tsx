@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useJournalLog } from '@jojo/service/react/journal-log'
 import { useKg } from '@jojo/service/react/kg-context'
 import type { JournalEntry } from '@jojo/service/repo/journal'
+import type { LogRow } from '@jojo/service/repo/journal-log'
 
 /**
  * Every change this store has recorded, newest first, and a way back through them.
@@ -18,10 +19,10 @@ import type { JournalEntry } from '@jojo/service/repo/journal'
  * know" — the store was a reducer, and what it had done was gone the moment it
  * had done it.
  *
- * Undo is on one row: the newest change that still stands. Pressing it marks the
- * row undone and moves the button down one, and Redo appears on the row just
- * taken back. Neither adds a row. Which rows those are, and why, is `journalLog`
- * in `service/kg/repo/journal-log.ts`, shared with the phone.
+ * Every row has its own Undo (Q367): pressing it takes back that one change and
+ * leaves what was done since, marks the row undone, and turns the button into
+ * Redo. Neither adds a row. What a row offers, and why some offer nothing, is
+ * `journalLog` in `service/kg/repo/journal-log.ts`, shared with the phone.
  */
 
 /** How many rows before the list gets a "show everything" of its own. */
@@ -47,26 +48,44 @@ const time = (instant: string, locale: string): string => {
   return Number.isNaN(parsed.getTime()) ? instant : parsed.toLocaleString(intlLocale(locale))
 }
 
+/** The button on one row, or nothing where there is nothing to say either. */
+function RowButton({ row, onPress }: { row: LogRow; onPress: () => void }) {
+  const { t } = useTranslation('settings')
+  const { text } = useKg()
+  const { undone, blocked } = row
+  // A save that changed nothing, and rows about a store that has been replaced.
+  if (blocked === 'nothing' || blocked === 'old-store') return null
+  const why =
+    blocked === null
+      ? undefined
+      : blocked === 'whole-store'
+        ? t('audit.undoTitle.wholeStore')
+        : blocked === 'trimmed'
+          ? t('audit.undoTitle.trimmed')
+          : text.undo.refused(undone ? 'redo' : 'undo', 'changed')
+  const Icon = undone ? RotateCw : RotateCcw
+  return (
+    <Button
+      variant={undone ? 'ghost' : 'outline'}
+      size="sm"
+      className="shrink-0"
+      onClick={onPress}
+      disabled={blocked !== null}
+      title={why}
+      aria-describedby={`audit-${row.entry.id}`}
+    >
+      <Icon className="size-3.5" strokeWidth={1.8} aria-hidden />
+      {undone ? t('audit.redo') : t('shared.undo')}
+    </Button>
+  )
+}
+
 export function AuditLog() {
   const { t, i18n } = useTranslation('settings')
   const { text } = useKg()
-  const { rows, undo, redo, blocked, step } = useJournalLog()
+  const { rows, press } = useJournalLog()
   const [all, setAll] = useState(false)
-
-  // The first page grows to keep the Undo button on it: the rows it has already
-  // taken back stay above it.
-  const undoAt = undo === null ? -1 : rows.findIndex(({ entry }) => entry.id === undo.change.id)
-  const page = Math.max(FIRST_PAGE, undoAt + 1)
-  const shown = all ? rows : rows.slice(0, page)
-  // With nothing left to undo the button stays, off, on the newest change that
-  // stands, so its reason has somewhere to be read.
-  const undoRow = undo?.change.id ?? rows.find(({ undone }) => !undone)?.entry.id
-  const undoTitle =
-    blocked === null
-      ? t('audit.undoTitle.can')
-      : blocked === 'whole-store'
-        ? t('audit.undoTitle.wholeStore')
-        : t('audit.undoTitle.trimmed')
+  const shown = all ? rows : rows.slice(0, FIRST_PAGE)
 
   return (
     <Panel focusId="audit">
@@ -77,54 +96,36 @@ export function AuditLog() {
       ) : (
         <>
           <div className="divide-y divide-hairline">
-            {shown.map(({ entry, undone }) => (
-              <div key={entry.id} className="flex items-start justify-between gap-4 py-2">
-                <div className="min-w-0">
-                  <div
-                    className={
-                      undone
-                        ? 'truncate text-sm text-text-3 line-through'
-                        : 'truncate text-sm text-text-1'
-                    }
-                  >
-                    {entry.label}
+            {shown.map((row) => {
+              const { entry, undone } = row
+              return (
+                <div key={entry.id} className="flex items-start justify-between gap-4 py-2">
+                  <div className="min-w-0">
+                    <div
+                      id={`audit-${entry.id}`}
+                      className={
+                        undone
+                          ? 'truncate text-sm text-text-3 line-through'
+                          : 'truncate text-sm text-text-1'
+                      }
+                    >
+                      {entry.label}
+                    </div>
+                    <div className="mt-0.5 text-xs text-text-3">
+                      {undone ? (
+                        <span className="font-medium text-text-2">{text.undo.done('undo')} · </span>
+                      ) : null}
+                      {time(entry.at, i18n.language)} · {touchedBy(entry, t)} ·{' '}
+                      <span className="font-mono">{entry.tool}</span>
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-xs text-text-3">
-                    {undone ? (
-                      <span className="font-medium text-text-2">{text.undo.done('undo')} · </span>
-                    ) : null}
-                    {time(entry.at, i18n.language)} · {touchedBy(entry, t)} ·{' '}
-                    <span className="font-mono">{entry.tool}</span>
-                  </div>
+                  <RowButton row={row} onPress={() => press(row)} />
                 </div>
-                {entry.id === undoRow ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => step('undo')}
-                    disabled={undo === null}
-                    title={undoTitle}
-                  >
-                    <RotateCcw className="size-3.5" strokeWidth={1.8} aria-hidden />
-                    {t('shared.undo')}
-                  </Button>
-                ) : entry.id === redo?.change.id ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="shrink-0"
-                    onClick={() => step('redo')}
-                  >
-                    <RotateCw className="size-3.5" strokeWidth={1.8} aria-hidden />
-                    {t('audit.redo')}
-                  </Button>
-                ) : null}
-              </div>
-            ))}
+              )
+            })}
           </div>
 
-          {rows.length > page ? (
+          {rows.length > FIRST_PAGE ? (
             <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll(!all)}>
               {all ? t('audit.showFewer') : t('audit.showAll', { total: rows.length })}
             </Button>

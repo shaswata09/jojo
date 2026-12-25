@@ -38,11 +38,13 @@
 
 import { isAnswerable, mayPropose } from '../core/proposal'
 import { s } from '../core/schema'
+import { pagesOfDeclined } from '../core/scout-pages'
 import type { NodeId } from '../core/model'
 import { MAX_PROPOSAL_READING, PIPELINE_KINDS } from '../core/model'
 import type { ToolName } from './index'
 import { clamp, nameOf } from './support'
 import { defineTool } from './tool'
+import type { ToolContext } from './tool'
 
 const proposalId = s.id('proposal', { label: 'Suggestion' })
 
@@ -120,6 +122,17 @@ export const proposalRaise = defineTool({
 })
 
 /* -------------------------------- answering ------------------------------- */
+
+/**
+ * Takes the pages kept for these suggestions out with them, in the same change,
+ * so its one Undo brings back both. See `core/scout-pages.ts`.
+ *
+ * `touches` does not name `file`: it is what offers a tool on a record's own
+ * page, and nothing about a file should offer "Clear all suggestions".
+ */
+function dropPages(ctx: ToolContext, declined: readonly NodeId[]): void {
+  for (const id of pagesOfDeclined(ctx.memory, declined)) ctx.tx.del(id)
+}
 
 export const proposalApprove = defineTool({
   name: 'pipeline.proposal.approve',
@@ -210,7 +223,8 @@ export const proposalApprove = defineTool({
 export const proposalDiscard = defineTool({
   name: 'pipeline.proposal.discard',
   title: 'Discard suggestion',
-  summary: 'Declines a queued suggestion. Nothing is changed.',
+  summary:
+    'Declines a queued suggestion, and drops the page kept to read it. Nothing else is changed.',
   effect: 'update',
   catalogued: false,
   touches: ['proposal'],
@@ -236,6 +250,7 @@ export const proposalDiscard = defineTool({
       ctx.fail('That suggestion has already been answered.')
     }
     ctx.tx.patch<'proposal'>(input.id, { status: 'discarded', decidedAt: ctx.now })
+    dropPages(ctx, [input.id])
   },
   describe: (input, _output, memory) => {
     // Spread rather than assigned: `exactOptionalPropertyTypes` distinguishes
@@ -405,7 +420,8 @@ export const proposalSweep = defineTool({
  * ## What it does not do
  *
  * It does not forget. Pending rows are marked `discarded`, settled rows are
- * marked `swept`, and nothing is deleted — so the scout still knows every job
+ * marked `swept`, and no suggestion is deleted — only the pages kept to read the
+ * declined ones, which Undo brings back with them. So the scout still knows every job
  * it has offered and will not spend the next round proposing them again. A
  * clear that emptied the record as well as the screen would be a treadmill:
  * press it, and the same suggestions come back.
@@ -422,8 +438,10 @@ export const proposalClear = defineTool({
 
   run(ctx): number {
     let cleared = 0
+    const declined: NodeId[] = []
     for (const p of ctx.memory.ofType('proposal')) {
       if (p.props.status === 'pending') {
+        declined.push(p.id)
         ctx.tx.patch<'proposal'>(p.id, { status: 'discarded', decidedAt: ctx.now, swept: true })
         cleared += 1
       } else if (p.props.swept !== true) {
@@ -431,6 +449,9 @@ export const proposalClear = defineTool({
         cleared += 1
       }
     }
+    // After every card is marked, so two cards sharing a page do not each keep
+    // it for the other.
+    dropPages(ctx, declined)
     return cleared
   },
 

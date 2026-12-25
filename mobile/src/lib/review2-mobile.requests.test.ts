@@ -209,16 +209,18 @@ describe('Undo last in the audit log (health-5)', () => {
   const audit = read('components/common/AuditLog.tsx')
 
   it('is off for a trimmed entry, which repo.revert cannot put back', () => {
-    // `journalLog` decides, and steps past a trimmed entry where it can
-    // (`service/kg/react/journal-log.test.ts`); the button is off when it cannot.
-    expect(audit).toMatch(/disabled=\{undo === null\}/)
+    // `journalLog` decides, row by row (`service/kg/react/journal-log.test.ts`);
+    // a row it says cannot be put back has no button to press.
+    expect(audit).toMatch(/\{row\.revertId === null \? null : \(\s*<Button/)
     expect(audit).not.toMatch(/repo\.revert/)
+    // The one reason the line over the list does not give.
+    expect(audit).toMatch(/row\.blocked === 'changed' \? \(\s*<Txt/)
   })
 
   it('says why, by case, in every language', () => {
-    expect(audit).toMatch(/t\('audit\.cannotUndoTrimmed'\)/)
+    expect(audit).toMatch(/t\('audit\.explain'\)/)
     for (const locale of LOCALES) {
-      const value = catalog(locale, 'components').audit?.cannotUndoTrimmed
+      const value = catalog(locale, 'components').audit?.explain
       expect(typeof value === 'string' && value.length > 0, locale).toBe(true)
     }
   })

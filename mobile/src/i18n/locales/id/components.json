@@ -131,10 +131,7 @@
       "title": "Belum ada yang ditulis",
       "description": "Setiap penambahan, suntingan, dan penghapusan masuk ke sini saat Anda melakukannya — yang terbaru di atas. Semuanya dapat diurungkan satu per satu."
     },
-    "explain": "Urungkan membatalkan perubahan terbaru, lalu yang sebelumnya. Masing-masing tetap ada di daftar dengan tanda diurungkan.",
-    "undoLast": "Urungkan yang terakhir",
-    "cannotUndo": "Memuat atau mengosongkan kumpulan data tidak dapat diurungkan.",
-    "cannotUndoTrimmed": "jojo mencatat perubahan ini tetapi tidak cukup untuk mengembalikannya — ini adalah penulisan latar belakang (penilaian kecocokan, isi berkas) atau sudah terlalu lama.",
+    "explain": "Urungkan hanya membatalkan perubahan itu dan membiarkan yang Anda lakukan setelahnya. Baris tanpa tombol ini disimpan di latar belakang atau sudah terlalu lama.",
     "showAll_other": "Tampilkan semua {{count}}",
     "redo": "Ulangi"
   },

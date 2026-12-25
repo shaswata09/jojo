@@ -21,10 +21,12 @@ import { space } from '@/theme/tokens'
  * know" — the store was a reducer, and what it had done was gone the moment it
  * had done it.
  *
- * Undo takes back the newest change that still stands and marks its row; the
- * next press takes back the one before it. Redo returns the last one. Neither
- * adds a row. Which change a press reaches is `journalLog` in
- * `service/kg/repo/journal-log.ts`, shared with the web.
+ * Every row has its own Undo (Q367): it takes back that one change and leaves
+ * what was done since, marks the row undone, and becomes Redo. Neither adds a
+ * row. What a row offers is `journalLog` in `service/kg/repo/journal-log.ts`,
+ * shared with the web. A row with nothing to press shows no button. The line
+ * over the list says why, once — except where a later change wrote over it,
+ * which that line does not cover, so the row says it.
  */
 
 /** How many rows before the list gets a "show everything" of its own. */
@@ -48,25 +50,9 @@ const timeOf = (iso: string) => {
 export function AuditLog() {
   const { t } = useTranslation('components')
   const { text } = useKg()
-  const { rows, undo, redo, blocked, step } = useJournalLog()
+  const { rows, press } = useJournalLog()
   const [all, setAll] = useState(false)
-
-  // The first page grows to show the change Undo reaches: the rows it has
-  // already taken back stay above it.
-  const undoAt = undo === null ? -1 : rows.findIndex(({ entry }) => entry.id === undo.change.id)
-  const page = Math.max(FIRST_PAGE, undoAt + 1)
-  const shown = all ? rows : rows.slice(0, page)
-  /** Why Undo is off, by case: the whole-store sentence is wrong for a trimmed row. */
-  const blocker =
-    blocked === null
-      ? undefined
-      : blocked === 'whole-store'
-        ? t('audit.cannotUndo')
-        : blocked === 'nothing'
-          ? text.undo.refused('undo', 'nothing')
-          : t('audit.cannotUndoTrimmed')
-  /** Two buttons, or a reason under one, leave the explanation no width beside them. */
-  const stacked = blocker !== undefined || redo !== null
+  const shown = all ? rows : rows.slice(0, FIRST_PAGE)
 
   return (
     <Panel focusId="settings.audit">
@@ -83,65 +69,54 @@ export function AuditLog() {
         />
       ) : (
         <>
-          {/* Stacked while the button is off. Its reason is a full sentence
-              drawn under it, and beside the explanation that sentence's width
-              became the button's: the explanation, `flex: 1` with a zero basis,
-              was squeezed to nothing and wrapped a letter a line — an empty
-              panel a screen tall above a full-width button (seen on an Android
-              AVD, 2026-11-17, with a trimmed row on top, which every assistant
-              chat leaves there). */}
-          <View style={[stacked ? styles.stacked : s.row, { marginBottom: space[3] }]}>
-            <Txt size="xs" tone="muted" style={stacked ? undefined : s.fill}>
-              {t('audit.explain')}
-            </Txt>
-            <Button
-              label={t('audit.undoLast')}
-              icon="rotate-ccw"
-              variant="outline"
-              onPress={() => step('undo')}
-              disabled={undo === null}
-              blocker={blocker}
-            />
-            {redo === null ? null : (
-              <Button
-                label={t('audit.redo')}
-                icon="rotate-cw"
-                variant="ghost"
-                onPress={() => step('redo')}
-              />
-            )}
-          </View>
+          <Txt size="xs" tone="muted" style={{ marginBottom: space[3] }}>
+            {t('audit.explain')}
+          </Txt>
 
-          {shown.map(({ entry, undone }, i) => (
-            <View key={entry.id}>
-              {i > 0 ? <Divider /> : null}
-              <View style={{ paddingVertical: space[2.5] }}>
-                <View style={s.row}>
-                  <Txt
-                    size="sm"
-                    tone={undone ? 'muted' : 'primary'}
-                    style={[s.fill, undone && styles.undone]}
-                    numberOfLines={2}
-                  >
-                    {entry.label}
-                  </Txt>
-                  <Txt size="xs" tone="muted" mono>
-                    {timeOf(entry.at)}
-                  </Txt>
+          {shown.map((row, i) => {
+            const { entry, undone } = row
+            return (
+              <View key={entry.id}>
+                {i > 0 ? <Divider /> : null}
+                <View style={[s.row, { paddingVertical: space[2.5] }]}>
+                  <View style={s.fill}>
+                    <Txt
+                      size="sm"
+                      tone={undone ? 'muted' : 'primary'}
+                      style={undone && styles.undone}
+                      numberOfLines={2}
+                    >
+                      {entry.label}
+                    </Txt>
+                    <Txt size="xs" tone="muted" style={{ marginTop: 2 }}>
+                      {/* The tool's own name, because it is what the journal and the
+                          architecture document call it — someone who has read either
+                          should find the same word here. */}
+                      {undone ? `${text.undo.done('undo')} · ` : ''}
+                      {timeOf(entry.at)} · {entry.tool}
+                      {touchedBy(entry) ? ` · ${touchedBy(entry)}` : ''}
+                    </Txt>
+                    {row.blocked === 'changed' ? (
+                      <Txt size="xs" tone="muted" style={{ marginTop: 2 }}>
+                        {text.undo.refused(undone ? 'redo' : 'undo', 'changed')}
+                      </Txt>
+                    ) : null}
+                  </View>
+                  {row.revertId === null ? null : (
+                    <Button
+                      label={undone ? t('audit.redo') : text.undo.action()}
+                      hint={entry.label}
+                      icon={undone ? 'rotate-cw' : 'rotate-ccw'}
+                      variant={undone ? 'ghost' : 'outline'}
+                      onPress={() => press(row)}
+                    />
+                  )}
                 </View>
-                <Txt size="xs" tone="muted" style={{ marginTop: 2 }}>
-                  {/* The tool's own name, because it is what the journal and the
-                      architecture document call it — someone who has read either
-                      should find the same word here. */}
-                  {undone ? `${text.undo.done('undo')} · ` : ''}
-                  {entry.tool}
-                  {touchedBy(entry) ? ` · ${touchedBy(entry)}` : ''}
-                </Txt>
               </View>
-            </View>
-          ))}
+            )
+          })}
 
-          {!all && rows.length > page ? (
+          {!all && rows.length > FIRST_PAGE ? (
             <Button
               label={t('audit.showAll', { count: rows.length })}
               variant="ghost"
@@ -156,6 +131,5 @@ export function AuditLog() {
 }
 
 const styles = StyleSheet.create({
-  stacked: { gap: space[2] },
   undone: { textDecorationLine: 'line-through' },
 })

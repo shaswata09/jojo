@@ -230,14 +230,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "no change",
     "undoTitle": {
-      "can": "Puts the records back as they were before this change",
       "wholeStore": "This one replaced the whole store, so there is nothing to put back",
       "trimmed": "jojo kept a record of this change but not enough to put it back — it was a background write (a fit reading, a file's bytes) or is too far back"
     },
     "empty": "Nothing has been written to this store yet. Every change you make is recorded here, and the record survives a reload.",
     "showFewer": "Show fewer",
     "showAll": "Show all {{total}}",
-    "footer": "The last 200 changes are kept, oldest dropped first. Undo takes back the newest change that still stands, then the one before it; each stays in this list, marked as undone, and Redo returns the last one.",
+    "footer": "The last 200 changes are kept, oldest dropped first. Undo takes back that one change and leaves what you did since. The row stays in this list, marked as undone, and Redo returns it.",
     "redo": "Redo"
   },
   "keywords": {

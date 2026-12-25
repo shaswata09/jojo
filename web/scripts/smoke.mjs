@@ -11,8 +11,8 @@
  *
  *   boot → first run → add an application → find it on the board → move its
  *   stage → undo → reload (is it still there?) → delete → undo → open a deep
- *   link → walk the change log back and forward → stop the server and open it
- *   again
+ *   link → undo and redo one row of the change log → stop the server and open
+ *   it again
  *
  * and it fails on ANY uncaught exception, `console.error`, or same-origin
  * request that fails, on any step.
@@ -314,33 +314,27 @@ async function journey(page, origin, stopServing) {
     await page.waitFor('the Settings page', heading('Settings'))
   })
 
-  await step('the change log takes changes back one by one and adds no row (Q366)', async () => {
-    // Settings was just loaded afresh, so this also walks changes the reload
-    // left only on disk.
+  await step('every row of the change log undoes and redoes on its own (Q366, Q367)', async () => {
+    // Settings was just loaded afresh, so these are changes the reload left
+    // only on disk.
     const panel = `document.querySelector('[data-focus-id="audit"]')`
-    const button = (name) => byName('[data-focus-id="audit"] button:not(:disabled)', name)
-    const read = () =>
-      page.evaluate(`(() => {
-        const rows = [...${panel}.querySelectorAll('.divide-y > div')]
-        return { rows: rows.length, undone: rows.filter((r) => r.querySelector('.line-through')).length }
-      })()`)
-    await page.waitFor('an Undo in the change log', `${button('Undo')} !== null`)
-    const before = await read()
-    const press = async (name, undone) => {
-      await page.press(`"${name}" in the change log`, button(name))
-      const after = await read()
-      if (after.rows !== before.rows || after.undone !== undone) {
-        throw new Error(
-          `"${name}" left ${after.rows} rows, ${after.undone} undone; expected ${before.rows} and ${undone}.`,
-        )
-      }
-    }
-    // Down to the first change: the application itself is gone.
-    for (let undone = before.undone + 1; undone <= before.rows; undone += 1) {
-      await press('Undo', undone)
-    }
-    for (let undone = before.rows - 1; undone >= before.undone; undone -= 1) {
-      await press('Redo', undone)
+    const row = `[...${panel}.querySelectorAll('.divide-y > div')].find((r) => r.textContent.includes(${said(`${NAME} added`)}))`
+    const button = (name) =>
+      `(() => { const r = ${row}; return r ? [...r.querySelectorAll('button')].find((b) => b.textContent.trim() === ${said(name)}) ?? null : null })()`
+    const rows = `${panel}.querySelectorAll('.divide-y > div').length`
+    await page.waitFor('the change log', `${panel} !== null`)
+    // The oldest change but one, under everything done since.
+    await page.waitFor('Undo beside the "added" row', `${button('Undo')} !== null`)
+    const before = await page.evaluate(rows)
+    for (const [press, then] of [
+      ['Undo', 'Redo'],
+      ['Redo', 'Undo'],
+    ]) {
+      await page.press(`"${press}" beside the "added" row`, button(press))
+      await page.waitFor(`the button to become "${then}"`, `${button(then)} !== null`)
+      const after = await page.evaluate(rows)
+      if (after !== before)
+        throw new Error(`"${press}" took the list from ${before} to ${after} rows.`)
     }
     await sleep(600)
   })

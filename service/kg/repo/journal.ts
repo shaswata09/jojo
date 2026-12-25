@@ -799,7 +799,7 @@ export const AUDIT_CAP = 200
  *
  * A `RecordDelta` carries the whole record before and after, and two things
  * read them: the undo ring, which is in memory and does not survive a reload,
- * and the change log's Undo and Redo, which walk back one change at a time
+ * and the change log, where every row has its own Undo or Redo
  * (`journal-log.ts`). Everything else the log renders is the label, the time,
  * and how many records and links an entry touched — and the counts are the
  * LENGTHS of these arrays, not their contents.
@@ -815,18 +815,20 @@ export const AUDIT_CAP = 200
 /**
  * How many changes keep their record images when the journal is persisted.
  *
- * NOT `UNDO_DEPTH`. That is the in-memory ring, and `rehydrate` clears it. What
- * survives a reload is the change log, whose Undo walks back through the
- * changes that still have their images — so this is how many steps back it can
- * go after one. Ten, at about eleven kilobytes; on the phone every commit
- * rewrites them.
+ * About a RELOAD: in a session every entry keeps them, and `UNDO_DEPTH` bounds
+ * only the in-memory ring, which `rehydrate` clears. What survives is the change
+ * log, and a row in it can be taken back only while it has its images — so this
+ * is how many rows still have an Undo the next day. It was ten while only the
+ * newest row had one. Fifty matches the ring, at about fifty-seven kilobytes by
+ * the measurement above, which the phone rewrites on every commit; a session's
+ * own entries already cost it more than that.
  *
  * Counted in the user's changes, not in entries. A background write is already
  * trimmed when it lands and a revert is not a change of its own, and while
  * both counted, ten fit readings in a row — or five undos and five redos — left
  * nothing in the window that Undo could reach.
  */
-export const REVERTABLE_DEPTH = 10
+export const REVERTABLE_DEPTH = 50
 
 export function trimJournal(
   entries: readonly JournalEntry[],

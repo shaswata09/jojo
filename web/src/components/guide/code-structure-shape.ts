@@ -65,7 +65,8 @@ export const SHAPE: DirRow[] = [
     // both apps.
     // Q346 (2026-11-21, legal fixes): counts re-measured after the privacy,
     // robots.txt, notices and demo-data changes.
-    files: 228,
+    // `scout-pages.ts` (Q367): which kept page goes with a declined suggestion.
+    files: 229,
     tests: 98,
     // `postingIdentity` had moved into `core/capture.ts` from
     // `core/duplicates.ts`, where it had been one of three answers to "is this

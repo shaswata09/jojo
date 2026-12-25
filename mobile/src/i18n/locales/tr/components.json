@@ -138,10 +138,7 @@
       "title": "Henüz hiçbir şey yazılmadı",
       "description": "Her ekleme, düzenleme ve silme yaptığınız anda buraya düşer — en yenisi önce. Hepsi tek tek geri alınabilir."
     },
-    "explain": "Geri al, en yeni değişikliği, ardından bir öncekini geri alır. Her biri geri alındı olarak işaretlenip listede kalır.",
-    "undoLast": "Sonuncuyu geri al",
-    "cannotUndo": "Veri setini yüklemek ya da temizlemek geri alınamaz.",
-    "cannotUndoTrimmed": "jojo bu değişikliğin kaydını tuttu ama geri getirmeye yetecek kadarını değil — arka planda yapılan bir yazma (bir uyum değerlendirmesi, bir dosyanın baytları) ya da çok eski.",
+    "explain": "Geri al yalnızca o değişikliği geri alır, sonrasında yaptıklarınız kalır. Bu düğmesi olmayan bir satır arka planda kaydedilmiştir ya da çok eskidir.",
     "showAll_one": "Tümünü göster ({{count}})",
     "showAll_other": "Tümünü göster ({{count}})",
     "redo": "Yinele"

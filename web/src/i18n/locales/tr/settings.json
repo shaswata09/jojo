@@ -230,14 +230,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "değişiklik yok",
     "undoTitle": {
-      "can": "Kayıtları bu değişiklikten önceki hâline geri getirir",
       "wholeStore": "Bu değişiklik deponun tamamının yerini aldı; bu yüzden geri getirilecek bir şey yok",
       "trimmed": "jojo bu değişikliğin kaydını tuttu ama geri getirmeye yetecek kadarını değil — arka planda yapılan bir yazma (bir uyum değerlendirmesi, bir dosyanın baytları) ya da çok eski"
     },
     "empty": "Bu depoya henüz hiçbir şey yazılmadı. Yaptığınız her değişiklik burada kaydedilir ve kayıt yeniden yüklemeden sonra da kalır.",
     "showFewer": "Daha az göster",
     "showAll": "Tümünü göster ({{total}})",
-    "footer": "Son 200 değişiklik saklanır, en eskisi önce silinir. Geri al, hâlâ geçerli olan en yeni değişikliği, ardından bir öncekini geri alır; her biri geri alındı olarak işaretlenip bu listede kalır ve Yinele sonuncusunu geri getirir.",
+    "footer": "Son 200 değişiklik saklanır, en eskisi önce silinir. Geri al yalnızca o değişikliği geri alır, sonrasında yaptıklarınız kalır. Satır geri alındı olarak işaretlenip bu listede kalır ve Yinele onu geri getirir.",
     "redo": "Yinele"
   },
   "keywords": {

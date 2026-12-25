@@ -1,18 +1,22 @@
 /**
- * L2 — the journal as the change log shows it: one row per change, and which
- * row Undo and Redo reach.
+ * L2 — the journal as the change log shows it: one row per change, each with
+ * its own Undo, or its own Redo once it has been taken back.
  *
  * The journal is append-only: a revert is itself an entry (`revertDraft`), and
  * the undo/redo chain, the step Undo and the cross-tab check all read those
  * entries. The log showed them raw, with Undo on the newest row — so pressing
  * Undo added "Undo Rice added" on top, the next press undid THAT, and the two
- * alternated for ever. The list filled up and no change but the last could be
- * reached (Q366).
+ * alternated for ever (Q366).
  *
  * So the entries stay and the log is read out of them. A revert is not a row:
  * it is the state, undone or standing, of the change at the bottom of its
- * chain. Undo reaches the newest change that stands, Redo the last one taken
- * back, and pressing either any number of times adds nothing.
+ * chain. Pressing either button any number of times adds nothing.
+ *
+ * Every row has one (Q367), not just the newest: "Queue cleared" three rows
+ * down has to be reachable without taking back what was done since. That was
+ * once refused here because a revert replayed whole before-images over every
+ * later edit. It no longer does — `revertDraft` puts back only the fields nobody
+ * has written since — so reverting an old row leaves the newer ones standing.
  *
  * Read from the entries alone rather than from the undo and redo rings, which
  * do not survive a reload or another tab's write. The entries do.
@@ -24,48 +28,46 @@ import type { JournalEntry } from './journal'
 /**
  * The two writes with no inverse: they replaced the whole store.
  *
- * Undo stops here as well as skipping them. A change under one of these was
- * made to records that no longer exist, and putting it back would add a record
- * from the old store to the new one.
+ * Nothing under one of these can be taken back either. It was done to records
+ * that no longer exist, and putting it back would add a record from the old
+ * store to the new one.
  */
 const WHOLE_STORE: ReadonlySet<string> = new Set(['memory.reset', 'memory.clear'])
+
+/**
+ * Why a row has nothing to press.
+ *
+ * - `whole-store`: it replaced the whole store.
+ * - `old-store`: something above it did.
+ * - `trimmed`: a background write, or too old to have kept its images.
+ * - `nothing`: it changed nothing.
+ * - `changed`: every field it touched has been written since.
+ */
+export type LogBlock = 'whole-store' | 'old-store' | 'trimmed' | 'nothing' | 'changed'
 
 export type LogRow = {
   /** The change itself — never a revert. */
   entry: JournalEntry
-  /** Whether it stands taken back. */
+  /** Whether it stands taken back, so the row offers Redo rather than Undo. */
   undone: boolean
-}
-
-/** What a press acts on: the change its row shows, and the entry `revert` is given. */
-export type LogStep = { change: JournalEntry; revertId: string }
-
-export type JournalLog = {
-  /** Newest first. */
-  rows: readonly LogRow[]
-  undo: LogStep | null
-  redo: LogStep | null
-  /**
-   * Why `undo` is null, or null while it is not.
-   *
-   * - `nothing`: nothing here stands — no changes, or all of them taken back.
-   * - `whole-store`: the next one down replaced the whole store.
-   * - `out-of-reach`: what is left cannot be put back: background writes,
-   *   changes too old to have kept their images, or ones written over since.
-   */
-  blocked: 'nothing' | 'whole-store' | 'out-of-reach' | null
-}
+} & (
+  | {
+      /** What `Repository.revert` is given: the change, or the newest revert of it. */
+      revertId: string
+      blocked: null
+    }
+  | { revertId: null; blocked: LogBlock }
+)
 
 /**
- * `audit` newest first, as `Repository.audit` gives it. `canRevert` is
- * `Repository.canRevert`: it judges against the records as they are now, which
- * is what lets Undo step past a change that has been written over instead of
- * stopping at it on every press.
+ * `audit` newest first, as `Repository.audit` gives it, and so are the rows.
+ * `canRevert` is `Repository.canRevert`: it judges against the records as they
+ * are now, so a button is offered only where pressing it does something.
  */
 export function journalLog(
   audit: readonly JournalEntry[],
   canRevert: (entryId: string) => boolean,
-): JournalLog {
+): readonly LogRow[] {
   const find = byIdOf(audit)
   /** The newest revert of each change: what says whether it stands. */
   const latest = new Map<string, JournalEntry>()
@@ -75,58 +77,35 @@ export function journalLog(
     if (!latest.has(root)) latest.set(root, entry)
   }
 
-  const rows = audit
-    .filter((entry) => entry.reverts === undefined)
-    .map((entry) => ({ entry, undone: latest.get(entry.id)?.reverts?.undone === true }))
-
-  return { rows, ...undoStep(rows, latest, canRevert), redo: redoStep(audit, latest, canRevert) }
-}
-
-function undoStep(
-  rows: readonly LogRow[],
-  latest: ReadonlyMap<string, JournalEntry>,
-  canRevert: (entryId: string) => boolean,
-): Pick<JournalLog, 'undo' | 'blocked'> {
-  let standing = false
-  for (const { entry, undone } of rows) {
-    if (WHOLE_STORE.has(entry.tool)) return { undo: null, blocked: 'whole-store' }
-    if (undone) continue
-    standing = true
-    // After an undo and a redo the change stands under the redo's id.
-    const revertId = latest.get(entry.id)?.id ?? entry.id
-    if (canRevert(revertId)) return { undo: { change: entry, revertId }, blocked: null }
-  }
-  return { undo: null, blocked: standing ? 'out-of-reach' : 'nothing' }
-}
-
-/**
- * The change taken back last, unless something new was done since — the rule
- * the redo ring keeps by clearing itself on a commit.
- *
- * A background write is not something the user did, and neither is a save that
- * changed nothing; the ring is not cleared by those, so nor is this.
- */
-function redoStep(
-  audit: readonly JournalEntry[],
-  latest: ReadonlyMap<string, JournalEntry>,
-  canRevert: (entryId: string) => boolean,
-): LogStep | null {
-  const taken = new Map<string, string>()
-  for (const [root, entry] of latest) {
-    if (entry.reverts?.undone === true) taken.set(entry.id, root)
-  }
+  const rows: LogRow[] = []
+  let replaced = false
   for (const entry of audit) {
-    if (WHOLE_STORE.has(entry.tool)) return null
-    if (entry.reverts === undefined) {
-      if (entry.trimmed === true || changesNothing(entry)) continue
-      return null
-    }
-    const root = taken.get(entry.id)
-    if (root === undefined || !canRevert(entry.id)) continue
-    const change = audit.find((e) => e.id === root)
-    if (change !== undefined) return { change, revertId: entry.id }
+    if (entry.reverts !== undefined) continue
+    // After an undo and a redo the change stands under the redo's id.
+    const last = latest.get(entry.id) ?? entry
+    const undone = last.reverts?.undone === true
+    const blocked = blockOf(entry, last, replaced, canRevert)
+    rows.push(
+      blocked === null
+        ? { entry, undone, revertId: last.id, blocked }
+        : { entry, undone, revertId: null, blocked },
+    )
+    replaced ||= WHOLE_STORE.has(entry.tool)
   }
-  return null
+  return rows
+}
+
+function blockOf(
+  entry: JournalEntry,
+  last: JournalEntry,
+  replaced: boolean,
+  canRevert: (entryId: string) => boolean,
+): LogBlock | null {
+  if (WHOLE_STORE.has(entry.tool)) return 'whole-store'
+  if (replaced) return 'old-store'
+  if (last.trimmed === true) return 'trimmed'
+  if (changesNothing(last)) return 'nothing'
+  return canRevert(last.id) ? null : 'changed'
 }
 
 /**

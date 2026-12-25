@@ -131,10 +131,7 @@
       "title": "Chưa ghi gì",
       "description": "Mọi thao tác thêm, sửa và xóa đều được ghi ở đây ngay khi bạn thực hiện — mới nhất trước. Bạn có thể hoàn tác từng thao tác một."
     },
-    "explain": "Hoàn tác sẽ đảo lại thay đổi mới nhất, rồi đến thay đổi trước đó. Mỗi thay đổi vẫn nằm trong danh sách và được đánh dấu là đã hoàn tác.",
-    "undoLast": "Hoàn tác thay đổi cuối",
-    "cannotUndo": "Không thể hoàn tác việc tải hoặc xóa bộ dữ liệu.",
-    "cannotUndoTrimmed": "jojo có ghi lại thay đổi này nhưng không đủ để đưa về — đó là một thao tác ghi chạy nền (một lần đánh giá mức phù hợp, dữ liệu của một tệp) hoặc đã quá lâu.",
+    "explain": "Hoàn tác chỉ đảo lại đúng thay đổi đó và giữ nguyên những gì bạn làm sau đó. Hàng không có nút này đã được lưu trong nền hoặc đã quá cũ.",
     "showAll_other": "Hiện tất cả {{count}}",
     "redo": "Làm lại"
   },

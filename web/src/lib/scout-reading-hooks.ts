@@ -1,12 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import { postingIdentity } from '@jojo/service/core/posting-url'
 import type { NodeId } from '@jojo/service/core/model'
 import { postingPreview, scoutReading } from '@jojo/service/core/proposal'
 import type { ScoutReading } from '@jojo/service/core/proposal'
+import { discardablePages, isPageClaimed } from '@jojo/service/core/scout-pages'
 import { useKg } from '@jojo/service/react/kg-context'
 import { useVault } from '@jojo/service/react/use-vault'
 import { useVaultBlobs } from '@/lib/vault-blobs'
-import { discardablePages, otherClaimant, readingQueue } from '@/lib/scout-reading-queue'
+import { readingQueue } from '@/lib/scout-reading-queue'
 
 /**
  * What the scout cards and the approval ask of the background reader in
@@ -30,43 +30,35 @@ export function useReadingNow(proposalId: string): boolean {
 }
 
 /**
- * Takes a page out of the Vault unless something else claims it — filed under
- * an application, its address saved as a posting some other way, or another
- * card's reading pointing at it — because then it is not only this card's.
+ * Takes a page out of the Vault unless something else claims it
+ * (`isPageClaimed`), because then it is not only this card's.
  */
 export function useDropUnclaimedPage(): (
   fileId: string,
   url: string | undefined,
   proposalId: string,
 ) => void {
-  const { repo, projections } = useKg()
+  const { repo } = useKg()
   const { removeFile } = useVault()
   const blobs = useVaultBlobs()
   return useCallback(
     (fileId: string, url: string | undefined, proposalId: string) => {
       const graph = repo.getSnapshot()
       if (graph.node(fileId as NodeId, 'file') === undefined) return
-      if (graph.many(fileId as NodeId, 'FILED_UNDER', 'out', 'application').length > 0) return
-      if (otherClaimant(projections.proposals(graph), proposalId, fileId)) return
-      const key = url ? (postingIdentity(url) ?? url) : undefined
-      const saved = projections
-        .postings(graph)
-        .some((p) => (postingIdentity(p.url) ?? p.url) === key)
-      if (saved) return
+      if (isPageClaimed(graph, fileId as NodeId, url, proposalId)) return
       if (removeFile(fileId).ok) void blobs.remove(fileId)
     },
-    [repo, projections, removeFile, blobs],
+    [repo, removeFile, blobs],
   )
 }
 
 /**
- * Takes a discarded suggestion's page back out of the Vault.
+ * Takes the page of a suggestion that was turned down WHILE it was being read.
  *
- * The page was kept so the card could be read and approval could be instant;
- * a job the person turned down is not one they want a 7 MB copy of. Only a
- * page this card's read kept (`discardablePages`): one it reused may be the
- * person's own clip of the address. Left alone, too, when anything else claims
- * it (`useDropUnclaimedPage`).
+ * Turning down a card already read takes its page in the same change
+ * (`pagesOfDeclined`, in the tool). Here the read finished afterwards, so the
+ * page did not exist then. Only a page this card's read kept
+ * (`discardablePages`): one it reused may be the person's own clip.
  */
 export function useDropDiscardedPage(): (proposalId: string, page?: string) => void {
   const { repo, projections } = useKg()

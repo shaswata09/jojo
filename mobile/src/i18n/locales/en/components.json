@@ -138,10 +138,7 @@
       "title": "Nothing written yet",
       "description": "Every add, edit and delete lands here as you make it — newest first. Undo takes them back one at a time."
     },
-    "explain": "Undo takes back the newest change, then the one before it. Each stays in the list, marked as undone.",
-    "undoLast": "Undo the last",
-    "cannotUndo": "Loading or clearing the data set cannot be undone.",
-    "cannotUndoTrimmed": "jojo kept a record of this change but not enough to put it back — it was a background write (a fit reading, a file's bytes) or is too far back.",
+    "explain": "Undo takes back that one change and leaves what you did since. A row without it was saved in the background or is too old.",
     "showAll_one": "Show all {{count}}",
     "showAll_other": "Show all {{count}}",
     "redo": "Redo"

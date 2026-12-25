@@ -7,15 +7,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Proposal } from '@jojo/service/core/model'
 import type { ScoutReading } from '@jojo/service/core/proposal'
+import { autoReadable, nextToRead, readingQueue } from './scout-reading-queue'
 import {
-  autoReadable,
   discardablePages,
-  nextToRead,
   otherClaimant,
-  readingQueue,
   scoutKeptFor,
   scoutKeptNote,
-} from './scout-reading-queue'
+} from '@jojo/service/core/scout-pages'
 
 afterEach(() => readingQueue.reset())
 

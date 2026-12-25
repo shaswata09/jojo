@@ -101,7 +101,11 @@ export type PipelinesState = {
    * or posting a scout suggestion saved — or null when it made none or failed.
    */
   approve: (id: string) => string | null
-  discard: (id: string) => void
+  /**
+   * Answers no. The page kept to read it goes in the same change; the result
+   * names it (`changed.deleted`), for an app that holds its bytes elsewhere.
+   */
+  discard: (id: string) => ToolResult<void>
   approveAll: (pipelineId: string) => void
   sweep: (pipelineId: string) => void
   /**
@@ -471,7 +475,7 @@ export function usePipelines({
   // The fail-mark on a refused approval is `approveWith`.
   const approve = useCallback((id: string) => approveWith(run, id), [run])
 
-  const discard = useCallback((id: string) => void run('pipeline.proposal.discard', { id }), [run])
+  const discard = useCallback((id: string) => run('pipeline.proposal.discard', { id }), [run])
 
   // This pipeline's waiting suggestions only, each its own approval:
   // `approveAllWith`.

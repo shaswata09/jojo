@@ -3245,13 +3245,24 @@ Note: The iOS half is `mobile/ios/jojo/Reminders/` — `ReminderSchedule.swift` 
 
 ### Q366 — Undo in "What jojo has done" added a new entry instead of undoing; undo and redo filled the list. Let the user actually undo.
 `fix` · 2026-12-24 · cross · active
-Must stay true: In the change log (web: "What jojo has done"; phone: "What changed") Undo takes back the newest change that still stands, and the next press the one before it. No press adds a row: a change taken back stays in its place, marked Undone, and Redo returns the last one until something new is done. Undo steps past background writes and changes with nothing left to take back, and stops at a write that replaced the whole store. It goes on from where it was after a reload, for the last ten changes, and ⌘Z agrees with it.
+Must stay true: In the change log (web: "What jojo has done"; phone: "What changed") no press adds a row: a change taken back stays in its place, marked Undone, and offers Redo, however often it is pressed. A background write has no Undo and does not block the changes under it; nothing older than a write that replaced the whole store can be undone. It works the same after a reload, for the last fifty changes, and ⌘Z agrees with it. Which change a press takes back is Q367: the row's own.
 Guarded by:
 - `service/kg/react/journal-log.test.ts` › "takes back one change after another and adds no row"
 - `service/kg/react/journal-log.test.ts` › "goes back up with Redo, and the list stays the same length however often"
-- `service/kg/react/journal-log.test.ts` › "steps past a background write instead of stopping at it"
+- `service/kg/react/journal-log.test.ts` › "has no button on a background write, and one on every change around it"
 - `service/kg/react/journal-log.test.ts` › "goes on from where it was, in both directions"
 - `service/kg/react/journal-log.test.ts` › "leaves the change undone when ⌘Z is pressed next"
-- `service/kg/react/journal-log.test.ts` › "still reaches a change under ten background writes and ten undos"
+- `service/kg/react/journal-log.test.ts` › "still reaches a change under sixty background writes and sixty undos"
 - `service/kg/repo/repository.test.ts` › "reverts a row out of the audit as an undo, which redo puts back"
 Note: Both panels reverted the newest journal ROW, and a revert is journalled as a row, so the second press undid the first. The journal stays append-only (the undo/redo chain, a step's Undo and the cross-tab check read those rows); `service/kg/repo/journal-log.ts` reads the log out of it, and both apps render that through `useJournalLog`. After a reload the rings are empty, and an undo found in the audit landed on the undo ring, so ⌘Z put it straight back: it goes to redo now. The images kept on disk are counted in changes, not rows, and reverts a later one replaced are dropped on open, before the cap of 200.
+
+### Q367 — Undo each action by its side: "Queue cleared" should have its own Undo, so that all the deleted data comes back in the queue.
+`feature` · 2026-12-24 · cross · active
+Must stay true: Every row of the change log that can be taken back has its own button, Undo or (once undone) Redo, in both apps. It takes back that change alone, in any order: what was done since stays, including a later edit to the same record. Undo beside "Queue cleared" returns every suggestion the clear declined, and the pages kept to read them; those pages go in the same change as the clear or the discard, never as rows of their own, and a page something else still uses is not dropped at all. A row that cannot be undone has no working button, and a press on a row that has moved on since it was drawn changes nothing and says so.
+Guarded by:
+- `service/kg/react/journal-log.test.ts` › "takes back a change in the middle and leaves what was done since (Q367)"
+- `service/kg/react/journal-log.test.ts` › "brings every suggestion back, with the page kept to read it"
+- `service/kg/react/journal-log.test.ts` › "still does after a reload"
+- `service/kg/react/journal-log.test.ts` › "leaves alone a page an application has a use for"
+- `service/kg/react/journal-log.test.ts` › "changes nothing when the row moved on after it was drawn"
+Note: The browser smoke test (`web/scripts/smoke.mjs`) presses the rows of the built web log too. The web used to delete each card's page as a separate change after the clear, so undoing the clear alone could not have brought the pages back.

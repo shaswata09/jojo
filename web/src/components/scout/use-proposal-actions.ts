@@ -6,7 +6,7 @@ import { appPath } from '@/lib/links'
 import { useToast } from '@/lib/toast-context'
 import { useModelSettings } from '@/lib/model-settings-context'
 import { isConfigured } from '@/lib/llm'
-import { useDropDiscardedPage } from '@/lib/scout-reading-hooks'
+import { useVaultBlobs } from '@/lib/vault-blobs'
 import { report } from '@/lib/analytics'
 import { postingPreview, scoutReading } from '@jojo/service/core/proposal'
 import type { ApprovedJob } from '@jojo/service/core/proposal'
@@ -34,7 +34,7 @@ export function useProposalActions(
   const { toast } = useToast()
   const mascot = useMascot()
   const navigate = useNavigate()
-  const dropDiscardedPage = useDropDiscardedPage()
+  const blobs = useVaultBlobs()
   const { alreadyHave, sayAlreadyHave } = useAlreadyHave()
 
   /** The draft an approved job becomes — see `useFillDraft` for the page read into it. */
@@ -120,18 +120,24 @@ export function useProposalActions(
     })()
   }
 
+  /**
+   * The stored copies of the pages a decline took with it. The records went in
+   * the decline itself; the bytes are not in the graph. They go to the trash,
+   * and an Undo that brings the records back brings them back.
+   */
+  const trashPages = (result: ReturnType<PipelinesState['discard' | 'clearAll']>) => {
+    if (result.ok) for (const id of result.changed.deleted) void blobs.remove(id)
+  }
+
   const onDiscard = (id: string) => {
-    engine.discard(id)
-    dropDiscardedPage(id)
+    trashPages(engine.discard(id))
     report('scout_proposal_decided', { decision: 'declined' })
   }
 
   const onClearAll = () => {
-    // Every card the clear declines gives back the page its read kept,
-    // as a Discard does; the rest of the queue was answered already.
-    const pending = engine.proposals.filter((p) => p.status === 'pending').map((p) => p.id)
-    if (announceRefusal(engine.clearAll(), toast)) return
-    for (const id of pending) dropDiscardedPage(id)
+    const cleared = engine.clearAll()
+    if (announceRefusal(cleared, toast)) return
+    trashPages(cleared)
   }
 
   return { onApprove, onApproveAll, onDiscard, onClearAll }

@@ -236,14 +236,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "nenhuma alteração",
     "undoTitle": {
-      "can": "Devolve os registros ao estado anterior a esta alteração",
       "wholeStore": "Isto substituiu todo o armazenamento, então não há nada para devolver",
       "trimmed": "O jojo registrou esta alteração, mas não o suficiente para desfazê-la — foi uma gravação em segundo plano (uma leitura de compatibilidade, os bytes de um arquivo) ou é antiga demais"
     },
     "empty": "Nada foi gravado neste armazenamento ainda. Cada alteração que você faz é registrada aqui, e o registro sobrevive a um recarregamento.",
     "showFewer": "Mostrar menos",
     "showAll": "Mostrar todas as {{total}}",
-    "footer": "As últimas 200 alterações são guardadas, e as mais antigas saem primeiro. Desfazer reverte a alteração mais recente ainda em vigor e depois a anterior; cada uma continua nesta lista, marcada como desfeita, e Refazer traz a última de volta.",
+    "footer": "As últimas 200 alterações são guardadas, e as mais antigas saem primeiro. Desfazer reverte só aquela alteração e mantém o que você fez depois. A linha continua nesta lista, marcada como desfeita, e Refazer a traz de volta.",
     "redo": "Refazer"
   },
   "keywords": {

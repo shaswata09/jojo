@@ -236,14 +236,13 @@
     "both": "{{records}}, {{connections}}",
     "noChange": "aucun changement",
     "undoTitle": {
-      "can": "Remet les fiches dans l’état où elles étaient avant ce changement",
       "wholeStore": "Ce changement a remplacé tout le stockage, il n’y a donc rien à remettre",
       "trimmed": "jojo a gardé une trace de ce changement, mais pas assez pour l’annuler — c’était une écriture en arrière-plan (une évaluation d’adéquation, les octets d’un fichier) ou il est trop ancien"
     },
     "empty": "Rien n’a encore été écrit dans ce stockage. Chaque modification que vous faites est consignée ici, et la trace survit à un rechargement.",
     "showFewer": "Afficher moins",
     "showAll": "Tout afficher ({{total}})",
-    "footer": "Les 200 dernières modifications sont conservées, les plus anciennes sont supprimées en premier. Annuler revient sur la modification la plus récente encore en place, puis sur la précédente ; chacune reste dans cette liste, marquée comme annulée, et Rétablir rend la dernière.",
+    "footer": "Les 200 dernières modifications sont conservées, les plus anciennes sont supprimées en premier. Annuler revient sur ce seul changement et garde ce que vous avez fait depuis. La ligne reste dans cette liste, marquée comme annulée, et Rétablir la rend.",
     "redo": "Rétablir"
   },
   "keywords": {
